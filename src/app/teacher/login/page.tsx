@@ -1,9 +1,10 @@
 "use client";
 
-// 교사 로그인. 학생과 달리 이메일로 들어온다.
+// 교사·관리자 로그인. 학생과 달리 이메일로 들어온다.
 //
-// 로그인 자체는 Supabase Auth가 한다. 교사인지는 토큰의 app_metadata.role로 갈리고,
-// 서버도 같은 값으로 /api/v1/teacher/** 접근을 막는다.
+// 로그인 자체는 Supabase Auth가 한다. 들어간 뒤 갈 곳은 토큰의 app_metadata.role로 갈린다.
+//   admin → 관리자 화면, teacher → 교사 화면, 없음 → 교사 가입 신청 상태
+// 학생 계정(학번 주소)은 교사 신청도 할 수 없으므로 여기서 돌려보낸다.
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -12,7 +13,8 @@ import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { TextLink } from "@/components/text-action";
-import { getSupabaseClient, isTeacherSession } from "@/lib/supabase/client";
+import { parseStudentLoginEmail } from "@/lib/student-login";
+import { getSupabaseClient, homeForRole, sessionRole } from "@/lib/supabase/client";
 
 export default function TeacherLoginPage() {
   const router = useRouter();
@@ -39,14 +41,16 @@ export default function TeacherLoginPage() {
         return;
       }
 
+      const role = sessionRole(data.session);
+
       // 학생 계정으로 교사 화면에 들어오면 서버가 전부 막는다. 여기서 먼저 막아 준다.
-      if (!isTeacherSession(data.session)) {
+      if (!role && parseStudentLoginEmail(email)) {
         await supabase.auth.signOut();
         setError("교사 계정이 아니에요. 학생이라면 학생 로그인을 이용해 주세요.");
         return;
       }
 
-      router.replace("/teacher");
+      router.replace(homeForRole(role));
     } finally {
       setSubmitting(false);
     }
@@ -89,6 +93,11 @@ export default function TeacherLoginPage() {
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
+        처음 오셨나요?{" "}
+        <TextLink href="/teacher/signup">교사 계정 만들기</TextLink>
+      </p>
+
+      <p className="-mt-3 text-center text-sm text-muted-foreground">
         학생인가요?{" "}
         <TextLink href="/login">
           학생 로그인

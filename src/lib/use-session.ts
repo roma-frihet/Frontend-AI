@@ -8,18 +8,19 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 
-import { getSupabaseClient, isTeacherSession } from "@/lib/supabase/client";
+import { getSupabaseClient, sessionRole, type SessionRole } from "@/lib/supabase/client";
 
 type SessionState =
   | { status: "loading" }
   | { status: "signed-out" }
-  | { status: "signed-in"; isTeacher: boolean; email: string | null };
+  | { status: "signed-in"; role: SessionRole; isTeacher: boolean; email: string | null };
 
 const toState = (session: Session | null): SessionState =>
   session
     ? {
         status: "signed-in",
-        isTeacher: isTeacherSession(session),
+        role: sessionRole(session),
+        isTeacher: sessionRole(session) === "teacher",
         email: session.user.email ?? null,
       }
     : { status: "signed-out" };

@@ -3,7 +3,8 @@
 // 교사 화면은 교사 토큰이 아니면 아예 들어갈 수 없다. 서버가 /api/v1/teacher/**를
 // 막지만, 화면도 미리 걸러 주는 편이 낫다.
 //
-// 로그인 화면은 이 구역 안에 있으므로 가드에서 빼야 한다. 빼지 않으면 서로 돌려보낸다.
+// 로그인·계정 만들기·가입 신청 화면은 이 구역 안에 있지만 교사가 아닌 사람이 쓰므로 가드에서 뺀다.
+// 빼지 않으면 서로 돌려보낸다. 교사가 아닌 계정은 역할에 맞는 곳(관리자 화면, 가입 신청)으로 보낸다.
 //
 // 학교·이름(교사 프로필)이 없으면 아무것도 만들 수 없으므로 첫 진입 화면으로 먼저 보낸다.
 
@@ -13,9 +14,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useRefreshOnChange, useRefreshOnFocus } from "@/components/teacher/use-refresh";
 import { TeacherCourseProvider } from "@/components/teacher/use-teacher-course";
 import { useFindMyPage } from "@/api/generated";
+import { homeForRole } from "@/lib/supabase/client";
 import { useSession } from "@/lib/use-session";
 
 const LOGIN_PATH = "/teacher/login";
+const OPEN_PATHS = new Set([LOGIN_PATH, "/teacher/signup", "/teacher/apply"]);
 const WELCOME_PATH = "/teacher/welcome";
 
 export function TeacherGuard({ children }: { children: React.ReactNode }) {
@@ -27,10 +30,12 @@ export function TeacherGuard({ children }: { children: React.ReactNode }) {
   useRefreshOnFocus();
   useRefreshOnChange(pathname);
 
-  const isLoginPage = pathname === LOGIN_PATH;
+  const isLoginPage = OPEN_PATHS.has(pathname);
   const blocked =
     session.status === "signed-out" ||
     (session.status === "signed-in" && !session.isTeacher);
+  const sendTo =
+    session.status === "signed-in" ? homeForRole(session.role) : LOGIN_PATH;
 
   const signedInTeacher = session.status === "signed-in" && session.isTeacher;
   const mypage = useFindMyPage({ query: { enabled: signedInTeacher && !isLoginPage } });
@@ -38,9 +43,9 @@ export function TeacherGuard({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isLoginPage) return;
-    if (blocked) router.replace(LOGIN_PATH);
+    if (blocked) router.replace(sendTo);
     else if (needsProfile && pathname !== WELCOME_PATH) router.replace(WELCOME_PATH);
-  }, [isLoginPage, blocked, needsProfile, pathname, router]);
+  }, [isLoginPage, blocked, sendTo, needsProfile, pathname, router]);
 
   if (isLoginPage) return <>{children}</>;
 

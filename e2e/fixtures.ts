@@ -11,7 +11,9 @@ const base64url = (value: object) =>
     .replace(/=+$/, "");
 
 /** supabase-js가 저장할 수 있는 모양의 가짜 토큰. 서명은 검증하지 않는다. */
-export const fakeAccessToken = (role?: "teacher") =>
+export type TestRole = "teacher" | "admin";
+
+export const fakeAccessToken = (role?: TestRole) =>
   [
     base64url({ alg: "HS256", typ: "JWT" }),
     base64url({
@@ -34,7 +36,11 @@ const json = (route: Route, body: unknown, status = 200) =>
  * Supabase Auth의 로그인·가입 응답을 가짜 세션으로 돌려준다.
  * 교사와 학생을 가르는 것은 user.app_metadata.role이다. 서버도 같은 값을 본다.
  */
-export const mockSupabaseAuth = async (page: Page, role?: "teacher") => {
+export const mockSupabaseAuth = async (
+  page: Page,
+  /** 함수로 넘기면 요청마다 다시 읽는다. 승인 뒤 세션을 새로 받는 흐름을 흉내 낼 때 쓴다. */
+  roleOf?: TestRole | (() => TestRole | undefined),
+) => {
   const requests: { url: string; body: unknown }[] = [];
 
   await page.route("**/auth/v1/**", async (route) => {
@@ -43,6 +49,7 @@ export const mockSupabaseAuth = async (page: Page, role?: "teacher") => {
     if (/\/auth\/v1\/(token|signup)/.test(url)) {
       requests.push({ url, body: route.request().postDataJSON() });
 
+      const role = typeof roleOf === "function" ? roleOf() : roleOf;
       const token = fakeAccessToken(role);
       return json(route, {
         access_token: token,
