@@ -182,8 +182,10 @@ export function PrepareLessons() {
             onSubmit={(event) => {
               event.preventDefault();
               void run(async () => {
-                await createLesson(course, { title: newTitle.trim() });
+                const { data: created } = await createLesson(course, { title: newTitle.trim() });
                 setNewTitle("");
+                // 방금 만든 차시로 넘어가 바로 문제를 넣을 수 있게 한다.
+                pickLesson(created.lessonNumber ?? null);
               });
             }}
           >

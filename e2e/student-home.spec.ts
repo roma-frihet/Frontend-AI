@@ -125,3 +125,52 @@ test("마감된 차시가 없으면 지난 차시 탭이 비어 있다고 알려
     page.getByText(/수업이 끝나면 정답과 해설을 여기에서 볼 수 있어요/),
   ).toBeVisible();
 });
+
+test("열린 차시를 다 풀었으면 다시 풀라고 하지 않는다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    "/api/v1/schools": SCHOOLS,
+    "/api/v1/student-profiles/me": PROFILE,
+    "/api/v1/classroom-memberships": MEMBERSHIPS,
+    "/api/v1/classrooms/2/report": {
+      ...REPORT,
+      openLesson: { ...REPORT.openLesson, phase: "DONE", nextIndex: 2 },
+    },
+  });
+
+  await signIn(page);
+
+  await expect(page.getByText("다 풀었어요. 결과는 최근 차시에서 볼 수 있어요.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "문제 풀기" })).toHaveCount(0);
+});
+
+test("열린 차시를 아직 안 풀었으면 최근 차시에 응답 안 함 대신 풀 차례라고 보여 준다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    "/api/v1/schools": SCHOOLS,
+    "/api/v1/student-profiles/me": PROFILE,
+    "/api/v1/classroom-memberships": MEMBERSHIPS,
+    "/api/v1/classrooms/2/report": {
+      ...REPORT,
+      scores: [{ lessonNumber: 1, correctCount: null, questionCount: 2, classAverageCorrect: null }],
+    },
+  });
+
+  await signIn(page);
+
+  await expect(page.getByText("풀 차례")).toBeVisible();
+});
+
+test("아직 반이 없으면 위쪽의 수업 참여하기 버튼은 감춘다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    "/api/v1/schools": SCHOOLS,
+    "/api/v1/student-profiles/me": PROFILE,
+    "/api/v1/classroom-memberships": [],
+  });
+
+  await signIn(page);
+
+  await expect(page.getByRole("heading", { name: "수업 참여하기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "수업 참여하기" })).toHaveCount(0);
+});

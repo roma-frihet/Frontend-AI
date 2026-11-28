@@ -24,6 +24,7 @@ export function ConfirmDelete({
   title,
   losses,
   note,
+  confirmLabel = "삭제",
   busy,
   onConfirm,
 }: {
@@ -34,6 +35,8 @@ export function ConfirmDelete({
   losses: string[];
   /** 지우면 달라지는 것 중 losses로 못 담는 것(예: 다시 계산되는 점수). */
   note?: string;
+  /** 삭제가 아닌 되돌릴 수 없는 동작(초기화, 내보내기)에도 쓴다. */
+  confirmLabel?: string;
   busy: boolean;
   onConfirm: () => void;
 }) {
@@ -55,7 +58,7 @@ export function ConfirmDelete({
             disabled={busy}
             onClick={onConfirm}
           >
-            삭제
+            {confirmLabel}
           </AppButton>
         </DialogFooter>
       </DialogContent>

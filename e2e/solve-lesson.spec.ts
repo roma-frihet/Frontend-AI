@@ -197,3 +197,28 @@ test("시간이 지나 채점되면 그렇다고 알려 준다", async ({ page }
   await expect(page.getByRole("heading", { name: "이 차시를 다 풀었어요" })).toBeVisible();
   await expect(page.getByText("/ 2문제 맞혔어요")).toBeVisible();
 });
+
+test("고르자마자 제출하면 늦은 임시 저장이 뒤따라 나가지 않는다", async ({ page }) => {
+  const { calls } = await mockAttempt(page, {
+    phase: "IN_QUESTION",
+    total: 2,
+    nextIndex: 0,
+    current: {
+      questionIndex: 0,
+      question: QUESTION,
+      remainingMillis: 30_000,
+      draftOptionId: null,
+      draftText: null,
+    },
+  });
+
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "엽록체" }).click();
+  await page.getByRole("button", { name: "제출" }).click();
+  await expect.poll(() => calls.some((call) => call.includes("submit"))).toBe(true);
+
+  // 제출한 문제에 임시 저장이 가면 서버가 409로 거절한다(운영에서 확인).
+  await page.waitForTimeout(1500);
+  const submitAt = calls.findIndex((call) => call.includes("submit"));
+  expect(calls.slice(submitAt).some((call) => call.includes("draft"))).toBe(false);
+});

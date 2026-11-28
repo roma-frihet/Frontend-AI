@@ -332,7 +332,16 @@ test("학생 탭에서 살펴볼 학생과 임시 비밀번호를 본다", async
   const row = page.getByRole("row", { name: /김하늘/ });
   await expect(row).toContainText("응답 안 함");
 
+  let resets = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/password-reset")) resets += 1;
+  });
   await row.getByRole("button", { name: "비밀번호 초기화" }).click();
+  // 한 번에 바로 바뀌면 학생이 지금 비밀번호로 못 들어온다. 먼저 묻는다.
+  const dialog = page.getByRole("dialog", { name: "김하늘 학생의 비밀번호를 초기화할까요?" });
+  await expect(dialog).toBeVisible();
+  expect(resets).toBe(0);
+  await dialog.getByRole("button", { name: "초기화" }).click();
   await expect(page.getByText("7ux427z2")).toBeVisible();
   await expect(page.getByText(/다시 볼 수 없어요/)).toBeVisible();
 });
@@ -595,4 +604,31 @@ test("차시·문제 준비에서 반별 상태를 진행 중·열기 전·마�
   await expect(board.getByRole("link", { name: /3반\s*닫힘/ })).toBeVisible();
   await board.getByRole("link", { name: "5반" }).click();
   await expect(page).toHaveURL("/teacher/classrooms/2?lesson=1");
+});
+
+test("차시를 추가하면 그 차시로 넘어가 바로 문제를 넣을 수 있다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  const created = { lessonNumber: 3, title: "세포", questionCount: 0, classrooms: [], attemptedStudentCount: 0 };
+  let added = false;
+  await mockApi(
+    page,
+    teacherStubs({ "/api/v1/teacher/courses/2/lessons/3/questions": [] }),
+  );
+  await page.route("**/api/v1/teacher/courses/2/lessons", (route) => {
+    if (route.request().method() === "POST") {
+      added = true;
+      return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(created) });
+    }
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify(added ? [...TEACHER_LESSONS, created] : TEACHER_LESSONS),
+    });
+  });
+  await signInAsTeacher(page);
+  await page.goto("/teacher/prepare");
+
+  await page.getByPlaceholder("새 차시 이름").fill("세포");
+  await page.getByRole("button", { name: "추가" }).click();
+
+  await expect(page.getByRole("button", { name: /3차시\s*세포/ })).toHaveAttribute("aria-current", "true");
 });
