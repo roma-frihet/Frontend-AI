@@ -224,14 +224,16 @@ export function SolveLesson({
           <AppButton
             block
             disabled={!answered || busy}
-            onClick={() =>
-              run(() =>
+            onClick={() => {
+              // 늦게 도착한 임시 저장이 제출 뒤에 가면 서버가 409로 거절한다. 제출 전에 지운다.
+              if (draftTimer.current) clearTimeout(draftTimer.current);
+              void run(() =>
                 submitAttemptAnswer(roomId, lesson, current.questionIndex ?? 0, {
                   optionId: question.type === "MULTIPLE_CHOICE" ? optionId : null,
                   text: question.type === "SHORT_ANSWER" ? text.trim() : null,
                 }),
-              )
-            }
+              );
+            }}
           >
             {busy ? "내는 중…" : "제출"}
           </AppButton>

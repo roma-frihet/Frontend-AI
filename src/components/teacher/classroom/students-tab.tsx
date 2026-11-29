@@ -12,7 +12,9 @@ import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
 import { TableBox, td, th } from "@/components/teacher/panel";
 import { TemporaryPassword } from "@/components/teacher/classroom/student-panel";
+import { ConfirmDelete } from "@/components/teacher/confirm-delete";
 import { useRun } from "@/components/teacher/use-run";
+import { TextButton } from "@/components/text-action";
 import { ErrorText, LoadingState } from "@/components/states";
 import { Chip, Panel } from "@/components/surface";
 import { resetStudentPassword, useFindClassroomStudents } from "@/api/generated";
@@ -37,6 +39,7 @@ export function StudentsTab({
   const watch = list.filter((student) => student.status && student.status in STATUS_TAG).length;
 
   const { run, busy, error } = useRun();
+  const [resetting, setResetting] = useState<{ membershipId: number; name: string } | null>(null);
   const [password, setPassword] = useState<{ name: string; value: string } | null>(null);
 
   return (
@@ -97,7 +100,11 @@ export function StudentsTab({
               return (
                 <tr key={student.membershipId}>
                   <td className={`${td} tabular-nums`}>{student.studentNumber}</td>
-                  <td className={`${td} font-bold`}>{student.studentName}</td>
+                  <td className={`${td} font-bold`}>
+                    <TextButton tone="muted" onClick={() => onOpen(student.membershipId ?? 0)} className="font-bold text-foreground">
+                      {student.studentName}
+                    </TextButton>
+                  </td>
                   <td className={`${td} tabular-nums`}>
                     {student.latestCorrectCount == null
                       ? "응답 안 함"
@@ -123,15 +130,9 @@ export function StudentsTab({
                         className="h-9 px-3"
                         disabled={busy}
                         onClick={() =>
-                          void run(async () => {
-                            const { data } = await resetStudentPassword(
-                              classroomId,
-                              student.membershipId ?? 0,
-                            );
-                            setPassword({
-                              name: student.studentName ?? "",
-                              value: data.temporaryPassword ?? "",
-                            });
+                          setResetting({
+                            membershipId: student.membershipId ?? 0,
+                            name: student.studentName ?? "",
                           })
                         }
                       >
@@ -145,6 +146,24 @@ export function StudentsTab({
           </tbody>
         </TableBox>
       )}
+      <ConfirmDelete
+        open={resetting != null}
+        onOpenChange={() => setResetting(null)}
+        title={`${resetting?.name ?? ""} 학생의 비밀번호를 초기화할까요?`}
+        losses={[]}
+        note="지금 쓰는 비밀번호로는 더 로그인할 수 없어요. 새로 받은 임시 비밀번호를 학생에게 알려 주세요."
+        confirmLabel="초기화"
+        busy={busy}
+        onConfirm={() => {
+          const target = resetting;
+          setResetting(null);
+          if (!target) return;
+          void run(async () => {
+            const { data } = await resetStudentPassword(classroomId, target.membershipId);
+            setPassword({ name: target.name, value: data.temporaryPassword ?? "" });
+          });
+        }}
+      />
     </>
   );
 }
