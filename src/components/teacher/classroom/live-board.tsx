@@ -17,6 +17,7 @@ import { LOW_RATE, STATUS_LABEL, percent, type LessonStatus } from "@/components
 import { errorMessage } from "@/components/states";
 import { Callout, Chip, Panel, panelClass } from "@/components/surface";
 import { LessonName } from "@/components/lesson-name";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   useFindClassroomStudents,
   useFindClassrooms,
@@ -105,6 +106,7 @@ export function LiveBoard({ params }: { params: Promise<{ classroomId: string }>
             {showNames ? "이름 숨기기" : "미제출 학생 이름 보기"}
           </AppButton>
           <AppButton onClick={close}>차시로 돌아가기</AppButton>
+          <ThemeToggle />
         </div>
       </header>
 
