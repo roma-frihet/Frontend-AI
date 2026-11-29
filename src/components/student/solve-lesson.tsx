@@ -13,7 +13,6 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
@@ -21,6 +20,7 @@ import { AppInput } from "@/components/app-field";
 import { Brand } from "@/components/brand";
 import { AnswerResult } from "@/components/student/answer-result";
 import { QuestionTimer } from "@/components/student/question-timer";
+import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { LoadingState } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -48,6 +48,7 @@ export function SolveLesson({
 
   const attempt = useFindMyAttempt(roomId, lesson);
   const state = attempt.data?.data;
+  const refreshImage = useImageRefresh(attempt.refetch);
 
   const [optionId, setOptionId] = useState<number | null>(null);
   const [text, setText] = useState("");
@@ -173,15 +174,7 @@ export function SolveLesson({
           <p className="text-lg font-bold whitespace-pre-wrap">{question.content}</p>
 
           {question.imageUrl ? (
-            // 서명된 임시 주소라 오래 들고 있지 않는다. 화면을 열 때 받은 것을 그대로 쓴다.
-            <Image
-              src={question.imageUrl}
-              alt=""
-              width={800}
-              height={450}
-              unoptimized
-              className="h-auto w-full rounded-md border border-border"
-            />
+            <QuestionImage src={question.imageUrl} alt="문제 사진" onBroken={refreshImage} />
           ) : null}
 
           {question.type === "MULTIPLE_CHOICE" ? (

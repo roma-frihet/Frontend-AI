@@ -9,6 +9,7 @@ import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
+import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ResultBadge } from "@/components/student/result-badge";
 import { LoadingState } from "@/components/states";
 import { Panel, panelClass } from "@/components/surface";
@@ -79,6 +80,7 @@ function LessonResult({
 }) {
   const result = useFindMyLessonResult(classroomId, lessonNumber);
   const data = result.data?.data;
+  const refreshImages = useImageRefresh(result.refetch);
 
   return (
     <div className="grid gap-gap">
@@ -110,6 +112,14 @@ function LessonResult({
                   </p>
                   <ResultBadge result={question.result} />
                 </div>
+                {question.imageUrl ? (
+                  <QuestionImage
+                    src={question.imageUrl}
+                    alt={`${index + 1}번 문제 사진`}
+                    onBroken={refreshImages}
+                    className="mt-3 max-w-xl"
+                  />
+                ) : null}
 
                 {/* 주관식도 options에 정답 문자열이 들어 있다. 보기로 그리면 안 된다.
                     응답에 문제 유형이 없어 답을 적었는지로 가른다. */}
