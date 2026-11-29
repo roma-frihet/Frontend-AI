@@ -23,6 +23,7 @@ import { AnswerResult } from "@/components/student/answer-result";
 import { QuestionTimer } from "@/components/student/question-timer";
 import { LoadingState } from "@/components/states";
 import { Panel } from "@/components/surface";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   saveAttemptDraft,
   startAttemptQuestion,
@@ -272,10 +273,13 @@ function Shell({ children }: { children: React.ReactNode }) {
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex w-full max-w-(--container-page) items-center justify-between gap-4 px-4 py-4">
           <Brand badge="학생" href="/" />
-          <AppButton variant="outline" onClick={() => router.replace("/")}>
-            <ArrowLeft className="size-4" aria-hidden />
-            나가기
-          </AppButton>
+          <div className="flex items-center gap-2">
+            <AppButton variant="outline" onClick={() => router.replace("/")}>
+              <ArrowLeft className="size-4" aria-hidden />
+              나가기
+            </AppButton>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main className="mx-auto grid w-full max-w-3xl gap-gap px-4 py-6">{children}</main>

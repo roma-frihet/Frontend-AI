@@ -12,6 +12,7 @@ import { FileText, LayoutGrid, LogOut, UserRound } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { TextButton } from "@/components/text-action";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { useFindMyPage } from "@/api/generated";
 import { cn } from "cn";
 
@@ -112,7 +113,10 @@ export function TeacherShell({
                 <div className="text-muted-foreground">{description}</div>
               ) : null}
             </div>
-            {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {actions}
+              <ThemeToggle />
+            </div>
           </header>
           {children}
         </div>
