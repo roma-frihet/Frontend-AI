@@ -6,11 +6,11 @@
 // 같은 화면 위의 대화상자로 띄우므로 닫으면 보던 화면이 그대로 남아 있다.
 
 import { useState } from "react";
-import Image from "next/image";
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { LoadingState } from "@/components/states";
 import { LessonName } from "@/components/lesson-name";
 import { useFindQuestions } from "@/api/generated";
@@ -60,6 +60,7 @@ function PreviewBody({
   onClose: () => void;
 }) {
   const query = useFindQuestions(courseId, lessonNumber);
+  const refreshImage = useImageRefresh(query.refetch);
   const questions = query.data?.data ?? [];
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<Record<number, number>>({});
@@ -122,14 +123,7 @@ function PreviewBody({
               {question.content}
             </p>
             {question.imageUrl ? (
-              <Image
-                src={question.imageUrl}
-                alt=""
-                width={800}
-                height={450}
-                unoptimized
-                className="h-auto w-full rounded-md border border-border"
-              />
+              <QuestionImage src={question.imageUrl} alt="문제 사진" onBroken={refreshImage} />
             ) : null}
 
             {question.type === "SHORT_ANSWER" ? (
@@ -164,16 +158,6 @@ function PreviewBody({
                         {k + 1}
                       </span>
                       {option.content}
-                      {option.imageUrl ? (
-                        <Image
-                          src={option.imageUrl}
-                          alt=""
-                          width={160}
-                          height={90}
-                          unoptimized
-                          className="h-auto w-24 rounded-md"
-                        />
-                      ) : null}
                     </button>
                   );
                 })}
