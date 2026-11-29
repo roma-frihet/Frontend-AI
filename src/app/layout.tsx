@@ -18,7 +18,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={`${notoSansKr.variable} h-full antialiased`}>
+    // next-themes가 그리기 전에 <html>에 .dark를 붙인다. 서버 HTML과 달라지는 것은 의도된 것이다.
+    <html lang="ko" className={`${notoSansKr.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>
       </body>

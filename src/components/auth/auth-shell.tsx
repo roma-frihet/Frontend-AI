@@ -3,6 +3,7 @@
 
 import { Brand } from "@/components/brand";
 import { Panel } from "@/components/surface";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function AuthShell({
   badge,
@@ -16,7 +17,8 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="flex flex-1 justify-center px-4 pt-12 pb-16">
+    <main className="relative flex flex-1 justify-center px-4 pt-16 pb-16">
+      <ThemeToggle className="absolute top-4 right-4" />
       <Panel size="lg" className="h-fit w-full max-w-xl gap-6">
         <Brand badge={badge} className="justify-self-start" />
         <div className="grid gap-1">

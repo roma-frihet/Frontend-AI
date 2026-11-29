@@ -61,7 +61,7 @@
 }
 
 /* 색·간격·radius는 디자인 목업(교사_학생 사이트.html)에서 그대로 가져왔다.
- * 판단 기준은 DESIGN.md를 따른다. 목업이 라이트 전용이라 다크 모드는 두지 않는다. */
+ * 판단 기준은 DESIGN.md를 따른다. 다크 모드 색은 아래 .dark에 있다. */
 :root {
   color-scheme: light;
 
@@ -114,7 +114,56 @@
   --gap: 1.25rem;
 }
 
-/* 다크 모드는 두지 않는다. 목업이 라이트 전용(color-scheme: light)이다. */
+/* 다크 모드 — "소프트 다크"(2026-11-29 결정). 덜 까만 바탕이라 교실 TV·프로젝터나 오래 볼 때 눈이 덜 피로하다.
+ * 이름은 라이트와 같고 값만 바뀐다. 화면 코드는 토큰만 쓰므로 여기만 고치면 된다.
+ * next-themes가 <html>에 .dark를 붙인다(기본은 기기 설정을 따름). */
+.dark {
+  color-scheme: dark;
+
+  --background: oklch(25% 0.018 262);
+  --foreground: oklch(95% 0.008 265);
+  --card: oklch(29.5% 0.02 262);
+  --card-foreground: oklch(95% 0.008 265);
+  --popover: oklch(31% 0.02 262);
+  --popover-foreground: oklch(95% 0.008 265);
+  --primary: oklch(68% 0.15 256);
+  --primary-foreground: oklch(18% 0.02 262);
+  --secondary: oklch(34% 0.02 262);
+  --secondary-foreground: oklch(95% 0.008 265);
+  --muted: oklch(34% 0.02 262);
+  --muted-foreground: oklch(75% 0.02 265);
+  --accent: oklch(39% 0.06 295);
+  --accent-foreground: oklch(86% 0.08 295);
+  --destructive: oklch(73% 0.15 25);
+  --border: oklch(38% 0.02 262);
+  --input: oklch(42% 0.02 262);
+  --ring: oklch(68% 0.15 256);
+  --chart-1: oklch(73% 0.14 256);
+  --chart-2: oklch(80% 0.1 295);
+  --chart-3: oklch(77% 0.12 155);
+  --chart-4: oklch(83% 0.12 78);
+  --chart-5: oklch(73% 0.15 25);
+  --sidebar: oklch(27% 0.019 262);
+  --sidebar-foreground: oklch(95% 0.008 265);
+  --sidebar-primary: oklch(68% 0.15 256);
+  --sidebar-primary-foreground: oklch(18% 0.02 262);
+  --sidebar-accent: oklch(37% 0.06 258);
+  --sidebar-accent-foreground: oklch(82% 0.1 256);
+  --sidebar-border: oklch(38% 0.02 262);
+  --sidebar-ring: oklch(68% 0.15 256);
+
+  --primary-deep: oklch(82% 0.1 256);
+  --primary-soft: oklch(37% 0.06 258);
+  --accent-strong: oklch(80% 0.1 295);
+  --accent-deep: oklch(84% 0.09 295);
+  --success: oklch(77% 0.12 155);
+  --success-soft: oklch(36% 0.05 155);
+  --warning: oklch(83% 0.12 78);
+  --warning-soft: oklch(38% 0.05 75);
+  --destructive-soft: oklch(36% 0.06 25);
+  --shadow-card:
+    0 1px 2px oklch(0% 0 0 / 0.25), 0 6px 18px oklch(0% 0 0 / 0.2);
+}
 
 @layer base {
   * {
