@@ -82,13 +82,15 @@ export default function StudentHomePage() {
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex w-full max-w-(--container-page) items-center justify-between gap-4 px-4 py-4">
           <Brand badge="학생" href="/" />
-          <AppButton
-            variant="outline"
-            onClick={() => setJoining((open) => !open)}
-          >
-            <KeyRound className="size-4" aria-hidden />
-            수업 참여하기
-          </AppButton>
+          {memberships.length > 0 ? (
+            <AppButton
+              variant="outline"
+              onClick={() => setJoining((open) => !open)}
+            >
+              <KeyRound className="size-4" aria-hidden />
+              수업 참여하기
+            </AppButton>
+          ) : null}
         </div>
       </header>
 
@@ -207,16 +209,22 @@ export default function StudentHomePage() {
                               {openLesson.title}
                             </p>
                           </div>
-                          <AppButton
-                            block
-                            onClick={() =>
-                              router.push(
-                                `/lessons/${selectedId}/${openLesson.lessonNumber}`,
-                              )
-                            }
-                          >
-                            문제 풀기
-                          </AppButton>
+                          {openLesson.phase === "DONE" ? (
+                            <p className="text-muted-foreground">
+                              다 풀었어요. 결과는 최근 차시에서 볼 수 있어요.
+                            </p>
+                          ) : (
+                            <AppButton
+                              block
+                              onClick={() =>
+                                router.push(
+                                  `/lessons/${selectedId}/${openLesson.lessonNumber}`,
+                                )
+                              }
+                            >
+                              {openLesson.phase === "IN_QUESTION" ? "이어서 풀기" : "문제 풀기"}
+                            </AppButton>
+                          )}
                         </>
                       ) : (
                         <p className="text-muted-foreground">
@@ -269,9 +277,11 @@ export default function StudentHomePage() {
                                 {score.lessonNumber}차시
                               </span>
                               <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-sm font-bold text-primary-deep tabular-nums">
-                                {score.correctCount == null
-                                  ? "응답 안 함"
-                                  : `${score.correctCount} / ${score.questionCount}`}
+                                {score.correctCount != null
+                                  ? `${score.correctCount} / ${score.questionCount}`
+                                  : score.lessonNumber === openLesson?.lessonNumber
+                                    ? "풀 차례"
+                                    : "응답 안 함"}
                               </span>
                             </li>
                           ))}

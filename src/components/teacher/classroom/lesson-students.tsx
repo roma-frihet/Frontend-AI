@@ -63,9 +63,11 @@ export function LessonStudents({
   return (
     <div className="grid gap-gap lg:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] lg:items-start">
       <Panel className="gap-1.5 p-3 sm:p-3">
-        <span className="px-2 pt-1 text-sm text-muted-foreground">
-          응답하지 않은 학생이 위에 있어요
-        </span>
+        {list.some(({ score }) => score?.correctCount == null) ? (
+          <span className="px-2 pt-1 text-sm text-muted-foreground">
+            응답하지 않은 학생이 위에 있어요
+          </span>
+        ) : null}
         <ul className="m-0 grid max-h-120 list-none gap-1 overflow-y-auto p-0">
           {list.map(({ student, score }) => {
             const on = student.membershipId === current;

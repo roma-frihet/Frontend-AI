@@ -17,6 +17,7 @@ import {
   type LessonStatus,
 } from "@/components/teacher/lesson-status";
 import { TableBox, td, th } from "@/components/teacher/panel";
+import { ConfirmDelete } from "@/components/teacher/confirm-delete";
 import { useRun } from "@/components/teacher/use-run";
 import { errorMessage, ErrorText, LoadingState } from "@/components/states";
 import { Callout, Chip, Panel } from "@/components/surface";
@@ -65,6 +66,7 @@ export function StudentPanel({
   const data = detail.data?.data;
   const { run, busy, error } = useRun();
   const [password, setPassword] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<"reset" | "remove" | null>(null);
   const answersRef = useRef<HTMLDivElement>(null);
 
   // 풀이는 점수 표 아래에 있어 눌러도 화면이 그대로면 아무 일도 안 한 것처럼 보인다.
@@ -109,15 +111,7 @@ export function StudentPanel({
                 <AppButton
                   variant="outline"
                   disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      const { data: reset } = await resetStudentPassword(
-                        classroomId,
-                        membershipId,
-                      );
-                      setPassword(reset.temporaryPassword ?? null);
-                    })
-                  }
+                  onClick={() => setConfirming("reset")}
                 >
                   <KeyRound className="size-4" aria-hidden />
                   비밀번호 초기화
@@ -126,14 +120,7 @@ export function StudentPanel({
                   variant="outline"
                   className="text-destructive hover:bg-destructive-soft"
                   disabled={busy}
-                  onClick={() =>
-                    // 내보낸 학생의 상세를 다시 부르면 404가 난다. 낡았다고만 표시하고 목록으로 간다.
-                    void run(() => removeClassroomStudent(classroomId, membershipId), {
-                      refetch: "none",
-                    }).then((ok) => {
-                      if (ok) onBack();
-                    })
-                  }
+                  onClick={() => setConfirming("remove")}
                 >
                   <UserMinus className="size-4" aria-hidden />
                   반에서 내보내기
@@ -146,6 +133,41 @@ export function StudentPanel({
           {password ? (
             <TemporaryPassword name={data?.studentName ?? ""} value={password} />
           ) : null}
+
+          <ConfirmDelete
+            open={confirming != null}
+            onOpenChange={() => setConfirming(null)}
+            title={
+              confirming === "remove"
+                ? `${data?.studentName ?? ""} 학생을 반에서 내보낼까요?`
+                : `${data?.studentName ?? ""} 학생의 비밀번호를 초기화할까요?`
+            }
+            losses={[]}
+            note={
+              confirming === "remove"
+                ? "다시 들어오려면 수업 코드를 새로 받아야 해요."
+                : "지금 쓰는 비밀번호로는 더 로그인할 수 없어요. 새로 받은 임시 비밀번호를 학생에게 알려 주세요."
+            }
+            confirmLabel={confirming === "remove" ? "내보내기" : "초기화"}
+            busy={busy}
+            onConfirm={() => {
+              const action = confirming;
+              setConfirming(null);
+              if (action === "reset") {
+                void run(async () => {
+                  const { data: reset } = await resetStudentPassword(classroomId, membershipId);
+                  setPassword(reset.temporaryPassword ?? null);
+                });
+              } else if (action === "remove") {
+                // 내보낸 학생의 상세를 다시 부르면 404가 난다. 낡았다고만 표시하고 목록으로 간다.
+                void run(() => removeClassroomStudent(classroomId, membershipId), {
+                  refetch: "none",
+                }).then((ok) => {
+                  if (ok) onBack();
+                });
+              }
+            }}
+          />
 
           <Panel>
             <div className="grid gap-0.5">
