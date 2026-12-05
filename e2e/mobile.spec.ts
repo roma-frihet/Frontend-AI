@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   MEMBERSHIPS,
   REPORT,
-  SCHOOLS,
+  SCHOOL_STUBS,
   fakeAccessToken,
   mockApi,
   mockSupabaseAuth,
@@ -57,7 +57,7 @@ const signInCookie = (page: Page) =>
 const LONG = "아주 긴 문장이 들어왔을 때도 줄이 바뀌어야 합니다 ".repeat(4);
 
 const STUDENT_STUBS = {
-  "/api/v1/schools": SCHOOLS,
+  ...SCHOOL_STUBS,
   "/api/v1/student-profiles/me": {
     profile: {
       schoolId: 1,

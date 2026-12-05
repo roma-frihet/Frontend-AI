@@ -4,8 +4,16 @@
  * roma-frihet server API
  * OpenAPI spec version: v1
  */
+import type { SchoolResponseResultKind } from './schoolResponseResultKind';
 
 export interface SchoolResponseResult {
   id?: number;
+  officeCode?: string;
+  schoolCode?: string;
   name?: string;
+  officeName?: string;
+  kind?: SchoolResponseResultKind;
+  region?: string;
+  /** @nullable */
+  address?: string | null;
 }

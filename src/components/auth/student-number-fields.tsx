@@ -8,7 +8,6 @@ import { AppSelect } from "@/components/app-select";
 import { Callout } from "@/components/surface";
 import {
   STUDENT_CLASS_NUMBER_MAX,
-  STUDENT_GRADE_MAX,
   STUDENT_SEAT_NUMBER_MAX,
   formatStudentNumber,
 } from "@/lib/student-login";
@@ -19,7 +18,6 @@ const numberItems = (max: number, unit: string) =>
     label: `${i + 1}${unit}`,
   }));
 
-const GRADE_ITEMS = numberItems(STUDENT_GRADE_MAX, "학년");
 const CLASS_ITEMS = numberItems(STUDENT_CLASS_NUMBER_MAX, "반");
 const SEAT_ITEMS = numberItems(STUDENT_SEAT_NUMBER_MAX, "번");
 
@@ -36,9 +34,12 @@ export const isStudentNumberFilled = (value: StudentNumberValue) =>
 export function StudentNumberFields({
   value,
   onChange,
+  maxGrade,
 }: {
   value: StudentNumberValue;
   onChange: (next: StudentNumberValue) => void;
+  /** 고른 학교의 마지막 학년(gradeMaxFor) */
+  maxGrade: number;
 }) {
   const set = (patch: Partial<StudentNumberValue>) =>
     onChange({ ...value, ...patch });
@@ -51,7 +52,7 @@ export function StudentNumberFields({
         <AppField label="학년" htmlFor="grade">
           <AppSelect
             id="grade"
-            items={GRADE_ITEMS}
+            items={numberItems(maxGrade, "학년")}
             value={value.grade}
             onValueChange={(grade) => set({ grade })}
             placeholder="학년"

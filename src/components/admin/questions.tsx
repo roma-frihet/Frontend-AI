@@ -12,9 +12,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
 
 import { AdminShell } from "@/components/admin/admin-shell";
+import { SchoolFilterDialog } from "@/components/admin/school-filter";
 import { TeacherPicker } from "@/components/admin/teacher-picker";
+import type { PickedSchool } from "@/components/auth/school-picker";
 import { AppButton } from "@/components/app-button";
-import { AppSelect } from "@/components/app-select";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { formatDate, PAGE_SIZE } from "@/components/admin/format";
 import { Pager } from "@/components/admin/pager";
@@ -25,7 +26,7 @@ import { EmptyState, ErrorText, LoadError, LoadingState } from "@/components/sta
 import { Callout, Panel } from "@/components/surface";
 import { TableBox, td, th } from "@/components/teacher/panel";
 import { IconButton, TextButton, ToggleChip } from "@/components/text-action";
-import { deleteQuestionByAdmin, useFindAdminQuestions, useFindSchools } from "@/api/generated";
+import { deleteQuestionByAdmin, useFindAdminQuestions } from "@/api/generated";
 import type { AdminResponseQuestion, FindAdminQuestionsType } from "@/api/generated/model";
 
 const TYPES: { value: FindAdminQuestionsType | "ALL"; label: string }[] = [
@@ -33,8 +34,6 @@ const TYPES: { value: FindAdminQuestionsType | "ALL"; label: string }[] = [
   { value: "MULTIPLE_CHOICE", label: "객관식" },
   { value: "SHORT_ANSWER", label: "주관식" },
 ];
-
-const ALL_SCHOOLS = "all";
 
 const TYPE_LABEL: Record<string, string> = { MULTIPLE_CHOICE: "객관식", SHORT_ANSWER: "주관식" };
 
@@ -48,14 +47,10 @@ export function Questions() {
   const teacherUserId = searchParams.get("teacher") || undefined;
   const teacherName = searchParams.get("name");
 
-  const [school, setSchool] = useState(ALL_SCHOOLS);
+  const [school, setSchool] = useState<PickedSchool | null>(null);
+  const [pickingSchool, setPickingSchool] = useState(false);
   const [picking, setPicking] = useState(false);
-  const schools = useFindSchools({ keyword: "" });
-  const schoolItems = [
-    { value: ALL_SCHOOLS, label: "모든 학교" },
-    ...(schools.data?.data ?? []).map((item) => ({ value: String(item.id), label: item.name ?? "" })),
-  ];
-  const schoolId = school === ALL_SCHOOLS ? undefined : Number(school);
+  const schoolId = school?.id;
 
   const showTeacher = (teacher?: { userId?: string; name?: string }) => {
     setPage(0);
@@ -101,20 +96,25 @@ export function Questions() {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="admin-school" className="sr-only">
-            학교
-          </label>
-          <AppSelect
-            id="admin-school"
-            items={schoolItems}
-            value={school}
-            onValueChange={(value) => {
-              setSchool(value);
-              setPage(0);
-            }}
-            placeholder="학교"
-            className="w-auto min-w-40"
-          />
+          {school ? (
+            <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary-soft px-4 font-bold text-primary-deep">
+              {school.name}
+              <TextButton
+                size="sm"
+                tone="muted"
+                aria-label={`${school.name} 거르기 풀기`}
+                onClick={() => {
+                  setSchool(null);
+                  setPage(0);
+                }}
+              >
+                모든 학교
+              </TextButton>
+            </span>
+          ) : null}
+          <AppButton variant="outline" onClick={() => setPickingSchool(true)}>
+            {school ? "다른 학교 고르기" : "학교 고르기"}
+          </AppButton>
           <AppButton variant="outline" onClick={() => setPicking(true)}>
             {teacherUserId ? "다른 교사 고르기" : "교사 고르기"}
           </AppButton>
@@ -215,6 +215,16 @@ export function Questions() {
 
         <Pager info={list.data?.data.pageInfo} onPage={setPage} />
       </Panel>
+
+      <SchoolFilterDialog
+        open={pickingSchool}
+        onOpenChange={setPickingSchool}
+        onPick={(next) => {
+          setPickingSchool(false);
+          setSchool(next);
+          setPage(0);
+        }}
+      />
 
       <TeacherPicker
         open={picking}
