@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { SCHOOLS, mockApi, mockSupabaseAuth, teacherStubs } from "./fixtures";
+import { SCHOOL_STUBS, pickSchool, mockApi, mockSupabaseAuth, teacherStubs } from "./fixtures";
 
 const APPLICATION = {
   id: 7,
@@ -37,7 +37,7 @@ const signIn = async (page: Page) => {
 
 test("계정을 만들고 학교와 이름을 보내면 승인을 기다린다", async ({ page }) => {
   const auth = await mockSupabaseAuth(page);
-  await mockApi(page, { "/api/v1/schools": SCHOOLS });
+  await mockApi(page, SCHOOL_STUBS);
   let application: unknown = null;
   await mockMyApplication(page, () => application);
 
@@ -60,7 +60,7 @@ test("계정을 만들고 학교와 이름을 보내면 승인을 기다린다",
     (request) =>
       request.method() === "PUT" && request.url().endsWith("/api/v1/teacher-applications/me"),
   );
-  await page.getByRole("button", { name: "다원중학교" }).click();
+  await pickSchool(page);
   await page.getByLabel("이름").fill("새 선생님");
   application = APPLICATION;
   await page.getByRole("button", { name: "신청하기" }).click();
@@ -124,7 +124,7 @@ test("다른 계정으로 로그인한 채 계정을 만들러 오면 로그아�
 
 test("반려되면 사유를 보여 주고 다시 신청할 수 있다", async ({ page }) => {
   await mockSupabaseAuth(page);
-  await mockApi(page, { "/api/v1/schools": SCHOOLS });
+  await mockApi(page, SCHOOL_STUBS);
   await mockMyApplication(page, () => ({
     ...APPLICATION,
     status: "REJECTED",

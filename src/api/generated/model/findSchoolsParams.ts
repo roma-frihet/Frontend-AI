@@ -7,6 +7,7 @@
 
 export type FindSchoolsParams = {
   /**
+   * 학교 이름 일부. 두 글자보다 짧으면 빈 목록입니다
    * @minLength 0
    * @maxLength 100
    */

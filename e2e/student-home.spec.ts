@@ -1,12 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { MEMBERSHIPS, REPORT, SCHOOLS, mockApi, mockSupabaseAuth } from "./fixtures";
+import { MEMBERSHIPS, REPORT, SCHOOL_STUBS, pickSchool, mockApi, mockSupabaseAuth } from "./fixtures";
 
 // 로그인 화면을 거쳐 세션을 만든 뒤 홈으로 간다. 세션은 브라우저 쿠키에 남는다.
 const signIn = async (page: Page) => {
   await page.goto("/login");
-  await page.locator("#school").click();
-  await page.getByRole("option", { name: "다원중학교", exact: true }).click();
+  await pickSchool(page);
   for (const [id, label] of [
     ["grade", "3학년"],
     ["class", "5반"],
@@ -33,7 +32,7 @@ const PROFILE = {
 test("아직 반이 없으면 수업 참여가 먼저 나온다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
-    "/api/v1/schools": SCHOOLS,
+    ...SCHOOL_STUBS,
     "/api/v1/student-profiles/me": PROFILE,
     "/api/v1/classroom-memberships": [],
   });
@@ -47,7 +46,7 @@ test("아직 반이 없으면 수업 참여가 먼저 나온다", async ({ page 
 test("코드는 6자리를 다 채워야 참여할 수 있다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
-    "/api/v1/schools": SCHOOLS,
+    ...SCHOOL_STUBS,
     "/api/v1/student-profiles/me": PROFILE,
     "/api/v1/classroom-memberships": [],
   });
@@ -65,7 +64,7 @@ test("코드는 6자리를 다 채워야 참여할 수 있다", async ({ page })
 test("반이 있으면 리포트와 탭이 보인다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
-    "/api/v1/schools": SCHOOLS,
+    ...SCHOOL_STUBS,
     "/api/v1/student-profiles/me": PROFILE,
     "/api/v1/classroom-memberships": MEMBERSHIPS,
     "/api/v1/classrooms/2/report/wrong-questions": [
@@ -108,7 +107,7 @@ test("반이 있으면 리포트와 탭이 보인다", async ({ page }) => {
 test("마감된 차시가 없으면 지난 차시 탭이 비어 있다고 알려 준다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
-    "/api/v1/schools": SCHOOLS,
+    ...SCHOOL_STUBS,
     "/api/v1/student-profiles/me": PROFILE,
     "/api/v1/classroom-memberships": MEMBERSHIPS,
     "/api/v1/classrooms/2/report": REPORT,
@@ -129,7 +128,7 @@ test("마감된 차시가 없으면 지난 차시 탭이 비어 있다고 알려
 test("열린 차시를 다 풀었으면 다시 풀라고 하지 않는다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
-    "/api/v1/schools": SCHOOLS,
+    ...SCHOOL_STUBS,
     "/api/v1/student-profiles/me": PROFILE,
     "/api/v1/classroom-memberships": MEMBERSHIPS,
     "/api/v1/classrooms/2/report": {
@@ -147,7 +146,7 @@ test("열린 차시를 다 풀었으면 다시 풀라고 하지 않는다", asyn
 test("열린 차시를 아직 안 풀었으면 최근 차시에 응답 안 함 대신 풀 차례라고 보여 준다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
-    "/api/v1/schools": SCHOOLS,
+    ...SCHOOL_STUBS,
     "/api/v1/student-profiles/me": PROFILE,
     "/api/v1/classroom-memberships": MEMBERSHIPS,
     "/api/v1/classrooms/2/report": {
@@ -164,7 +163,7 @@ test("열린 차시를 아직 안 풀었으면 최근 차시에 응답 안 함 �
 test("아직 반이 없으면 위쪽의 수업 참여하기 버튼은 감춘다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
-    "/api/v1/schools": SCHOOLS,
+    ...SCHOOL_STUBS,
     "/api/v1/student-profiles/me": PROFILE,
     "/api/v1/classroom-memberships": [],
   });

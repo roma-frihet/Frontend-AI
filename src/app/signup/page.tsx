@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { SchoolPicker } from "@/components/auth/school-picker";
+import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { Stepper } from "@/components/auth/stepper";
 import { TextLink } from "@/components/text-action";
 import { Callout } from "@/components/surface";
@@ -26,6 +26,7 @@ import { ApiError } from "@/lib/api-fetcher";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import {
   MIN_PASSWORD_LENGTH,
+  gradeMaxFor,
   rememberLastSchool,
   toStudentLoginEmail,
 } from "@/lib/student-login";
@@ -54,8 +55,7 @@ export default function StudentSignupPage() {
   const router = useRouter();
 
   const [step, setStep] = useState(1);
-  const [schoolId, setSchoolId] = useState("");
-  const [schoolName, setSchoolName] = useState("");
+  const [school, setSchool] = useState<PickedSchool | null>(null);
   const [profile, setProfile] = useState<StudentNumberValue>({
     grade: "",
     classNumber: "",
@@ -69,14 +69,15 @@ export default function StudentSignupPage() {
 
   const canGoNext =
     step === 1
-      ? Boolean(schoolId)
+      ? school != null
       : step === 2
         ? isStudentNumberFilled(profile)
         : password.length >= MIN_PASSWORD_LENGTH && !submitting;
 
   const signUp = async () => {
+    if (!school) return;
     const email = toStudentLoginEmail({
-      schoolId: Number(schoolId),
+      schoolId: school.id,
       grade: Number(profile.grade),
       classNumber: Number(profile.classNumber),
       seatNumber: Number(profile.seatNumber),
@@ -92,16 +93,18 @@ export default function StudentSignupPage() {
       return;
     }
 
+    // 다음 로그인에서 미리 골라 주고, 여기서 끊겨 가입 정보 화면으로 가더라도 학교 이름을 보여 주려고 지금 기억한다.
+    rememberLastSchool(school);
+
     // 계정이 생겼으니 토큰이 붙는다. 이제 서버에 가입 정보를 저장한다.
     await createStudentProfile({
-      schoolId: Number(schoolId),
+      schoolId: school.id,
       grade: Number(profile.grade),
       classNumber: Number(profile.classNumber),
       seatNumber: Number(profile.seatNumber),
       name: profile.name.trim(),
     });
 
-    rememberLastSchool(schoolId);
     router.replace("/");
   };
 
@@ -144,16 +147,23 @@ export default function StudentSignupPage() {
       <form className="grid gap-5" onSubmit={onSubmit} noValidate>
         {step === 1 ? (
           <SchoolPicker
-            value={schoolId}
-            onChange={(id, name) => {
-              setSchoolId(id);
-              setSchoolName(name);
+            value={school}
+            onChange={(next) => {
+              setSchool(next);
+              // 중·고로 바꾸면 4학년 이상은 없는 학년이 된다.
+              if (Number(profile.grade) > gradeMaxFor(next?.kind)) {
+                setProfile({ ...profile, grade: "" });
+              }
             }}
           />
         ) : null}
 
         {step === 2 ? (
-          <StudentNumberFields value={profile} onChange={setProfile} />
+          <StudentNumberFields
+            value={profile}
+            onChange={setProfile}
+            maxGrade={gradeMaxFor(school?.kind)}
+          />
         ) : null}
 
         {step === 3 ? (
@@ -161,7 +171,7 @@ export default function StudentSignupPage() {
             <Callout>
               <span className="text-sm text-muted-foreground">로그인 정보</span>
               <b className="text-primary-deep">
-                {`${schoolName} ${profile.grade}학년 ${profile.classNumber}반 ${profile.seatNumber}번 ${profile.name}`}
+                {`${school?.name ?? ""} ${profile.grade}학년 ${profile.classNumber}반 ${profile.seatNumber}번 ${profile.name}`}
               </b>
             </Callout>
             <AppField label="비밀번호" htmlFor="password">

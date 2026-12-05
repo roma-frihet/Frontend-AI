@@ -4,9 +4,19 @@
  * roma-frihet server API
  * OpenAPI spec version: v1
  */
+import type { TeacherResponseProfileSchoolKind } from './teacherResponseProfileSchoolKind';
+import type { TeacherResponseProfileSchoolLevel } from './teacherResponseProfileSchoolLevel';
 
 export interface TeacherResponseProfile {
   name?: string;
   schoolId?: number;
   schoolName?: string;
+  schoolRegion?: string;
+  /** ELEMENTARY 초, MIDDLE 중, HIGH 고, SPECIAL 특수, OTHER 각종학교 등 */
+  schoolKind?: TeacherResponseProfileSchoolKind;
+  /**
+     * 과목 목록을 부를 학교급. 특수·각종학교는 null이라 교사가 고른다
+     * @nullable
+     */
+  schoolLevel?: TeacherResponseProfileSchoolLevel;
 }

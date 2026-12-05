@@ -8,7 +8,12 @@
 // 도메인도 서버의 STUDENT_LOGIN_EMAIL_DOMAIN과 같아야 한다. 다르면 가입 시 SP004로 거절된다.
 
 export const STUDENT_GRADE_MIN = 1;
-export const STUDENT_GRADE_MAX = 3;
+/** 초등학교까지 받으므로 학년은 6까지 있다. 학교급에 맞는 최대값은 gradeMaxFor로 본다. */
+export const STUDENT_GRADE_MAX = 6;
+
+/** 학교급에 맞는 마지막 학년. 중·고는 3, 초등과 특수·각종학교는 6이다. */
+export const gradeMaxFor = (kind?: string | null) =>
+  kind === "MIDDLE" || kind === "HIGH" ? 3 : STUDENT_GRADE_MAX;
 export const STUDENT_CLASS_NUMBER_MIN = 1;
 export const STUDENT_CLASS_NUMBER_MAX = 99;
 export const STUDENT_SEAT_NUMBER_MIN = 1;
@@ -79,21 +84,35 @@ export const parseStudentLoginEmail = (email: string): StudentNumber | null => {
 };
 
 // 학생은 거의 늘 같은 학교로 들어온다. 마지막에 고른 학교를 기억해 두고 다음에 미리 골라 준다.
-const LAST_SCHOOL_KEY = "roma-frihet:last-school-id";
+// 학교 이름은 id로 다시 찾을 수 없어(검색은 이름으로만 한다) 화면에 보여 줄 값도 함께 둔다.
+const LAST_SCHOOL_KEY = "roma-frihet:last-school";
 
-export const rememberLastSchool = (schoolId: string) => {
+export type RememberedSchool = {
+  id: number;
+  name: string;
+  kind?: string;
+  region?: string;
+  address?: string | null;
+};
+
+export const rememberLastSchool = (school: RememberedSchool) => {
   try {
-    window.localStorage.setItem(LAST_SCHOOL_KEY, schoolId);
+    window.localStorage.setItem(LAST_SCHOOL_KEY, JSON.stringify(school));
   } catch {
     // 시크릿 모드 등 저장이 막힌 환경에서는 그냥 기억하지 않는다.
   }
 };
 
-export const recallLastSchool = (): string => {
+export const recallLastSchool = (): RememberedSchool | null => {
   try {
-    return window.localStorage.getItem(LAST_SCHOOL_KEY) ?? "";
+    const raw = window.localStorage.getItem(LAST_SCHOOL_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RememberedSchool>;
+    return typeof parsed.id === "number" && typeof parsed.name === "string"
+      ? (parsed as RememberedSchool)
+      : null;
   } catch {
-    return "";
+    return null;
   }
 };
 

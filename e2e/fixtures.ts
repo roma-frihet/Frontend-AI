@@ -86,8 +86,13 @@ type ApiStubs = Record<string, unknown>;
 export const mockApi = async (page: Page, stubs: ApiStubs) => {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    // "POST /api/v1/schools"처럼 메서드를 붙인 키가 있으면 그 메서드에만 먼저 맞춘다.
+    const method = route.request().method();
+    const exact = `${method} ${path}`;
+    if (exact in stubs) return json(route, stubs[exact]);
+
     const match = Object.keys(stubs)
-      .filter((key) => path.startsWith(key))
+      .filter((key) => !/^[A-Z]+ /.test(key) && path.startsWith(key))
       .sort((a, b) => b.length - a.length)[0];
 
     if (!match) {
@@ -107,7 +112,30 @@ export const mockApi = async (page: Page, stubs: ApiStubs) => {
   });
 };
 
-export const SCHOOLS = [{ id: 1, name: "다원중학교" }];
+export const SCHOOL = {
+  id: 1,
+  officeCode: "J10",
+  schoolCode: "7679399",
+  name: "다원중학교",
+  officeName: "경기도교육청",
+  kind: "MIDDLE",
+  region: "경기도",
+  address: "경기도 화성시 동탄",
+};
+
+/** 학교 검색(GET) 결과. 고르기(POST)는 SCHOOL_STUBS가 같은 학교를 돌려준다. */
+export const SCHOOLS = [SCHOOL];
+
+export const SCHOOL_STUBS = {
+  "/api/v1/schools": SCHOOLS,
+  "POST /api/v1/schools": SCHOOL,
+};
+
+/** 학교 검색 칸에 이름을 적고 결과에서 고른다. */
+export const pickSchool = async (page: Page, name = "다원") => {
+  await page.getByRole("searchbox", { name: "학교 검색" }).fill(name);
+  await page.getByRole("button", { name: /다원중학교/ }).click();
+};
 
 export const MEMBERSHIPS = [
   {
@@ -155,7 +183,14 @@ export const REPORT = {
 // --- 교사 쪽 기본 응답 ---
 
 export const TEACHER_MYPAGE = {
-  profile: { name: "예시 선생님", schoolId: 1, schoolName: "다원중학교" },
+  profile: {
+    name: "예시 선생님",
+    schoolId: 1,
+    schoolName: "다원중학교",
+    schoolRegion: "경기도",
+    schoolKind: "MIDDLE",
+    schoolLevel: "MIDDLE",
+  },
   courses: [
     {
       id: 2,

@@ -16,7 +16,7 @@ import { useRouter } from "next/navigation";
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { SchoolPicker } from "@/components/auth/school-picker";
+import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { ErrorText, LoadError, LoadingState } from "@/components/states";
 import { Callout } from "@/components/surface";
 import { TextButton } from "@/components/text-action";
@@ -24,7 +24,6 @@ import { useSignOut } from "@/components/teacher/use-sign-out";
 import { applyTeacher, useFindMyTeacherApplication } from "@/api/generated";
 import type { TeacherApplicationResponseApplication } from "@/api/generated/model";
 import { ApiError } from "@/lib/api-fetcher";
-import { toId } from "@/lib/id";
 import { getSupabaseClient, homeForRole, sessionRole } from "@/lib/supabase/client";
 import { useSession } from "@/lib/use-session";
 
@@ -249,19 +248,20 @@ function ApplyForm({
   onSaved: () => void;
   onCancel?: () => void;
 }) {
-  const [schoolId, setSchoolId] = useState(initial ? String(initial.schoolId) : "");
+  const [school, setSchool] = useState<PickedSchool | null>(
+    initial?.schoolId != null ? { id: initial.schoolId, name: initial.schoolName ?? "" } : null,
+  );
   const [name, setName] = useState(initial?.name ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const school = toId(schoolId);
   const ready = school != null && name.trim().length > 0;
 
   const submit = async () => {
     setError(null);
     setBusy(true);
     try {
-      await applyTeacher({ schoolId: school, name: name.trim() });
+      await applyTeacher({ schoolId: school!.id, name: name.trim() });
       onSaved();
     } catch (caught) {
       setError(
@@ -284,7 +284,7 @@ function ApplyForm({
       }}
     >
       <AppField label="학교">
-        <SchoolPicker value={schoolId} onChange={(id) => setSchoolId(id)} />
+        <SchoolPicker value={school} onChange={setSchool} />
       </AppField>
 
       <AppField label="이름" htmlFor="applicant-name">

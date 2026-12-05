@@ -4,7 +4,8 @@
 import { expect, test } from "@playwright/test";
 
 import {
-  SCHOOLS,
+  SCHOOL_STUBS,
+  pickSchool,
   TEACHER_MYPAGE,
   mockApi,
   mockSupabaseAuth,
@@ -16,7 +17,7 @@ test("프로필이 없는 교사는 학교와 이름을 넣고 나서 학급 관
   await mockSupabaseAuth(page, "teacher");
   await mockApi(
     page,
-    teacherStubs({ "/api/v1/schools": SCHOOLS, "/api/v1/teacher/profile": {} }),
+    teacherStubs({ ...SCHOOL_STUBS, "/api/v1/teacher/profile": {} }),
   );
 
   let saved = false;
@@ -40,7 +41,7 @@ test("프로필이 없는 교사는 학교와 이름을 넣고 나서 학급 관
   const start = page.getByRole("button", { name: "시작하기" });
   await expect(start).toBeDisabled();
 
-  await page.getByRole("button", { name: "다원중학교" }).click();
+  await pickSchool(page);
   await page.getByLabel("이름").fill("예시 선생님");
   saved = true;
   await start.click();

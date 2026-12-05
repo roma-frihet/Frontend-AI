@@ -10,7 +10,7 @@ export interface StudentProfileRequestCreate {
   schoolId: number | null;
   /**
      * @minimum 1
-     * @maximum 3
+     * @maximum 6
      * @nullable
      */
   grade: number | null;
