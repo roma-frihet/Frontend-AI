@@ -9,6 +9,7 @@ import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { PAGE_SIZE, SUSPENDED_TONE } from "@/components/admin/format";
 import { Pager } from "@/components/admin/pager";
+import { SchoolFilter, useSchoolFilter } from "@/components/admin/school-filter";
 import { SearchBox } from "@/components/admin/search-box";
 import { useSuspension } from "@/components/admin/suspension";
 import { useAdminRun } from "@/components/admin/use-admin-run";
@@ -41,7 +42,9 @@ export function Students() {
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(0);
 
+  const { schoolId } = useSchoolFilter();
   const list = useFindAdminStudents({
+    schoolId,
     grade: grade === ALL ? undefined : Number(grade),
     classNumber: classNumber === ALL ? undefined : Number(classNumber),
     keyword: keyword || undefined,
@@ -49,7 +52,7 @@ export function Students() {
     size: PAGE_SIZE,
   });
   const rows = list.data?.data.content ?? [];
-  const filtered = grade !== ALL || classNumber !== ALL || keyword !== "";
+  const filtered = schoolId != null || grade !== ALL || classNumber !== ALL || keyword !== "";
 
   const { run, busy, error } = useAdminRun();
   const suspension = useSuspension(run, busy);
@@ -65,6 +68,7 @@ export function Students() {
     <AdminShell title="학생">
       <Panel>
         <div className="flex flex-wrap gap-2">
+          <SchoolFilter label="고른 학교의 학생만 보여요." onChange={() => setPage(0)} />
           <label htmlFor="admin-grade" className="sr-only">
             학년
           </label>
@@ -105,7 +109,7 @@ export function Students() {
         ) : rows.length === 0 ? (
           <EmptyState>
             {filtered
-              ? "조건에 맞는 학생이 없어요. 학년이나 반, 이름을 바꿔 보세요."
+              ? "조건에 맞는 학생이 없어요. 학교나 학년, 반, 이름을 바꿔 보세요."
               : "학생이 가입하면 여기에 보여요."}
           </EmptyState>
         ) : (
