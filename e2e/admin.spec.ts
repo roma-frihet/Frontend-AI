@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { SCHOOL_STUBS, mockApi, mockSupabaseAuth, pickSchool } from "./fixtures";
+import { SCHOOL_STUBS, mockApi, mockBannedSignIn, mockSupabaseAuth, pickSchool } from "./fixtures";
 
 const page1 = <T,>(content: T[]) => ({
   content,
@@ -257,6 +257,18 @@ test("다른 계정으로 로그인한 채 관리자 화면에 오면 어느 계
   await expect(page).toHaveURL("/admin");
 
   await page.getByRole("button", { name: "로그아웃하고 다시 로그인" }).click();
+  await expect(page).toHaveURL("/teacher/login");
+});
+
+test("교사·관리자 로그인에서 정지된 계정이면 정지됐다고 알려 준다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockBannedSignIn(page);
+  await page.goto("/teacher/login");
+  await page.getByLabel("이메일").fill("kim@example.com");
+  await page.getByLabel("비밀번호").fill("test1234");
+  await page.getByRole("button", { name: "로그인" }).click();
+
+  await expect(page.getByText("이용이 정지된 계정이에요. 관리자에게 문의해 주세요.")).toBeVisible();
   await expect(page).toHaveURL("/teacher/login");
 });
 

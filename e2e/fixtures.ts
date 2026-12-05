@@ -392,3 +392,14 @@ export const signInAsTeacher = async (page: Page) => {
   await page.getByRole("button", { name: "로그인" }).click();
   await page.waitForURL("/teacher");
 };
+
+/** 관리자가 정지한 계정으로 로그인할 때 Supabase(GoTrue)가 돌려주는 응답. */
+export const mockBannedSignIn = async (page: Page) => {
+  await page.route("**/auth/v1/token**", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 400, error_code: "user_banned", msg: "User is banned" }),
+    }),
+  );
+};
