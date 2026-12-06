@@ -141,3 +141,27 @@ test("학교급이 정해지지 않은 학교(특수·각종)는 학교급을 �
   await page.getByRole("dialog").getByRole("combobox", { name: "학년" }).click();
   await expect(page.getByRole("option", { name: "6학년", exact: true })).toBeVisible();
 });
+
+test("학년이나 과목을 바꿔도 반 번호는 남고, 새 수업에서 이미 쓰는 번호일 때만 비운다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherStubs({ "/api/v1/teacher/subjects": SUBJECTS }));
+  await signInAsTeacher(page);
+  await openDialog(page);
+
+  const classNo = page.getByRole("dialog").getByRole("combobox", { name: "반" });
+  await pick(page, "학년", "2학년");
+  await pick(page, "과목", "국어");
+  await pick(page, "반", "5반");
+
+  // 2학년 국어에서 3학년 국어로 바꿔도 5반은 그대로다.
+  await pick(page, "학년", "3학년");
+  await expect(classNo).toHaveText(/5반/);
+
+  // 3학년 과학에는 5반이 이미 있어서 그때만 비운다.
+  await pick(page, "과목", "과학");
+  await expect(classNo).not.toHaveText(/5반/);
+
+  await pick(page, "반", "7반");
+  await pick(page, "과목", "국어");
+  await expect(classNo).toHaveText(/7반/);
+});
