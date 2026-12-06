@@ -9,6 +9,7 @@
 import { RefreshCw } from "lucide-react";
 
 import { AdminShell } from "@/components/admin/admin-shell";
+import { SchoolList } from "@/components/admin/school-list";
 import { useAdminRun } from "@/components/admin/use-admin-run";
 import { AppButton } from "@/components/app-button";
 import { ErrorText, LoadError, LoadingState } from "@/components/states";
@@ -88,6 +89,8 @@ export function SchoolSync() {
           </div>
         ) : null}
       </Panel>
+
+      <SchoolList />
     </AdminShell>
   );
 }

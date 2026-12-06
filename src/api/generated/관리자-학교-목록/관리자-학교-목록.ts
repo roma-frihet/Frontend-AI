@@ -24,6 +24,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminResponseSchoolResultPage,
+  FindAdminSchoolsParams,
   SchoolResponseLatestSync,
   SchoolResponseSync
 } from '../model';
@@ -249,3 +251,236 @@ export const useSyncSchools = <TError = unknown,
       > => {
       return useMutation(getSyncSchoolsMutationOptions(options), queryClient);
     }
+    export type findAdminSchoolsResponse200 = {
+  data: AdminResponseSchoolResultPage
+  status: 200
+}
+
+export type findAdminSchoolsResponseSuccess = (findAdminSchoolsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type findAdminSchoolsResponse = (findAdminSchoolsResponseSuccess)
+
+export const getFindAdminSchoolsUrl = (params?: FindAdminSchoolsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/admin/schools?${stringifiedParams}` : `/api/v1/admin/schools`
+}
+
+/**
+ * 동기화한 전국 학교를 이름, 지역 순으로 내립니다. 학교마다 교사와 학생 수가 붙습니다.
+ * @summary 학교 목록
+ */
+export const findAdminSchools = async (params?: FindAdminSchoolsParams, options?: Parameters<typeof apiFetcher>[1]): Promise<findAdminSchoolsResponse> => {
+
+  return apiFetcher<findAdminSchoolsResponse>(getFindAdminSchoolsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFindAdminSchoolsQueryKey = (params?: FindAdminSchoolsParams,) => {
+    return [
+    `/api/v1/admin/schools`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getFindAdminSchoolsQueryOptions = <TData = Awaited<ReturnType<typeof findAdminSchools>>, TError = unknown>(params?: FindAdminSchoolsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchools>>, TError, TData>>, request?: SecondParameter<typeof apiFetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFindAdminSchoolsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof findAdminSchools>>> = ({ signal }) => findAdminSchools(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof findAdminSchools>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FindAdminSchoolsQueryResult = NonNullable<Awaited<ReturnType<typeof findAdminSchools>>>
+export type FindAdminSchoolsQueryError = unknown
+
+
+export function useFindAdminSchools<TData = Awaited<ReturnType<typeof findAdminSchools>>, TError = unknown>(
+ params: undefined |  FindAdminSchoolsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchools>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findAdminSchools>>,
+          TError,
+          Awaited<ReturnType<typeof findAdminSchools>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFindAdminSchools<TData = Awaited<ReturnType<typeof findAdminSchools>>, TError = unknown>(
+ params?: FindAdminSchoolsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchools>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findAdminSchools>>,
+          TError,
+          Awaited<ReturnType<typeof findAdminSchools>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFindAdminSchools<TData = Awaited<ReturnType<typeof findAdminSchools>>, TError = unknown>(
+ params?: FindAdminSchoolsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchools>>, TError, TData>>, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 학교 목록
+ */
+
+export function useFindAdminSchools<TData = Awaited<ReturnType<typeof findAdminSchools>>, TError = unknown>(
+ params?: FindAdminSchoolsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchools>>, TError, TData>>, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFindAdminSchoolsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type findAdminSchoolRegionsResponse200 = {
+  data: string[]
+  status: 200
+}
+
+export type findAdminSchoolRegionsResponseSuccess = (findAdminSchoolRegionsResponse200) & {
+  headers: Headers;
+};
+;
+
+export type findAdminSchoolRegionsResponse = (findAdminSchoolRegionsResponseSuccess)
+
+export const getFindAdminSchoolRegionsUrl = () => {
+
+
+
+
+  return `/api/v1/admin/schools/regions`
+}
+
+/**
+ * 학교 목록의 region 거르기에 쓰는 시도 목록입니다.
+ * @summary 학교 지역 목록
+ */
+export const findAdminSchoolRegions = async ( options?: Parameters<typeof apiFetcher>[1]): Promise<findAdminSchoolRegionsResponse> => {
+
+  return apiFetcher<findAdminSchoolRegionsResponse>(getFindAdminSchoolRegionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFindAdminSchoolRegionsQueryKey = () => {
+    return [
+    `/api/v1/admin/schools/regions`
+    ] as const;
+    }
+
+
+export const getFindAdminSchoolRegionsQueryOptions = <TData = Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError, TData>>, request?: SecondParameter<typeof apiFetcher>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFindAdminSchoolRegionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof findAdminSchoolRegions>>> = ({ signal }) => findAdminSchoolRegions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type FindAdminSchoolRegionsQueryResult = NonNullable<Awaited<ReturnType<typeof findAdminSchoolRegions>>>
+export type FindAdminSchoolRegionsQueryError = unknown
+
+
+export function useFindAdminSchoolRegions<TData = Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findAdminSchoolRegions>>,
+          TError,
+          Awaited<ReturnType<typeof findAdminSchoolRegions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFindAdminSchoolRegions<TData = Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof findAdminSchoolRegions>>,
+          TError,
+          Awaited<ReturnType<typeof findAdminSchoolRegions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useFindAdminSchoolRegions<TData = Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError, TData>>, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary 학교 지역 목록
+ */
+
+export function useFindAdminSchoolRegions<TData = Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof findAdminSchoolRegions>>, TError, TData>>, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getFindAdminSchoolRegionsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

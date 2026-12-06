@@ -87,7 +87,40 @@ const QUESTIONS = page1([
   },
 ]);
 
+const SCHOOL_ROWS = page1([
+  {
+    id: 1,
+    officeCode: "J10",
+    officeName: "경기도교육청",
+    schoolCode: "7679399",
+    name: "다원중학교",
+    kind: "MIDDLE",
+    region: "경기도",
+    address: "경기도 화성시 동탄",
+    syncedAt: "2026-12-06T03:00:12+09:00",
+    teacherCount: 3,
+    studentCount: 12,
+    isClosed: false,
+  },
+  {
+    id: 2,
+    officeCode: "J10",
+    officeName: "경기도교육청",
+    schoolCode: "7679400",
+    name: "다원초등학교",
+    kind: "ELEMENTARY",
+    region: "경기도",
+    address: null,
+    syncedAt: "2026-12-06T03:00:12+09:00",
+    teacherCount: 0,
+    studentCount: 0,
+    isClosed: false,
+  },
+]);
+
 const adminStubs = {
+  "/api/v1/admin/schools": SCHOOL_ROWS,
+  "/api/v1/admin/schools/regions": ["경기도", "서울특별시"],
   "/api/v1/admin/teacher-applications": APPLICATIONS,
   "/api/v1/admin/teachers": TEACHERS,
   "/api/v1/admin/students": STUDENTS,
@@ -324,7 +357,7 @@ test("학교 목록에서 마지막 동기화 결과를 보고, 지금 동기화
   });
 
   await page.getByRole("link", { name: "학교 목록" }).click();
-  await expect(page.getByText("자동으로")).toBeVisible();
+  await expect(page.getByText(/자동으로\s+맞췄어요/)).toBeVisible();
   await expect(page.getByText("12,591곳")).toBeVisible();
 
   await page.getByRole("button", { name: "지금 동기화" }).click();
@@ -354,4 +387,38 @@ test("동기화가 이미 도는 중이면 서버 안내를 보여 준다", asyn
   await expect(page.getByText("아직 동기화한 적이 없어요.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "지금 동기화" }).click();
   await expect(page.getByText("이미 학교 목록을 동기화하고 있어요.")).toBeVisible();
+});
+
+test("학교 목록을 지역·학교급·이름으로 거르고, 교사 수를 누르면 그 학교 교사 목록으로 간다", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.route("**/api/v1/admin/schools/sync", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ latest: null }) }),
+  );
+  await page.getByRole("link", { name: "학교 목록" }).click();
+
+  const table = page.getByRole("region", { name: "학교 목록" });
+  await expect(table.getByText("다원중학교")).toBeVisible();
+  // 사람이 없는 학교는 링크 없이 0만 보인다.
+  await expect(table.getByRole("row", { name: /다원초등학교/ }).getByRole("link")).toHaveCount(0);
+
+  const byRegion = page.waitForRequest(
+    (r) => new URL(r.url()).pathname === "/api/v1/admin/schools" && r.url().includes("region="),
+  );
+  await page.locator("#admin-school-region").click();
+  await page.getByRole("option", { name: "경기도" }).click();
+  await byRegion;
+
+  const byKeyword = page.waitForRequest(
+    (r) => new URL(r.url()).pathname === "/api/v1/admin/schools" && r.url().includes("keyword="),
+  );
+  await page.getByRole("searchbox", { name: "학교 이름으로 찾기" }).fill("다원");
+  await page.getByRole("button", { name: "찾기" }).click();
+  await byKeyword;
+
+  const teachers = page.waitForRequest(
+    (r) => new URL(r.url()).pathname === "/api/v1/admin/teachers" && r.url().includes("schoolId=1"),
+  );
+  await table.getByRole("link", { name: "다원중학교 교사 3명 보기" }).click();
+  await teachers;
+  await expect(page).toHaveURL(/\/admin\/teachers\?school=1/);
 });
