@@ -4,7 +4,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { FileQuestion, GraduationCap, LogOut, UserCheck, UsersRound } from "lucide-react";
+import { FileQuestion, GraduationCap, LogOut, School, UserCheck, UsersRound } from "lucide-react";
 
 import { Brand } from "@/components/brand";
 import { useSignOut } from "@/components/teacher/use-sign-out";
@@ -17,6 +17,7 @@ const NAV = [
   { href: "/admin/teachers", label: "교사", icon: UsersRound },
   { href: "/admin/students", label: "학생", icon: GraduationCap },
   { href: "/admin/questions", label: "문제", icon: FileQuestion },
+  { href: "/admin/schools", label: "학교 목록", icon: School },
 ] as const;
 
 export function AdminShell({
@@ -41,7 +42,7 @@ export function AdminShell({
         <Brand badge="관리자" href="/admin" className="px-2" />
 
         <nav>
-          <ul className="m-0 grid list-none grid-cols-2 gap-1 p-0 sm:grid-cols-4 lg:grid-cols-1">
+          <ul className="m-0 grid list-none grid-cols-2 gap-1 p-0 sm:grid-cols-3 lg:grid-cols-1">
             {NAV.map((item) => {
               const active = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
               return (
