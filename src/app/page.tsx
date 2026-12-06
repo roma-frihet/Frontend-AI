@@ -25,8 +25,8 @@ import {
   AppTabsList,
   AppTabsTrigger,
 } from "@/components/app-tabs";
-import { Brand } from "@/components/brand";
 import { JoinClassroomCard } from "@/components/student/join-classroom-card";
+import { StudentHeader } from "@/components/student/student-header";
 import { PastLessonsTab } from "@/components/student/past-lessons-tab";
 import { ScoreChart } from "@/components/student/score-chart";
 import { ScoreTable } from "@/components/student/score-table";
@@ -34,7 +34,6 @@ import { StatCard } from "@/components/student/stat-card";
 import { WrongQuestionsTab } from "@/components/student/wrong-questions-tab";
 import { LoadingState } from "@/components/states";
 import { Panel } from "@/components/surface";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { useFindMyClassrooms, useFindMyReport } from "@/api/generated";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
@@ -80,23 +79,14 @@ export default function StudentHomePage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex w-full max-w-(--container-page) items-center justify-between gap-4 px-4 py-4">
-          <Brand badge="학생" href="/" />
-          <div className="flex items-center gap-2">
-            {memberships.length > 0 ? (
-              <AppButton
-                variant="outline"
-                onClick={() => setJoining((open) => !open)}
-              >
-                <KeyRound className="size-4" aria-hidden />
-                수업 참여하기
-              </AppButton>
-            ) : null}
-            <ThemeToggle />
-          </div>
-        </div>
-      </header>
+      <StudentHeader>
+        {memberships.length > 0 ? (
+          <AppButton variant="outline" onClick={() => setJoining((open) => !open)}>
+            <KeyRound className="size-4" aria-hidden />
+            수업 참여하기
+          </AppButton>
+        ) : null}
+      </StudentHeader>
 
       <main className="mx-auto grid w-full max-w-(--container-page) gap-gap px-4 py-6">
         {classrooms.isPending ? (
