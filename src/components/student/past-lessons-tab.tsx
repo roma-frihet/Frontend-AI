@@ -6,9 +6,8 @@
 // 다시 푸는 것이 아니다.
 
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
 
-import { AppButton } from "@/components/app-button";
+import { BackLink } from "@/components/back-link";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ResultBadge } from "@/components/student/result-badge";
 import { LoadingState } from "@/components/states";
@@ -85,10 +84,7 @@ function LessonResult({
   return (
     <div className="grid gap-gap">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <AppButton variant="outline" onClick={onBack}>
-          <ChevronLeft className="size-4" aria-hidden />
-          차시 목록
-        </AppButton>
+        <BackLink onClick={onBack}>차시 목록</BackLink>
         {data ? (
           <p className="flex items-baseline gap-1.5">
             <b className="text-2xl font-extrabold tabular-nums text-primary-deep">

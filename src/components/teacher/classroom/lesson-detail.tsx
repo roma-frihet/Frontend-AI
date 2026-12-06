@@ -11,8 +11,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, MonitorPlay } from "lucide-react";
+import { MonitorPlay } from "lucide-react";
 
+import { BackLink } from "@/components/back-link";
 import { AppButton } from "@/components/app-button";
 import { ClassCompare } from "@/components/teacher/classroom/class-compare";
 import { FinishDialog } from "@/components/teacher/classroom/finish-dialog";
@@ -31,7 +32,7 @@ import { StudentPreview } from "@/components/teacher/student-preview";
 import { useRun } from "@/components/teacher/use-run";
 import { ErrorText, LoadingState } from "@/components/states";
 import { Chip, Panel } from "@/components/surface";
-import { TextButton, TextLink, ToggleChip } from "@/components/text-action";
+import { TextLink, ToggleChip } from "@/components/text-action";
 import { LessonName } from "@/components/lesson-name";
 import {
   closeLesson,
@@ -98,10 +99,7 @@ export function LessonDetail({
 
   return (
     <>
-      <TextButton size="sm" onClick={onBack}>
-        <ChevronLeft className="size-4" aria-hidden />
-        차시 목록
-      </TextButton>
+      <BackLink onClick={onBack}>차시 목록</BackLink>
 
       <Panel>
         <div className="flex flex-wrap items-start justify-between gap-4">

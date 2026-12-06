@@ -6,8 +6,9 @@
 // 교사가 받아 적을 수 있게 크게 보여 준다.
 
 import { useRef, useState } from "react";
-import { ChevronLeft, KeyRound, UserMinus } from "lucide-react";
+import { KeyRound, UserMinus } from "lucide-react";
 
+import { BackLink } from "@/components/back-link";
 import { AppButton } from "@/components/app-button";
 import { AnswerTable } from "@/components/teacher/classroom/answer-table";
 import { statusIn } from "@/components/teacher/classroom/lessons-tab";
@@ -21,7 +22,6 @@ import { ConfirmDelete } from "@/components/teacher/confirm-delete";
 import { useRun } from "@/components/teacher/use-run";
 import { errorMessage, ErrorText, LoadingState } from "@/components/states";
 import { Callout, Chip, Panel } from "@/components/surface";
-import { TextButton } from "@/components/text-action";
 import { LessonName } from "@/components/lesson-name";
 import {
   removeClassroomStudent,
@@ -85,10 +85,7 @@ export function StudentPanel({
 
   return (
     <>
-      <TextButton size="sm" onClick={onBack}>
-        <ChevronLeft className="size-4" aria-hidden />
-        학생 목록
-      </TextButton>
+      <BackLink onClick={onBack}>학생 목록</BackLink>
 
       {detail.isPending ? (
         <LoadingState />

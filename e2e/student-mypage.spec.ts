@@ -55,6 +55,10 @@ test("위쪽 이름을 누르면 마이페이지에서 내 정보와 참여한 �
   await expect(main.getByText("30512 (3학년 5반 12번)")).toBeVisible();
   await expect(main.getByText("학교나 학번, 이름이 잘못됐으면 선생님께 말해 주세요.")).toBeVisible();
   await expect(main.getByText("3학년 과학 5반")).toBeVisible();
+
+  // 맨 위 뒤로가기로 홈에 돌아간다.
+  await main.getByRole("link", { name: "홈" }).click();
+  await expect(page).toHaveURL("/");
 });
 
 test("마이페이지에서 비밀번호를 바꾼다", async ({ page }) => {
