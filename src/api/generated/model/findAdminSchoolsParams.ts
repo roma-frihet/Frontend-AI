@@ -20,6 +20,8 @@ export type FindAdminSchoolsParams = {
    */
   region?: string;
   kind?: FindAdminSchoolsKind;
+  /** true 폐교만, false 운영 중만, 비우면 모두 */
+  closed?: boolean;
   /** @minimum 0 */
   page?: number;
   /**

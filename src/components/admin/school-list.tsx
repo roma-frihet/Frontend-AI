@@ -1,6 +1,7 @@
 "use client";
 
 // 관리자 학교 목록. NEIS에서 받아 둔 전국 학교를 이름, 지역 순으로 본다.
+// 기본은 운영 중인 학교만 보고, "폐교 포함"을 켜면 폐교한 학교도 함께 본다.
 // 교사·학생이 있는 학교는 그 수를 누르면 그 학교로 거른 교사·학생 목록으로 간다.
 
 import { useState } from "react";
@@ -13,7 +14,7 @@ import { SCHOOL_KIND_LABEL } from "@/components/auth/school-picker";
 import { EmptyState, LoadError, LoadingState } from "@/components/states";
 import { Chip, Panel } from "@/components/surface";
 import { TableBox, td, th } from "@/components/teacher/panel";
-import { TextLink } from "@/components/text-action";
+import { TextLink, ToggleChip } from "@/components/text-action";
 import { useFindAdminSchoolRegions, useFindAdminSchools } from "@/api/generated";
 import type { AdminResponseSchool, FindAdminSchoolsKind } from "@/api/generated/model";
 
@@ -28,6 +29,7 @@ export function SchoolList() {
   const [keyword, setKeyword] = useState("");
   const [region, setRegion] = useState(ALL);
   const [kind, setKind] = useState(ALL);
+  const [withClosed, setWithClosed] = useState(false);
   const [page, setPage] = useState(0);
 
   const regions = useFindAdminSchoolRegions();
@@ -40,6 +42,8 @@ export function SchoolList() {
     keyword: keyword || undefined,
     region: region === ALL ? undefined : region,
     kind: kind === ALL ? undefined : (kind as FindAdminSchoolsKind),
+    // 비우면 전체, false면 운영 중인 학교만이다.
+    closed: withClosed ? undefined : false,
     page,
     size: PAGE_SIZE,
   });
@@ -85,6 +89,13 @@ export function SchoolList() {
           placeholder="학교급"
           className="w-auto min-w-32"
         />
+        <ToggleChip
+          pressed={withClosed}
+          className="min-h-11"
+          onClick={() => change(() => setWithClosed((on) => !on))}
+        >
+          폐교 포함
+        </ToggleChip>
         <SearchBox
           label="학교 이름으로 찾기"
           placeholder="학교 이름 일부로 찾기"
