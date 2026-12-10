@@ -11,6 +11,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { APPLICATION_STATUS, PAGE_SIZE, SUSPENDED_TONE, TOKEN_GRACE_NOTE } from "@/components/admin/format";
 import { Pager } from "@/components/admin/pager";
+import { SchoolFilter, useSchoolFilter } from "@/components/admin/school-filter";
 import { SearchBox } from "@/components/admin/search-box";
 import { useSuspension } from "@/components/admin/suspension";
 import { useAdminRun } from "@/components/admin/use-admin-run";
@@ -25,7 +26,13 @@ import type { AdminResponseTeacher } from "@/api/generated/model";
 export function Teachers() {
   const [keyword, setKeyword] = useState("");
   const [page, setPage] = useState(0);
-  const list = useFindAdminTeachers({ keyword: keyword || undefined, page, size: PAGE_SIZE });
+  const { schoolId } = useSchoolFilter();
+  const list = useFindAdminTeachers({
+    schoolId,
+    keyword: keyword || undefined,
+    page,
+    size: PAGE_SIZE,
+  });
   const rows = list.data?.data.content ?? [];
 
   const { run, busy, error } = useAdminRun();
@@ -35,14 +42,17 @@ export function Teachers() {
   return (
     <AdminShell title="교사">
       <Panel>
-        <SearchBox
-          label="교사 이름으로 찾기"
-          placeholder="이름 일부로 찾기"
-          onSearch={(value) => {
-            setKeyword(value);
-            setPage(0);
-          }}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <SchoolFilter label="고른 학교의 교사만 보여요." onChange={() => setPage(0)} />
+          <SearchBox
+            label="교사 이름이나 이메일로 찾기"
+            placeholder="이름이나 이메일로 찾기"
+            onSearch={(value) => {
+              setKeyword(value);
+              setPage(0);
+            }}
+          />
+        </div>
 
         <ErrorText error={error} />
 
@@ -52,7 +62,9 @@ export function Teachers() {
           <LoadError error={list.error} onRetry={() => void list.refetch()} />
         ) : rows.length === 0 ? (
           <EmptyState>
-            {keyword ? "찾는 이름의 교사가 없어요. 이름을 다시 확인해 주세요." : "가입 신청을 승인하면 교사가 여기에 보여요."}
+            {keyword || schoolId != null
+              ? "조건에 맞는 교사가 없어요. 학교나 이름, 이메일을 바꿔 보세요."
+              : "가입 신청을 승인하면 교사가 여기에 보여요."}
           </EmptyState>
         ) : (
           <TableBox label="교사 목록">

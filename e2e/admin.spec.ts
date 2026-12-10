@@ -259,3 +259,32 @@ test("다른 계정으로 로그인한 채 관리자 화면에 오면 어느 계
   await page.getByRole("button", { name: "로그아웃하고 다시 로그인" }).click();
   await expect(page).toHaveURL("/teacher/login");
 });
+
+for (const [menu, path, region] of [
+  ["교사", "/api/v1/admin/teachers", "교사 목록"],
+  ["학생", "/api/v1/admin/students", "학생 목록"],
+] as const) {
+  test(`${menu} 목록을 학교로 거르고, 새로고침해도 그 학교가 남는다`, async ({ page }) => {
+    await signInAsAdmin(page);
+    await page.getByRole("link", { name: menu, exact: true }).click();
+    await page.getByRole("region", { name: region }).waitFor();
+
+    const bySchool = page.waitForRequest(
+      (r) => new URL(r.url()).pathname === path && r.url().includes("schoolId=1"),
+    );
+    await page.getByRole("button", { name: "학교 고르기" }).click();
+    await pickSchool(page);
+    await bySchool;
+    await expect(page).toHaveURL(/school=1/);
+
+    const again = page.waitForRequest(
+      (r) => new URL(r.url()).pathname === path && r.url().includes("schoolId=1"),
+    );
+    await page.reload();
+    await again;
+    await expect(page.getByRole("button", { name: "다원중학교 거르기 풀기" })).toBeVisible();
+
+    await page.getByRole("button", { name: "다원중학교 거르기 풀기" }).click();
+    await expect(page).not.toHaveURL(/school=/);
+  });
+}

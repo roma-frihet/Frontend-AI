@@ -12,9 +12,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
 
 import { AdminShell } from "@/components/admin/admin-shell";
-import { SchoolFilterDialog } from "@/components/admin/school-filter";
+import { SchoolFilter, useSchoolFilter } from "@/components/admin/school-filter";
 import { TeacherPicker } from "@/components/admin/teacher-picker";
-import type { PickedSchool } from "@/components/auth/school-picker";
 import { AppButton } from "@/components/app-button";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import { formatDate, PAGE_SIZE } from "@/components/admin/format";
@@ -47,18 +46,21 @@ export function Questions() {
   const teacherUserId = searchParams.get("teacher") || undefined;
   const teacherName = searchParams.get("name");
 
-  const [school, setSchool] = useState<PickedSchool | null>(null);
-  const [pickingSchool, setPickingSchool] = useState(false);
+  const { schoolId } = useSchoolFilter();
   const [picking, setPicking] = useState(false);
-  const schoolId = school?.id;
 
   const showTeacher = (teacher?: { userId?: string; name?: string }) => {
     setPage(0);
     if (!teacher?.userId) {
-      router.replace(pathname);
+      const query = new URLSearchParams(searchParams.toString());
+      query.delete("teacher");
+      query.delete("name");
+      router.replace(query.size ? `${pathname}?${query}` : pathname);
       return;
     }
-    const query = new URLSearchParams({ teacher: teacher.userId, name: teacher.name ?? "" });
+    const query = new URLSearchParams(searchParams.toString());
+    query.set("teacher", teacher.userId);
+    query.set("name", teacher.name ?? "");
     router.replace(`${pathname}?${query}`);
   };
 
@@ -96,25 +98,7 @@ export function Questions() {
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
-          {school ? (
-            <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary-soft px-4 font-bold text-primary-deep">
-              {school.name}
-              <TextButton
-                size="sm"
-                tone="muted"
-                aria-label={`${school.name} 거르기 풀기`}
-                onClick={() => {
-                  setSchool(null);
-                  setPage(0);
-                }}
-              >
-                모든 학교
-              </TextButton>
-            </span>
-          ) : null}
-          <AppButton variant="outline" onClick={() => setPickingSchool(true)}>
-            {school ? "다른 학교 고르기" : "학교 고르기"}
-          </AppButton>
+          <SchoolFilter label="고른 학교의 문제만 보여요." onChange={() => setPage(0)} />
           <AppButton variant="outline" onClick={() => setPicking(true)}>
             {teacherUserId ? "다른 교사 고르기" : "교사 고르기"}
           </AppButton>
@@ -215,16 +199,6 @@ export function Questions() {
 
         <Pager info={list.data?.data.pageInfo} onPage={setPage} />
       </Panel>
-
-      <SchoolFilterDialog
-        open={pickingSchool}
-        onOpenChange={setPickingSchool}
-        onPick={(next) => {
-          setPickingSchool(false);
-          setSchool(next);
-          setPage(0);
-        }}
-      />
 
       <TeacherPicker
         open={picking}
