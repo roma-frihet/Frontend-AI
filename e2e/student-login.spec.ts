@@ -211,3 +211,43 @@ test("정지된 계정으로 로그인하면 정지됐다고 알려 준다", asy
   await expect(page.getByText("이용이 정지된 계정이에요. 선생님께 문의해 주세요.")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+test("학생 로그인은 폐교한 학교도 찾고 (폐교)를 붙인다. 가입은 폐교한 학교를 찾지 않는다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    "/api/v1/schools": [{ ...SCHOOL_STUBS["/api/v1/schools"][0], isClosed: true }],
+    "POST /api/v1/schools": SCHOOL_STUBS["POST /api/v1/schools"],
+  });
+
+  const loginSearch = page.waitForRequest(
+    (r) => new URL(r.url()).pathname === "/api/v1/schools" && r.url().includes("includeClosed=true"),
+  );
+  await page.goto("/login");
+  await page.getByRole("searchbox", { name: "학교 검색" }).fill("다원");
+  await loginSearch;
+  await expect(page.getByRole("button", { name: /다원중학교/ })).toContainText("(폐교)");
+
+  const signupSearch = page.waitForRequest(
+    (r) => new URL(r.url()).pathname === "/api/v1/schools" && r.method() === "GET",
+  );
+  await page.goto("/signup");
+  await page.getByRole("searchbox", { name: "학교 검색" }).fill("다원");
+  expect((await signupSearch).url()).not.toContain("includeClosed");
+});
+
+test("목록에 없는 학교를 고르면(404) 다시 검색하라고 안내한다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, SCHOOL_STUBS);
+  await page.route("**/api/v1/schools", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 404,
+          contentType: "application/json",
+          body: JSON.stringify({ status: 404, code: "C002", title: "NOT_FOUND", detail: "찾을 수 없어요." }),
+        })
+      : route.fallback(),
+  );
+  await page.goto("/signup");
+  await pickSchool(page);
+  await expect(page.getByText("학교 목록이 바뀌었어요. 학교를 다시 검색해 주세요.")).toBeVisible();
+});
