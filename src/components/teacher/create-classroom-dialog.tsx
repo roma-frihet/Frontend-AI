@@ -66,9 +66,18 @@ export function CreateClassroomDialog({
   const [classNo, setClassNo] = useState("");
 
   // 고른 학년·과목의 수업이 이미 있는지. 있으면 그 수업의 반 번호는 고를 수 없다.
-  const course = courses.find(
-    (item) => String(item.grade) === grade && String(item.subjectId) === subjectId,
-  );
+  const courseOf = (nextGrade: string, nextSubjectId: string) =>
+    courses.find(
+      (item) => String(item.grade) === nextGrade && String(item.subjectId) === nextSubjectId,
+    );
+  const course = courseOf(grade, subjectId);
+
+  // 바꾼 값 때문에 더는 고를 수 없게 된 칸만 비운다. 학년이나 과목을 바꿔도
+  // 고른 반 번호가 새 수업에서 비어 있으면 그대로 둔다.
+  const keepClassNoFor = (nextGrade: string, nextSubjectId: string) => {
+    const used = courseOf(nextGrade, nextSubjectId)?.classrooms ?? [];
+    if (used.some((room) => String(room.classNo) === classNo)) setClassNo("");
+  };
 
   const taken = new Set((course?.classrooms ?? []).map((room) => room.classNo));
   const classItems = Array.from({ length: MAX_CLASS_NO }, (_, i) => i + 1)
@@ -133,11 +142,12 @@ export function CreateClassroomDialog({
                 items={LEVEL_ITEMS}
                 value={pickedLevel}
                 onValueChange={(value) => {
-                  setPickedLevel(value as SchoolLevel);
-                  // 학교급이 바뀌면 과목 목록과 학년 범위가 달라진다.
-                  setGrade("");
+                  const nextLevel = value as SchoolLevel;
+                  setPickedLevel(nextLevel);
+                  // 과목 목록은 학교급마다 달라서 비운다. 학년은 새 학교급에 없는 학년일 때만 비우고,
+                  // 반 번호는 과목을 다시 고를 때 함께 확인하므로 그대로 둔다.
                   setSubjectId("");
-                  setClassNo("");
+                  if (Number(grade) > maxGradeOf(nextLevel)) setGrade("");
                 }}
                 placeholder="학교급"
               />
@@ -156,7 +166,7 @@ export function CreateClassroomDialog({
                 value={grade}
                 onValueChange={(value) => {
                   setGrade(value);
-                  setClassNo("");
+                  keepClassNoFor(value, subjectId);
                 }}
                 placeholder="학년"
               />
@@ -171,7 +181,7 @@ export function CreateClassroomDialog({
                 value={subjectId}
                 onValueChange={(value) => {
                   setSubjectId(value);
-                  setClassNo("");
+                  keepClassNoFor(grade, value);
                 }}
                 disabled={level == null}
                 placeholder={level != null && subjects.isPending ? LOADING_TEXT : "과목"}
