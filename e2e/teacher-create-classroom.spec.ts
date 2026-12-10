@@ -3,7 +3,13 @@
 
 import { expect, test, type Page, type Request } from "@playwright/test";
 
-import { mockApi, mockSupabaseAuth, signInAsTeacher, teacherStubs } from "./fixtures";
+import {
+  TEACHER_MYPAGE,
+  mockApi,
+  mockSupabaseAuth,
+  signInAsTeacher,
+  teacherStubs,
+} from "./fixtures";
 
 const SUBJECTS = [
   { id: 251, schoolLevel: "MIDDLE", name: "과학" },
@@ -108,4 +114,54 @@ test("서버의 입력값 오류는 필드 이름 없이 안내한다", async ({
 
   await expect(page.getByRole("dialog").getByText("입력한 내용을 다시 확인해 주세요.")).toBeVisible();
   await expect(page.getByText(/schoolId/)).toHaveCount(0);
+});
+
+test("학교급이 정해지지 않은 학교(특수·각종)는 학교급을 먼저 고르고, 그 학교급의 과목과 학년이 나온다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(
+    page,
+    teacherStubs({
+      "/api/v1/teacher/mypage": {
+        ...TEACHER_MYPAGE,
+        profile: { ...TEACHER_MYPAGE.profile, schoolKind: "SPECIAL", schoolLevel: null },
+      },
+      "/api/v1/teacher/subjects": [{ id: 301, schoolLevel: "ELEMENTARY", name: "슬기로운 생활" }],
+    }),
+  );
+  await signInAsTeacher(page);
+  await openDialog(page);
+
+  const subjects = page.waitForRequest(
+    (r) => r.url().includes("/api/v1/teacher/subjects") && r.url().includes("schoolLevel=ELEMENTARY"),
+  );
+  await pick(page, "학교급", "초등");
+  await subjects;
+
+  // 초등은 6학년까지 있다.
+  await page.getByRole("dialog").getByRole("combobox", { name: "학년" }).click();
+  await expect(page.getByRole("option", { name: "6학년", exact: true })).toBeVisible();
+});
+
+test("학년이나 과목을 바꿔도 반 번호는 남고, 새 수업에서 이미 쓰는 번호일 때만 비운다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherStubs({ "/api/v1/teacher/subjects": SUBJECTS }));
+  await signInAsTeacher(page);
+  await openDialog(page);
+
+  const classNo = page.getByRole("dialog").getByRole("combobox", { name: "반" });
+  await pick(page, "학년", "2학년");
+  await pick(page, "과목", "국어");
+  await pick(page, "반", "5반");
+
+  // 2학년 국어에서 3학년 국어로 바꿔도 5반은 그대로다.
+  await pick(page, "학년", "3학년");
+  await expect(classNo).toHaveText(/5반/);
+
+  // 3학년 과학에는 5반이 이미 있어서 그때만 비운다.
+  await pick(page, "과목", "과학");
+  await expect(classNo).not.toHaveText(/5반/);
+
+  await pick(page, "반", "7반");
+  await pick(page, "과목", "국어");
+  await expect(classNo).toHaveText(/7반/);
 });

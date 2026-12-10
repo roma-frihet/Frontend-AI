@@ -16,17 +16,21 @@ import { AppField, AppInput } from "@/components/app-field";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoadingState } from "@/components/states";
 import { Callout } from "@/components/surface";
-import { createStudentProfile, useFindSchools } from "@/api/generated";
+import { createStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { formatStudentNumber, parseStudentLoginEmail } from "@/lib/student-login";
+import {
+  formatStudentNumber,
+  parseStudentLoginEmail,
+  recallLastSchool,
+} from "@/lib/student-login";
 
 export default function StudentProfilePage() {
   const router = useRouter();
-  const schools = useFindSchools();
 
   const [account, setAccount] = useState<ReturnType<typeof parseStudentLoginEmail>>(null);
   const [loading, setLoading] = useState(true);
+  const [schoolName, setSchoolName] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -49,15 +53,15 @@ export default function StudentProfilePage() {
       }
 
       setAccount(parsed);
+      // 학교 이름은 id로 다시 찾을 수 없다. 가입할 때 기억해 둔 학교가 같은 학교면 그 이름을 쓴다.
+      const remembered = recallLastSchool();
+      setSchoolName(remembered?.id === parsed.schoolId ? remembered.name : null);
       setLoading(false);
     };
 
     void load();
   }, [router]);
 
-  const schoolName = schools.data?.data?.find(
-    (school) => school.id === account?.schoolId,
-  )?.name;
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

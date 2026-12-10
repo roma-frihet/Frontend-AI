@@ -6,9 +6,9 @@
 // 다시 푸는 것이 아니다.
 
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
 
-import { AppButton } from "@/components/app-button";
+import { BackLink } from "@/components/back-link";
+import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ResultBadge } from "@/components/student/result-badge";
 import { LoadingState } from "@/components/states";
 import { Panel, panelClass } from "@/components/surface";
@@ -79,14 +79,12 @@ function LessonResult({
 }) {
   const result = useFindMyLessonResult(classroomId, lessonNumber);
   const data = result.data?.data;
+  const refreshImages = useImageRefresh(result.refetch);
 
   return (
     <div className="grid gap-gap">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <AppButton variant="outline" onClick={onBack}>
-          <ChevronLeft className="size-4" aria-hidden />
-          차시 목록
-        </AppButton>
+        <BackLink onClick={onBack}>차시 목록</BackLink>
         {data ? (
           <p className="flex items-baseline gap-1.5">
             <b className="text-2xl font-extrabold tabular-nums text-primary-deep">
@@ -110,6 +108,14 @@ function LessonResult({
                   </p>
                   <ResultBadge result={question.result} />
                 </div>
+                {question.imageUrl ? (
+                  <QuestionImage
+                    src={question.imageUrl}
+                    alt={`${index + 1}번 문제 사진`}
+                    onBroken={refreshImages}
+                    className="mt-3 max-w-xl"
+                  />
+                ) : null}
 
                 {/* 주관식도 options에 정답 문자열이 들어 있다. 보기로 그리면 안 된다.
                     응답에 문제 유형이 없어 답을 적었는지로 가른다. */}

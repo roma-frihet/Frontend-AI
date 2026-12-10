@@ -6,22 +6,23 @@
 // 로그인 직후 가입 정보가 비어 있으면(profile === null) 가입 정보 화면으로 보내야 한다.
 // 임시 비밀번호로 들어온 경우(mustChangePassword)는 비밀번호 변경 화면으로 보낸다.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { AppSelect } from "@/components/app-select";
-import { LOADING_TEXT } from "@/components/states";
 import { TextLink } from "@/components/text-action";
-import { findMyStudentProfile, useFindSchools } from "@/api/generated";
+import { findMyStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import {
   STUDENT_CLASS_NUMBER_MAX,
-  STUDENT_GRADE_MAX,
   STUDENT_SEAT_NUMBER_MAX,
+  gradeMaxFor,
+  recallLastSchool,
   rememberLastSchool,
   toStudentLoginEmail,
 } from "@/lib/student-login";
@@ -33,15 +34,12 @@ const numberItems = (max: number, unit: string) =>
     label: `${i + 1}${unit}`,
   }));
 
-const GRADE_ITEMS = numberItems(STUDENT_GRADE_MAX, "학년");
 const CLASS_ITEMS = numberItems(STUDENT_CLASS_NUMBER_MAX, "반");
 const SEAT_ITEMS = numberItems(STUDENT_SEAT_NUMBER_MAX, "번");
 
 export default function StudentLoginPage() {
   const router = useRouter();
-  const schools = useFindSchools();
-
-  const [schoolId, setSchoolId] = useState("");
+  const [school, setSchool] = useState<PickedSchool | null>(null);
   const [grade, setGrade] = useState("");
   const [classNumber, setClassNumber] = useState("");
   const [seatNumber, setSeatNumber] = useState("");
@@ -49,12 +47,16 @@ export default function StudentLoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const schoolItems = (schools.data?.data ?? []).map((school) => ({
-    value: String(school.id),
-    label: school.name ?? "",
-  }));
+  // 지난번에 고른 학교를 미리 골라 둔다. 저장소는 브라우저에만 있어 그린 뒤에 읽는다.
+  useEffect(() => {
+    const remembered = recallLastSchool();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 브라우저 저장소는 그린 뒤에만 읽을 수 있다
+    if (remembered) setSchool((current) => current ?? remembered);
+  }, []);
+
+  const maxGrade = gradeMaxFor(school?.kind);
   const canSubmit =
-    schoolId && grade && classNumber && seatNumber && password && !submitting;
+    school && grade && classNumber && seatNumber && password && !submitting;
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -63,7 +65,7 @@ export default function StudentLoginPage() {
 
     try {
       const email = toStudentLoginEmail({
-        schoolId: Number(schoolId),
+        schoolId: school!.id,
         grade: Number(grade),
         classNumber: Number(classNumber),
         seatNumber: Number(seatNumber),
@@ -75,12 +77,17 @@ export default function StudentLoginPage() {
       });
 
       if (signInError) {
-        // Supabase는 계정 없음과 비밀번호 틀림을 구분해 주지 않는다. 학생에게도 그렇게 보여 준다.
-        setError("학번이나 비밀번호가 맞지 않아요.");
+        // 관리자가 정지한 계정은 Supabase가 user_banned로 막는다. 정지 사유는 보여 주지 않는다.
+        // 그 밖에는 계정 없음과 비밀번호 틀림을 구분해 주지 않는다. 학생에게도 그렇게 보여 준다.
+        setError(
+          signInError.code === "user_banned"
+            ? "이용이 정지된 계정이에요. 선생님께 문의해 주세요."
+            : "학번이나 비밀번호가 맞지 않아요.",
+        );
         return;
       }
 
-      rememberLastSchool(schoolId);
+      rememberLastSchool(school!);
 
       // 가입이 2단계라, 계정만 있고 가입 정보가 없는 상태가 있을 수 있다.
       const { data: profile } = await findMyStudentProfile();
@@ -112,14 +119,14 @@ export default function StudentLoginPage() {
       title="로그인"
     >
       <form className="grid gap-5" onSubmit={onSubmit} noValidate>
-        <AppField label="학교" htmlFor="school">
-          <AppSelect
-            id="school"
-            items={schoolItems}
-            value={schoolId}
-            onValueChange={setSchoolId}
-            placeholder={schools.isPending ? LOADING_TEXT : "학교를 고르세요"}
-            disabled={schools.isPending}
+        <AppField label="학교">
+          <SchoolPicker
+            includeClosed
+            value={school}
+            onChange={(next) => {
+              setSchool(next);
+              if (Number(grade) > gradeMaxFor(next?.kind)) setGrade("");
+            }}
           />
         </AppField>
 
@@ -127,7 +134,7 @@ export default function StudentLoginPage() {
           <AppField label="학년" htmlFor="grade">
             <AppSelect
               id="grade"
-              items={GRADE_ITEMS}
+              items={numberItems(maxGrade, "학년")}
               value={grade}
               onValueChange={setGrade}
               placeholder="학년"

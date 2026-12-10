@@ -74,7 +74,7 @@ export const getFindSubjectsUrl = (params?: FindSubjectsParams,) => {
 }
 
 /**
- * 수업을 만들 때 고를 수 있는 과목입니다. 학교급으로 거릅니다.
+ * 수업을 만들 때 고를 수 있는 과목입니다. 학교급으로 거릅니다. 마이페이지 profile.schoolLevel을 넘기고, null(특수·각종학교)이면 교사가 고른 학교급을 넘깁니다.
  * @summary 과목 목록
  */
 export const findSubjects = async (params?: FindSubjectsParams, options?: Parameters<typeof apiFetcher>[1]): Promise<findSubjectsResponse> => {

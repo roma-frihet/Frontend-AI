@@ -10,13 +10,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { SchoolPicker } from "@/components/auth/school-picker";
+import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { useRun } from "@/components/teacher/use-run";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { ErrorText } from "@/components/states";
 import { TextButton } from "@/components/text-action";
 import { getFindMyPageQueryKey, saveTeacherProfile, useFindMyPage } from "@/api/generated";
-import { toId } from "@/lib/id";
 
 export default function TeacherWelcomePage() {
   const router = useRouter();
@@ -24,7 +23,7 @@ export default function TeacherWelcomePage() {
   const mypage = useFindMyPage();
   const hasProfile = Boolean(mypage.data?.data.profile);
 
-  const [schoolId, setSchoolId] = useState("");
+  const [school, setSchool] = useState<PickedSchool | null>(null);
   const [name, setName] = useState("");
   const { run, busy, error } = useRun();
   const { signOut, signingOut } = useSignOut();
@@ -34,12 +33,11 @@ export default function TeacherWelcomePage() {
     if (hasProfile) router.replace("/teacher");
   }, [hasProfile, router]);
 
-  const school = toId(schoolId);
   const ready = school != null && name.trim().length > 0;
 
   const submit = () =>
     run(async () => {
-      await saveTeacherProfile({ schoolId: school, name: name.trim() });
+      await saveTeacherProfile({ schoolId: school!.id, name: name.trim() });
       await queryClient.invalidateQueries({ queryKey: getFindMyPageQueryKey() });
     }).then((ok) => {
       if (ok) router.replace("/teacher");
@@ -60,7 +58,7 @@ export default function TeacherWelcomePage() {
         }}
       >
         <AppField label="학교">
-          <SchoolPicker value={schoolId} onChange={(id) => setSchoolId(id)} />
+          <SchoolPicker value={school} onChange={setSchool} />
         </AppField>
 
         <AppField label="이름" htmlFor="teacher-name">

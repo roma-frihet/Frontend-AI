@@ -11,7 +11,9 @@ const base64url = (value: object) =>
     .replace(/=+$/, "");
 
 /** supabase-js가 저장할 수 있는 모양의 가짜 토큰. 서명은 검증하지 않는다. */
-export const fakeAccessToken = (role?: "teacher") =>
+export type TestRole = "teacher" | "admin";
+
+export const fakeAccessToken = (role?: TestRole) =>
   [
     base64url({ alg: "HS256", typ: "JWT" }),
     base64url({
@@ -34,7 +36,11 @@ const json = (route: Route, body: unknown, status = 200) =>
  * Supabase Auth의 로그인·가입 응답을 가짜 세션으로 돌려준다.
  * 교사와 학생을 가르는 것은 user.app_metadata.role이다. 서버도 같은 값을 본다.
  */
-export const mockSupabaseAuth = async (page: Page, role?: "teacher") => {
+export const mockSupabaseAuth = async (
+  page: Page,
+  /** 함수로 넘기면 요청마다 다시 읽는다. 승인 뒤 세션을 새로 받는 흐름을 흉내 낼 때 쓴다. */
+  roleOf?: TestRole | (() => TestRole | undefined),
+) => {
   const requests: { url: string; body: unknown }[] = [];
 
   await page.route("**/auth/v1/**", async (route) => {
@@ -43,6 +49,7 @@ export const mockSupabaseAuth = async (page: Page, role?: "teacher") => {
     if (/\/auth\/v1\/(token|signup)/.test(url)) {
       requests.push({ url, body: route.request().postDataJSON() });
 
+      const role = typeof roleOf === "function" ? roleOf() : roleOf;
       const token = fakeAccessToken(role);
       return json(route, {
         access_token: token,
@@ -79,8 +86,13 @@ type ApiStubs = Record<string, unknown>;
 export const mockApi = async (page: Page, stubs: ApiStubs) => {
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    // "POST /api/v1/schools"처럼 메서드를 붙인 키가 있으면 그 메서드에만 먼저 맞춘다.
+    const method = route.request().method();
+    const exact = `${method} ${path}`;
+    if (exact in stubs) return json(route, stubs[exact]);
+
     const match = Object.keys(stubs)
-      .filter((key) => path.startsWith(key))
+      .filter((key) => !/^[A-Z]+ /.test(key) && path.startsWith(key))
       .sort((a, b) => b.length - a.length)[0];
 
     if (!match) {
@@ -100,7 +112,30 @@ export const mockApi = async (page: Page, stubs: ApiStubs) => {
   });
 };
 
-export const SCHOOLS = [{ id: 1, name: "다원중학교" }];
+export const SCHOOL = {
+  id: 1,
+  officeCode: "J10",
+  schoolCode: "7679399",
+  name: "다원중학교",
+  officeName: "경기도교육청",
+  kind: "MIDDLE",
+  region: "경기도",
+  address: "경기도 화성시 동탄",
+};
+
+/** 학교 검색(GET) 결과. 고르기(POST)는 SCHOOL_STUBS가 같은 학교를 돌려준다. */
+export const SCHOOLS = [SCHOOL];
+
+export const SCHOOL_STUBS = {
+  "/api/v1/schools": SCHOOLS,
+  "POST /api/v1/schools": SCHOOL,
+};
+
+/** 학교 검색 칸에 이름을 적고 결과에서 고른다. */
+export const pickSchool = async (page: Page, name = "다원") => {
+  await page.getByRole("searchbox", { name: "학교 검색" }).fill(name);
+  await page.getByRole("button", { name: /다원중학교/ }).click();
+};
 
 export const MEMBERSHIPS = [
   {
@@ -148,7 +183,14 @@ export const REPORT = {
 // --- 교사 쪽 기본 응답 ---
 
 export const TEACHER_MYPAGE = {
-  profile: { name: "예시 선생님", schoolId: 1, schoolName: "다원중학교" },
+  profile: {
+    name: "예시 선생님",
+    schoolId: 1,
+    schoolName: "다원중학교",
+    schoolRegion: "경기도",
+    schoolKind: "MIDDLE",
+    schoolLevel: "MIDDLE",
+  },
   courses: [
     {
       id: 2,
@@ -349,4 +391,15 @@ export const signInAsTeacher = async (page: Page) => {
   await page.getByLabel("비밀번호").fill("test1234");
   await page.getByRole("button", { name: "로그인" }).click();
   await page.waitForURL("/teacher");
+};
+
+/** 관리자가 정지한 계정으로 로그인할 때 Supabase(GoTrue)가 돌려주는 응답. */
+export const mockBannedSignIn = async (page: Page) => {
+  await page.route("**/auth/v1/token**", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 400, error_code: "user_banned", msg: "User is banned" }),
+    }),
+  );
 };

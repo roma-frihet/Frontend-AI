@@ -7,8 +7,11 @@
 
 export type FindSchoolsParams = {
   /**
+   * 학교 이름 일부. 두 글자보다 짧으면 빈 목록입니다
    * @minLength 0
    * @maxLength 100
    */
   keyword?: string;
+  /** 폐교 표시된 학교도 찾는다. 로그인 화면에서 쓴다(이미 가입한 학생). 가입 화면은 비워 둔다 */
+  includeClosed?: boolean;
 };

@@ -124,6 +124,7 @@
 | 불러오는 중 | `LoadingState`, 선택 칸 placeholder는 `LOADING_TEXT` | `@/components/states` |
 | 비었음 | `EmptyState` (`action`으로 갈 곳 링크) | `@/components/states` |
 | 오류 / 불러오기 실패 | `ErrorText` / `LoadError` | `@/components/states` |
+| 문제 사진 (`onBroken`에 `useImageRefresh(refetch)`) | `QuestionImage` (`size`: full·thumb) | `@/components/question-image` |
 | 입력 칸 · 선택 칸 · 탭 | `AppField`·`AppInput` / `AppSelect` / `AppTabs` | `@/components/app-*` |
 
 `eslint.config.mjs`가 화면 코드에서 `shadow-card`, `rounded-sm`·`rounded-xl` 이상, "불러오는 중" 문구를 직접 쓰면 오류를 낸다.

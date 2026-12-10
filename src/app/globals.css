@@ -29,6 +29,7 @@
   --color-accent-deep: var(--accent-deep);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-image-backdrop: var(--image-backdrop);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-destructive-soft: var(--destructive-soft);
@@ -105,6 +106,8 @@
   --accent-deep: oklch(48% 0.16 295);
   --success: oklch(58% 0.14 155);
   --success-soft: oklch(95.5% 0.04 155);
+  /* 문제 사진 뒤 바탕. 투명한 그림(PNG)이 다크 모드에서 안 보이지 않게 두 모드 모두 흰색이다 */
+  --image-backdrop: oklch(100% 0 0);
   --warning: oklch(76% 0.15 75);
   --warning-soft: oklch(96.5% 0.045 85);
   --destructive-soft: oklch(96.5% 0.025 25);
@@ -158,6 +161,7 @@
   --accent-deep: oklch(84% 0.09 295);
   --success: oklch(77% 0.12 155);
   --success-soft: oklch(36% 0.05 155);
+  --image-backdrop: oklch(97% 0 0);
   --warning: oklch(83% 0.12 78);
   --warning-soft: oklch(38% 0.05 75);
   --destructive-soft: oklch(36% 0.06 25);

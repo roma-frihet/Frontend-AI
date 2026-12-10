@@ -127,6 +127,7 @@ export default function TeacherHomePage() {
         onOpenChange={setCreating}
         courses={courses}
         schoolId={profile?.schoolId ?? null}
+        schoolLevel={profile?.schoolLevel ?? null}
       />
 
       <ConfirmDelete

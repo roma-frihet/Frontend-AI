@@ -7,6 +7,9 @@
 // 주관식의 options는 "인정하는 답"이다.
 //
 // 제한 시간은 문제 하나에 주는 시간이다(1~300초).
+//
+// 사진은 문제 본문에만 한 장 붙인다. 수정은 전체 치환(PUT)이라 처음 받은 imageId를
+// 그대로 다시 보내야 사진이 남는다(빠뜨리면 서버가 파일까지 지운다).
 
 import { useState } from "react";
 import { Plus, X } from "lucide-react";
@@ -14,6 +17,11 @@ import { Plus, X } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { AppSelect } from "@/components/app-select";
+import {
+  QuestionImageField,
+  type QuestionImageValue,
+} from "@/components/teacher/question-image-field";
+import { isId } from "@/lib/id";
 import type { QuestionRequestSave, QuestionResponseResult } from "@/api/generated/model";
 import { cn } from "cn";
 
@@ -34,6 +42,7 @@ export function QuestionForm({
   busy,
   disabled = false,
   disabledReason,
+  imageLocked = false,
   initial,
   submitLabel = "문제 추가",
   onSubmit,
@@ -42,6 +51,8 @@ export function QuestionForm({
   busy: boolean;
   disabled?: boolean;
   disabledReason?: string;
+  /** 학생이 이미 푼 문제는 사진을 바꿀 수 없다 */
+  imageLocked?: boolean;
   /** 수정할 때 채워 넣을 값. 없으면 새 문제다 */
   initial?: QuestionResponseResult;
   submitLabel?: string;
@@ -70,6 +81,10 @@ export function QuestionForm({
     String(initial?.timeLimitSec ?? DEFAULT_TIME_LIMIT_SEC),
   );
   const [explanation, setExplanation] = useState(initial?.explanation ?? "");
+  const [uploading, setUploading] = useState(false);
+  const [image, setImage] = useState<QuestionImageValue | null>(() =>
+    isId(initial?.imageId) ? { id: initial.imageId, url: initial.imageUrl ?? null } : null,
+  );
 
   const isChoice = type === "MULTIPLE_CHOICE";
   const filledOptions = options.filter((option) => option.trim());
@@ -78,8 +93,9 @@ export function QuestionForm({
     .map((answer) => answer.trim())
     .filter(Boolean);
 
+  // 그림만 있는 문제(수학 도형 등)도 있으므로 글이나 사진 중 하나만 있으면 된다.
   const ready =
-    content.trim() &&
+    (content.trim() || image) &&
     (isChoice
       ? filledOptions.length === options.length && options.length >= MIN_OPTIONS
       : answers.length > 0);
@@ -90,6 +106,7 @@ export function QuestionForm({
     setCorrectIndex(0);
     setShortAnswers("");
     setExplanation("");
+    setImage(null);
   };
 
   const submit = (event: React.FormEvent) => {
@@ -97,7 +114,8 @@ export function QuestionForm({
 
     onSubmit({
       type: type as QuestionRequestSave["type"],
-      content: content.trim(),
+      content: content.trim() || null,
+      imageId: image?.id ?? null,
       timeLimitSec: Number(timeLimitSec),
       explanation: explanation.trim() || null,
       options: isChoice
@@ -154,6 +172,13 @@ export function QuestionForm({
           className="w-full rounded-md border border-input bg-card px-3.5 py-2.5 text-base outline-none hover:border-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
       </AppField>
+
+      <QuestionImageField
+        value={image}
+        onChange={setImage}
+        locked={imageLocked}
+        onUploadingChange={setUploading}
+      />
 
       {isChoice ? (
         <fieldset className="grid gap-2.5 border-0 p-0">
@@ -261,7 +286,7 @@ export function QuestionForm({
             취소
           </AppButton>
         ) : null}
-        <AppButton type="submit" disabled={!ready || busy}>
+        <AppButton type="submit" disabled={!ready || busy || uploading}>
           {busy ? "저장하는 중…" : submitLabel}
         </AppButton>
       </div>

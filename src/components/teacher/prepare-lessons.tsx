@@ -15,6 +15,7 @@ import { AppInput } from "@/components/app-field";
 import { ConfirmDelete, losses, withParticle } from "@/components/teacher/confirm-delete";
 import { ClassStatusBoard } from "@/components/teacher/class-status-board";
 import { CopyPanel } from "@/components/teacher/copy-panel";
+import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { QuestionForm } from "@/components/teacher/question-form";
 import { StudentPreview } from "@/components/teacher/student-preview";
 import { TeacherShell } from "@/components/teacher/teacher-shell";
@@ -77,6 +78,7 @@ export function PrepareLessons() {
     query: { enabled: hasCourse && lessonNumber != null },
   });
   const questionList = questions.data?.data ?? [];
+  const refreshImages = useImageRefresh(questions.refetch);
 
   // 한 반이라도 연 적이 있으면 문제를 더할 수 없다.
   const everOpened = (lesson?.classrooms ?? []).some(
@@ -349,6 +351,7 @@ export function PrepareLessons() {
                           <QuestionForm
                             busy={busy}
                             initial={question}
+                            imageLocked={attempted > 0}
                             submitLabel="수정 저장"
                             onCancel={() => setEditingId(null)}
                             onSubmit={(payload: QuestionRequestSave) =>
@@ -405,6 +408,15 @@ export function PrepareLessons() {
                                 </IconButton>
                               </span>
                             </div>
+                            {question.imageUrl ? (
+                              <QuestionImage
+                                src={question.imageUrl}
+                                alt={`${index + 1}번 문제 사진`}
+                                size="thumb"
+                                onBroken={refreshImages}
+                                className="ml-9"
+                              />
+                            ) : null}
                             {question.options?.length ? (
                               <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0 pl-9">
                                 {question.options.map((option) => (

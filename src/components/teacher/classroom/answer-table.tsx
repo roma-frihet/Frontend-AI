@@ -6,9 +6,9 @@
 // 서버는 원래 결과를 이력으로 남기지만 되돌릴 값은 알려 주지 않는다. 그래서 교사가 인정한 답을
 // 취소하면 오답으로 둔다(일괄 인정 취소와 같다).
 
-import Image from "next/image";
 
 import { AppButton } from "@/components/app-button";
+import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { TableBox, td, th } from "@/components/teacher/panel";
 import { useRun } from "@/components/teacher/use-run";
 import { errorMessage, ErrorText, LoadingState } from "@/components/states";
@@ -60,6 +60,7 @@ export function AnswerTable({
   const query = useFindStudentLessonAnswers(classroomId, membershipId, lessonNumber);
   const data = query.data?.data;
   const answers = data?.answers ?? [];
+  const refreshImages = useImageRefresh(query.refetch);
   const { run, busy, error } = useRun();
 
   if (query.isPending) return <LoadingState />;
@@ -118,16 +119,13 @@ export function AnswerTable({
                     </td>
                     <td className={`${td} min-w-48`}>
                       <span className="grid gap-2">
-                        {answer.content ?? (answer.imageUrl ? null : "그림 문제")}
+                        {answer.content ?? (answer.imageUrl ? null : "사진 문제")}
                         {answer.imageUrl ? (
-                          // 서명된 임시 주소(10분)라 화면을 열 때 받은 것을 그대로 쓴다.
-                          <Image
+                          <QuestionImage
                             src={answer.imageUrl}
-                            alt={`${answer.number}번 문제 그림`}
-                            width={320}
-                            height={180}
-                            unoptimized
-                            className="h-auto w-40 rounded-md border border-border"
+                            alt={`${answer.number}번 문제 사진`}
+                            size="thumb"
+                            onBroken={refreshImages}
                           />
                         ) : null}
                       </span>
