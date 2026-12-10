@@ -1,6 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-import { MEMBERSHIPS, REPORT, SCHOOL_STUBS, pickSchool, mockApi, mockSupabaseAuth } from "./fixtures";
+import {
+  MEMBERSHIPS,
+  REPORT,
+  SCHOOL_STUBS,
+  mockApi,
+  mockBannedSignIn,
+  mockSupabaseAuth,
+  pickSchool,
+} from "./fixtures";
 
 const pickOption = async (
   page: import("@playwright/test").Page,
@@ -185,4 +193,21 @@ test("NEIS 장애로 학교를 고르지 못하면 서버 안내를 보여 준�
   await pickSchool(page);
   await expect(page.getByText("학교 정보를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.")).toBeVisible();
   await expect(page.getByRole("button", { name: "다음" })).toBeDisabled();
+});
+
+test("정지된 계정으로 로그인하면 정지됐다고 알려 준다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockBannedSignIn(page);
+  await mockApi(page, SCHOOL_STUBS);
+  await page.goto("/login");
+
+  await pickSchool(page);
+  await pickOption(page, "grade", "3학년");
+  await pickOption(page, "class", "5반");
+  await pickOption(page, "seat", "12번");
+  await page.getByLabel("비밀번호").fill("test1234");
+  await page.getByRole("button", { name: "로그인" }).click();
+
+  await expect(page.getByText("이용이 정지된 계정이에요. 선생님께 문의해 주세요.")).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
 });

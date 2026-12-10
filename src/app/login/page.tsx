@@ -77,8 +77,13 @@ export default function StudentLoginPage() {
       });
 
       if (signInError) {
-        // Supabase는 계정 없음과 비밀번호 틀림을 구분해 주지 않는다. 학생에게도 그렇게 보여 준다.
-        setError("학번이나 비밀번호가 맞지 않아요.");
+        // 관리자가 정지한 계정은 Supabase가 user_banned로 막는다. 정지 사유는 보여 주지 않는다.
+        // 그 밖에는 계정 없음과 비밀번호 틀림을 구분해 주지 않는다. 학생에게도 그렇게 보여 준다.
+        setError(
+          signInError.code === "user_banned"
+            ? "이용이 정지된 계정이에요. 선생님께 문의해 주세요."
+            : "학번이나 비밀번호가 맞지 않아요.",
+        );
         return;
       }
 

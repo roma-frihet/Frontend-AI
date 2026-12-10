@@ -37,7 +37,12 @@ export default function TeacherLoginPage() {
       });
 
       if (signInError) {
-        setError("이메일이나 비밀번호가 맞지 않아요.");
+        // 관리자가 정지한 계정은 Supabase가 user_banned로 막는다. 정지 사유는 보여 주지 않는다.
+        setError(
+          signInError.code === "user_banned"
+            ? "이용이 정지된 계정이에요. 관리자에게 문의해 주세요."
+            : "이메일이나 비밀번호가 맞지 않아요.",
+        );
         return;
       }
 
