@@ -32,6 +32,20 @@ export const getAccessToken = async (): Promise<string | null> => {
   return data.session?.access_token ?? null;
 };
 
-/** 토큰의 app_metadata.role이 teacher면 교사다. 서버도 같은 값으로 권한을 가른다. */
+export type SessionRole = "admin" | "teacher" | null;
+
+/**
+ * 토큰의 app_metadata.role. admin은 관리자, teacher는 교사, 없으면 학생이거나 아직 승인받지 않은
+ * 교사 신청자다. 사용자가 바꿀 수 없는 영역이고, 서버도 같은 값으로 권한을 가른다.
+ */
+export const sessionRole = (session: Session | null): SessionRole => {
+  const role = session?.user.app_metadata?.role;
+  return role === "admin" || role === "teacher" ? role : null;
+};
+
 export const isTeacherSession = (session: Session | null): boolean =>
-  session?.user.app_metadata?.role === "teacher";
+  sessionRole(session) === "teacher";
+
+/** 로그인 직후 역할에 맞는 첫 화면. 역할이 없으면 교사 신청 상태를 본다. */
+export const homeForRole = (role: SessionRole) =>
+  role === "admin" ? "/admin" : role === "teacher" ? "/teacher" : "/teacher/apply";
