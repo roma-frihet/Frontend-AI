@@ -121,6 +121,7 @@ export default function StudentLoginPage() {
       <form className="grid gap-5" onSubmit={onSubmit} noValidate>
         <AppField label="학교">
           <SchoolPicker
+            includeClosed
             value={school}
             onChange={(next) => {
               setSchool(next);

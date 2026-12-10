@@ -80,7 +80,7 @@ export const getFindSchoolsUrl = (params?: FindSchoolsParams,) => {
 }
 
 /**
- * 가입 전에 쓰므로 인증 없이 호출합니다. NEIS 학교기본정보에서 찾아 최대 20개를 내립니다. 같은 이름의 학교가 여러 개일 수 있으니 region과 address를 함께 보여 주세요. NEIS가 응답하지 않으면 이미 저장한 학교에서만 찾습니다.
+ * 가입 전에 쓰므로 인증 없이 호출합니다. NEIS 학교기본정보에서 찾아 최대 20개를 내립니다. 같은 이름의 학교가 여러 개일 수 있으니 region과 address를 함께 보여 주세요. 폐교 표시된 학교는 빠집니다. 로그인 화면은 includeClosed=true로 폐교한 학교도 찾습니다.
  * @summary 학교 검색
  */
 export const findSchools = async (params?: FindSchoolsParams, options?: Parameters<typeof apiFetcher>[1]): Promise<findSchoolsResponse> => {

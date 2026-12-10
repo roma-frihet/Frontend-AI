@@ -5,6 +5,7 @@
 //
 // 한 번에 5~20초 걸린다. 누르는 동안 버튼을 끄고, 끝나면 마지막 결과를 새로 받는다.
 // 키가 없으면 SC003, 이미 도는 중이면 SC004, NEIS 장애면 SC001이다. 서버 안내를 그대로 보여 준다.
+// 다른 관리자가 받고 있으면 마지막 결과가 RUNNING(끝난 시각 없음)이다. 그동안은 버튼을 막고, 끝날 때까지 몇 초마다 다시 본다.
 
 import { RefreshCw } from "lucide-react";
 
@@ -15,7 +16,9 @@ import { ErrorText, LoadError, LoadingState } from "@/components/states";
 import { Callout, Chip, Panel } from "@/components/surface";
 import { syncSchools, useFindLatestSchoolSync } from "@/api/generated";
 
-const formatDateTime = (iso?: string) =>
+const RUNNING_REFRESH_MS = 3000;
+
+const formatDateTime = (iso?: string | null) =>
   iso
     ? new Date(iso).toLocaleString("ko-KR", {
         year: "numeric",
@@ -27,10 +30,16 @@ const formatDateTime = (iso?: string) =>
     : "–";
 
 export function SchoolSync() {
-  const latest = useFindLatestSchoolSync();
+  const latest = useFindLatestSchoolSync({
+    query: {
+      refetchInterval: (query) =>
+        query.state.data?.data.latest?.status === "RUNNING" ? RUNNING_REFRESH_MS : false,
+    },
+  });
   const sync = latest.data?.data.latest ?? null;
   const { run, busy, error } = useAdminRun();
   const failed = sync?.status === "FAILED";
+  const running = sync?.status === "RUNNING";
 
   return (
     <AdminShell
@@ -41,7 +50,12 @@ export function SchoolSync() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="grid gap-1">
             <h2 className="text-lg font-bold">마지막 동기화</h2>
-            {latest.isPending ? null : sync ? (
+            {latest.isPending ? null : running && !busy ? (
+              <p className="text-muted-foreground">
+                {sync?.trigger === "SCHEDULER" ? "자동 동기화가" : "다른 관리자가"}{" "}
+                {formatDateTime(sync?.startedAt)}부터 학교 목록을 받는 중이에요. 끝나면 여기에 결과가 나와요.
+              </p>
+            ) : sync ? (
               <p className="text-muted-foreground">
                 {formatDateTime(sync.finishedAt)}에 {sync.trigger === "ADMIN" ? "관리자가" : "자동으로"}{" "}
                 맞췄어요.
@@ -52,9 +66,12 @@ export function SchoolSync() {
               </p>
             )}
           </div>
-          <AppButton disabled={busy} onClick={() => void run(() => syncSchools())}>
-            <RefreshCw className={busy ? "size-4 motion-safe:animate-spin" : "size-4"} aria-hidden />
-            {busy ? "동기화하는 중…" : "지금 동기화"}
+          <AppButton disabled={busy || running} onClick={() => void run(() => syncSchools())}>
+            <RefreshCw
+              className={busy || running ? "size-4 motion-safe:animate-spin" : "size-4"}
+              aria-hidden
+            />
+            {busy || running ? "동기화하는 중…" : "지금 동기화"}
           </AppButton>
         </div>
 
@@ -69,7 +86,7 @@ export function SchoolSync() {
           <LoadingState />
         ) : latest.isError ? (
           <LoadError error={latest.error} onRetry={() => void latest.refetch()} />
-        ) : sync ? (
+        ) : sync && !running ? (
           <div className="grid gap-3">
             <Chip tone={failed ? "bg-destructive-soft text-destructive" : "bg-success-soft text-success"}>
               {failed ? "실패" : "성공"}

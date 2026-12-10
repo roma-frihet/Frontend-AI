@@ -5,10 +5,14 @@
  * OpenAPI spec version: v1
  */
 
+/**
+ * RUNNING 받는 중, SUCCEEDED 성공, FAILED 실패
+ */
 export type SchoolResponseSyncStatus = typeof SchoolResponseSyncStatus[keyof typeof SchoolResponseSyncStatus];
 
 
 export const SchoolResponseSyncStatus = {
+  RUNNING: 'RUNNING',
   SUCCEEDED: 'SUCCEEDED',
   FAILED: 'FAILED',
 } as const;

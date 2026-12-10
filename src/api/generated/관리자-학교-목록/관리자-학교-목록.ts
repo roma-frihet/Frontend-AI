@@ -184,7 +184,7 @@ export const getSyncSchoolsUrl = () => {
 }
 
 /**
- * NEIS에서 전국 학교를 모두 받아 저장합니다. 30초~1분 걸립니다. 같은 학교코드면 id를 그대로 두고 값만 고치고, 이번에 빠진 학교는 폐교로 표시해 검색에서 숨깁니다. NEIS 키가 없으면 SC003, 이미 받고 있으면 SC004입니다.
+ * NEIS에서 전국 학교를 모두 받아 저장합니다. 5~20초 걸립니다. 같은 학교코드면 id를 그대로 두고 값만 고치고, 이번에 빠진 학교는 폐교로 표시해 검색에서 숨깁니다. NEIS 키가 없으면 SC003, 이미 받고 있으면 SC004입니다. 받는 동안 GET은 status=RUNNING을 내립니다.
  * @summary 학교 목록 동기화
  */
 export const syncSchools = async ( options?: Parameters<typeof apiFetcher>[1]): Promise<syncSchoolsResponse> => {
