@@ -23,4 +23,5 @@ export interface SchoolResponseSearchResult {
   region?: string;
   /** @nullable */
   address?: string | null;
+  isClosed?: boolean;
 }

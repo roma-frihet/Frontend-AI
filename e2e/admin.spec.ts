@@ -324,7 +324,7 @@ test("학교 목록에서 마지막 동기화 결과를 보고, 지금 동기화
   });
 
   await page.getByRole("link", { name: "학교 목록" }).click();
-  await expect(page.getByText("자동으로")).toBeVisible();
+  await expect(page.getByText(/자동으로\s+맞췄어요/)).toBeVisible();
   await expect(page.getByText("12,591곳")).toBeVisible();
 
   await page.getByRole("button", { name: "지금 동기화" }).click();
@@ -354,4 +354,29 @@ test("동기화가 이미 도는 중이면 서버 안내를 보여 준다", asyn
   await expect(page.getByText("아직 동기화한 적이 없어요.", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "지금 동기화" }).click();
   await expect(page.getByText("이미 학교 목록을 동기화하고 있어요.")).toBeVisible();
+});
+
+test("다른 관리자가 동기화하는 중이면 버튼을 막고 받는 중이라고 보여 준다", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.route("**/api/v1/admin/schools/sync", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        latest: {
+          trigger: "ADMIN",
+          status: "RUNNING",
+          fetchedCount: 0,
+          createdCount: 0,
+          closedCount: 0,
+          errorMessage: null,
+          startedAt: "2026-12-10T10:00:00+09:00",
+          finishedAt: null,
+        },
+      }),
+    }),
+  );
+
+  await page.getByRole("link", { name: "학교 목록" }).click();
+  await expect(page.getByText(/다른 관리자가.*받는 중이에요/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "동기화하는 중…" })).toBeDisabled();
 });

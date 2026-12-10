@@ -8,8 +8,9 @@ import type { SchoolResponseSyncStatus } from './schoolResponseSyncStatus';
 import type { SchoolResponseSyncTrigger } from './schoolResponseSyncTrigger';
 
 export interface SchoolResponseSync {
-  /** ADMIN 관리자, SCHEDULER 매달 자동 */
+  /** ADMIN 관리자, SCHEDULER 자동 */
   trigger?: SchoolResponseSyncTrigger;
+  /** RUNNING 받는 중, SUCCEEDED 성공, FAILED 실패 */
   status?: SchoolResponseSyncStatus;
   /** NEIS에서 받은 학교 수 */
   fetchedCount?: number;
@@ -23,5 +24,9 @@ export interface SchoolResponseSync {
      */
   errorMessage?: string | null;
   startedAt?: string;
-  finishedAt?: string;
+  /**
+     * RUNNING이면 null
+     * @nullable
+     */
+  finishedAt?: string | null;
 }
