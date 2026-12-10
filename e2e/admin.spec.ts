@@ -429,3 +429,28 @@ test("학교 목록을 폐교 여부·지역·학교급·이름으로 거르고,
   await teachers;
   await expect(page).toHaveURL(/\/admin\/teachers\?school=1/);
 });
+
+test("다른 관리자가 동기화하는 중이면 버튼을 막고 받는 중이라고 보여 준다", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.route("**/api/v1/admin/schools/sync", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        latest: {
+          trigger: "ADMIN",
+          status: "RUNNING",
+          fetchedCount: 0,
+          createdCount: 0,
+          closedCount: 0,
+          errorMessage: null,
+          startedAt: "2026-12-10T10:00:00+09:00",
+          finishedAt: null,
+        },
+      }),
+    }),
+  );
+
+  await page.getByRole("link", { name: "학교 목록" }).click();
+  await expect(page.getByText(/다른 관리자가.*받는 중이에요/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "동기화하는 중…" })).toBeDisabled();
+});

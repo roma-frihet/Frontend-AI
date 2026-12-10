@@ -6,6 +6,9 @@
 // 고르는 순간 POST /api/v1/schools로 우리 학교 id를 받는다. 처음 고르는 학교는 그때 저장된다.
 // 그 id로 학번 이메일을 만들고 가입 정보·교사 신청·수업 만들기에 넘긴다.
 //
+// includeClosed면 폐교한 학교도 찾고 "(폐교)"를 붙인다. 폐교한 학교 학생도 로그인은 해야 해서 학생 로그인에서만 켠다.
+// 동기화 뒤에는 목록에 없는 코드를 고르면 404다. 그때는 다시 검색하라고 안내한다.
+//
 // register=false면 저장하지 않고 이미 저장된 학교(id가 있는 결과)만 고른다(관리자 필터처럼 찾기만 할 때).
 
 import { useEffect, useState } from "react";
@@ -47,11 +50,14 @@ export function SchoolPicker({
   value,
   onChange,
   register = true,
+  includeClosed = false,
 }: {
   /** 고른 학교. 없으면 null */
   value: PickedSchool | null;
   onChange: (school: PickedSchool | null) => void;
   register?: boolean;
+  /** 폐교한 학교도 찾는다(학생 로그인) */
+  includeClosed?: boolean;
 }) {
   // 고른 학교가 있으면 그것을 보여 준다. 다른 학교를 찾겠다고 눌렀을 때만 검색을 다시 연다.
   // (기억해 둔 학교처럼 value가 나중에 채워져도 카드로 보이게 상태로 들고 있지 않는다.)
@@ -76,6 +82,7 @@ export function SchoolPicker({
   return (
     <SchoolSearch
       register={register}
+      includeClosed={includeClosed}
       onPick={(school) => {
         onChange(school);
         setSearching(false);
@@ -87,17 +94,22 @@ export function SchoolPicker({
 
 function SchoolSearch({
   register,
+  includeClosed,
   onPick,
   onCancel,
 }: {
   register: boolean;
+  includeClosed: boolean;
   onPick: (school: PickedSchool) => void;
   onCancel?: () => void;
 }) {
   const [typed, setTyped] = useState("");
   const keyword = useSettled(typed.trim(), TYPING_GAP_MS);
   const enough = keyword.length >= MIN_KEYWORD;
-  const schools = useFindSchools({ keyword }, { query: { enabled: enough } });
+  const schools = useFindSchools(
+    { keyword, includeClosed: includeClosed || undefined },
+    { query: { enabled: enough } },
+  );
   const results = schools.data?.data ?? [];
 
   const [picking, setPicking] = useState<string | null>(null);
@@ -122,7 +134,9 @@ function SchoolSearch({
     } catch (caught) {
       setError(
         caught instanceof ApiError
-          ? caught.message
+          ? caught.status === 404
+            ? "학교 목록이 바뀌었어요. 학교를 다시 검색해 주세요."
+            : caught.message
           : "학교를 고르지 못했어요. 잠시 뒤 다시 시도해 주세요.",
       );
     } finally {
@@ -175,6 +189,7 @@ function SchoolSearch({
                 >
                   <span className="flex flex-wrap items-baseline gap-x-2 font-bold">
                     {school.name}
+                    {school.isClosed ? <span className="font-medium">(폐교)</span> : null}
                     <span className="text-sm font-medium text-muted-foreground">
                       {SCHOOL_KIND_LABEL[school.kind ?? ""]}
                     </span>

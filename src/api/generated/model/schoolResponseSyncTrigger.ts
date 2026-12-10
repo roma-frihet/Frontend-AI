@@ -6,7 +6,7 @@
  */
 
 /**
- * ADMIN 관리자, SCHEDULER 매달 자동
+ * ADMIN 관리자, SCHEDULER 자동
  */
 export type SchoolResponseSyncTrigger = typeof SchoolResponseSyncTrigger[keyof typeof SchoolResponseSyncTrigger];
 
