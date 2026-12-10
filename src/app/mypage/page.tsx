@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { BookOpen, KeyRound, LogOut, UserRound } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
+import { BackLink } from "@/components/back-link";
 import { LoadError, LoadingState, EmptyState } from "@/components/states";
 import { NewPasswordForm } from "@/components/student/new-password-form";
 import { StudentHeader } from "@/components/student/student-header";
@@ -47,7 +48,12 @@ export default function StudentMyPage() {
       <StudentHeader />
 
       <main className="mx-auto grid w-full max-w-(--container-page) gap-gap px-4 py-6">
-        <h1 className="text-2xl font-extrabold">마이페이지</h1>
+        <div className="grid gap-1">
+          <BackLink href="/" className="-ml-0.5">
+            홈
+          </BackLink>
+          <h1 className="text-2xl font-extrabold">마이페이지</h1>
+        </div>
 
         <div className="grid max-w-lg gap-gap">
           <Panel>

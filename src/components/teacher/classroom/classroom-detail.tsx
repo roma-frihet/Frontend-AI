@@ -6,7 +6,7 @@
 
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 import {
   AppTabs,
@@ -14,6 +14,7 @@ import {
   AppTabsList,
   AppTabsTrigger,
 } from "@/components/app-tabs";
+import { BackLink } from "@/components/back-link";
 import { ConfirmDelete, losses } from "@/components/teacher/confirm-delete";
 import { JoinCodeCard } from "@/components/teacher/join-code-card";
 import { TeacherShell } from "@/components/teacher/teacher-shell";
@@ -110,10 +111,9 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
         </>
       }
     >
-      <TextLink href="/teacher" size="sm" className="-mt-3 -mb-2">
-        <ChevronLeft className="size-4" aria-hidden />
+      <BackLink href="/teacher" className="-mt-3 -mb-2">
         학급 관리
-      </TextLink>
+      </BackLink>
 
       <ErrorText error={error} />
 
