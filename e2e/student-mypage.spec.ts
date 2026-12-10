@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { MEMBERSHIPS, REPORT, SCHOOLS, mockApi, mockSupabaseAuth } from "./fixtures";
+import { MEMBERSHIPS, REPORT, SCHOOL_STUBS, mockApi, mockSupabaseAuth, pickSchool } from "./fixtures";
 
 const PROFILE = {
   profile: {
@@ -20,8 +20,9 @@ const PROFILE = {
 
 const signIn = async (page: Page) => {
   await page.goto("/login");
+  // 로그인 화면의 학교는 드롭다운이 아니라 학교 검색으로 고른다.
+  await pickSchool(page);
   for (const [id, label] of [
-    ["school", "다원중학교"],
     ["grade", "3학년"],
     ["class", "5반"],
     ["seat", "12번"],
@@ -35,7 +36,7 @@ const signIn = async (page: Page) => {
 };
 
 const stubs = {
-  "/api/v1/schools": SCHOOLS,
+  ...SCHOOL_STUBS,
   "/api/v1/student-profiles/me": PROFILE,
   "/api/v1/classroom-memberships": MEMBERSHIPS,
   "/api/v1/classrooms/2/report": REPORT,
