@@ -9,6 +9,7 @@ export type FindSubjectsSchoolLevel = typeof FindSubjectsSchoolLevel[keyof typeo
 
 
 export const FindSubjectsSchoolLevel = {
+  ELEMENTARY: 'ELEMENTARY',
   MIDDLE: 'MIDDLE',
   HIGH: 'HIGH',
 } as const;

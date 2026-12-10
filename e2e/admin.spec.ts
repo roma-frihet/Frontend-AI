@@ -3,7 +3,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { SCHOOLS, mockApi, mockSupabaseAuth } from "./fixtures";
+import { SCHOOL_STUBS, mockApi, mockSupabaseAuth, pickSchool } from "./fixtures";
 
 const page1 = <T,>(content: T[]) => ({
   content,
@@ -94,7 +94,7 @@ const adminStubs = {
   "/api/v1/admin/students/s-1/password-reset": { temporaryPassword: "483920" },
   "/api/v1/admin/questions": QUESTIONS,
   "/api/v1/admin/users": {},
-  "/api/v1/schools": SCHOOLS,
+  ...SCHOOL_STUBS,
 };
 
 const signInAsAdmin = async (page: Page) => {
@@ -205,8 +205,8 @@ test("문제 화면에서 학교로 거르고, 교사를 이메일로 찾아 그
   const bySchool = page.waitForRequest(
     (r) => r.url().includes("/api/v1/admin/questions") && r.url().includes("schoolId=1"),
   );
-  await page.locator("#admin-school").click();
-  await page.getByRole("option", { name: "다원중학교" }).click();
+  await page.getByRole("button", { name: "학교 고르기" }).click();
+  await pickSchool(page);
   await bySchool;
 
   await page.getByRole("button", { name: "교사 고르기" }).click();

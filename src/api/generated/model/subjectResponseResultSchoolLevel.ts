@@ -9,6 +9,7 @@ export type SubjectResponseResultSchoolLevel = typeof SubjectResponseResultSchoo
 
 
 export const SubjectResponseResultSchoolLevel = {
+  ELEMENTARY: 'ELEMENTARY',
   MIDDLE: 'MIDDLE',
   HIGH: 'HIGH',
 } as const;

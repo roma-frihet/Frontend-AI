@@ -26,21 +26,39 @@ import {
 import { createClassroom, createCourse, useFindSubjects } from "@/api/generated";
 import type { TeacherResponseCourse } from "@/api/generated/model";
 
-const MAX_GRADE = 3;
 const MAX_CLASS_NO = 20;
+
+type SchoolLevel = "ELEMENTARY" | "MIDDLE" | "HIGH";
+
+const LEVEL_ITEMS: { value: SchoolLevel; label: string }[] = [
+  { value: "ELEMENTARY", label: "초등" },
+  { value: "MIDDLE", label: "중등" },
+  { value: "HIGH", label: "고등" },
+];
+
+/** 초등은 6학년, 중·고는 3학년까지 있다. */
+const maxGradeOf = (level: SchoolLevel | null) => (level === "ELEMENTARY" ? 6 : 3);
 
 export function CreateClassroomDialog({
   open,
   onOpenChange,
   courses,
   schoolId,
+  schoolLevel,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   courses: TeacherResponseCourse[];
   schoolId: number | null;
+  /** 학교의 학교급. 특수·각종학교는 정해진 학교급이 없어(null) 교사가 고른다. */
+  schoolLevel: SchoolLevel | null;
 }) {
-  const subjects = useFindSubjects({ schoolLevel: "MIDDLE" }, { query: { enabled: open } });
+  const [pickedLevel, setPickedLevel] = useState<SchoolLevel | "">("");
+  const level = schoolLevel ?? (pickedLevel || null);
+  const subjects = useFindSubjects(
+    { schoolLevel: level ?? undefined },
+    { query: { enabled: open && level != null } },
+  );
   const { run, busy, error, setError } = useRun();
 
   const [grade, setGrade] = useState("");
@@ -57,9 +75,10 @@ export function CreateClassroomDialog({
     .filter((n) => !taken.has(n))
     .map((n) => ({ value: String(n), label: `${n}반` }));
 
-  const ready = Boolean(grade && subjectId && classNo);
+  const ready = Boolean(level && grade && subjectId && classNo);
 
   const reset = () => {
+    setPickedLevel("");
     setGrade("");
     setSubjectId("");
     setClassNo("");
@@ -107,11 +126,30 @@ export function CreateClassroomDialog({
             if (ready) void submit();
           }}
         >
+          {schoolLevel == null ? (
+            <AppField label="학교급" htmlFor="new-classroom-level">
+              <AppSelect
+                id="new-classroom-level"
+                items={LEVEL_ITEMS}
+                value={pickedLevel}
+                onValueChange={(value) => {
+                  setPickedLevel(value as SchoolLevel);
+                  // 학교급이 바뀌면 과목 목록과 학년 범위가 달라진다.
+                  setGrade("");
+                  setSubjectId("");
+                  setClassNo("");
+                }}
+                placeholder="학교급"
+              />
+            </AppField>
+          ) : null}
+
           <div className="grid grid-cols-2 gap-3">
             <AppField label="학년" htmlFor="new-classroom-grade">
               <AppSelect
                 id="new-classroom-grade"
-                items={Array.from({ length: MAX_GRADE }, (_, i) => ({
+                disabled={level == null}
+                items={Array.from({ length: maxGradeOf(level) }, (_, i) => ({
                   value: String(i + 1),
                   label: `${i + 1}학년`,
                 }))}
@@ -135,7 +173,8 @@ export function CreateClassroomDialog({
                   setSubjectId(value);
                   setClassNo("");
                 }}
-                placeholder={subjects.isPending ? LOADING_TEXT : "과목"}
+                disabled={level == null}
+                placeholder={level != null && subjects.isPending ? LOADING_TEXT : "과목"}
               />
             </AppField>
           </div>
