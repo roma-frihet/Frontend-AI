@@ -324,7 +324,7 @@ test("홈에는 반이 카드로 나오고 누르면 반 화면으로 간다", a
   await mockApi(page, CLASSROOM_STUBS);
 
   await signIn(page);
-  await page.getByRole("link", { name: /3학년 과학 5반/ }).click();
+  await page.getByRole("link", { name: /3학년 과학/ }).click();
 
   await expect(page).toHaveURL(/\/classrooms\/2$/);
   await expect(page.getByRole("heading", { name: /3학년 과학 5반/, level: 1 })).toBeVisible();
@@ -351,7 +351,7 @@ test("탭을 옮겨도 기록이 쌓이지 않아 뒤로 가면 홈으로 간다
   await mockSupabaseAuth(page);
   await mockApi(page, CLASSROOM_STUBS);
   await signIn(page);
-  await page.getByRole("link", { name: /3학년 과학 5반/ }).click();
+  await page.getByRole("link", { name: /3학년 과학/ }).click();
 
   await page.getByRole("tab", { name: "차시별 기록" }).click();
   await page.getByRole("tab", { name: "틀린 문제" }).click();
@@ -452,13 +452,13 @@ test("학년도 칸이 서버가 준 순서대로 위에서 아래로 나오고 
 
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["2026학년도", "2025학년도"]);
   const first = page.getByRole("region", { name: "2026학년도" });
-  await expect(first.getByRole("link")).toHaveText([/3학년 과학/, /3학년 수학/]);
+  await expect(first.getByRole("link", { name: /^3학년/ })).toHaveText([/3학년 과학/, /3학년 수학/]);
   await expect(page.getByRole("region", { name: "2025학년도" }).getByRole("link")).toHaveText([
     /2학년 국어/,
   ]);
 });
 
-test("열린 차시가 있는 카드에만 지금 3차시 칩이 보인다", async ({ page }, testInfo) => {
+test("열린 차시가 있는 카드에만 3차시 풀기 버튼이 있고 누르면 풀이 화면으로 간다", async ({ page }, testInfo) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
     ...CLASSROOM_STUBS,
@@ -467,21 +467,40 @@ test("열린 차시가 있는 카드에만 지금 3차시 칩이 보인다", asy
 
   await signIn(page);
 
-  await expect(page.getByText(/^지금 \d+차시$/)).toHaveText(["지금 3차시"]);
-  const withChip = page.getByRole("link", { name: "3학년 과학 5반 지금 3차시" });
-  const withoutChip = page.getByRole("link", { name: /^3학년 수학 \d+반$/ });
-  await expect(withChip).toBeVisible();
-  await expect(withoutChip).toBeVisible();
+  await expect(page.getByRole("link", { name: /^\d+차시 풀기$/ })).toHaveText(["3차시 풀기"]);
+  const withButton = page.getByRole("listitem").filter({ hasText: "3학년 과학" });
+  const withoutButton = page.getByRole("listitem").filter({ hasText: "3학년 수학" });
+  await expect(withButton.getByRole("link", { name: "3차시 풀기" })).toBeVisible();
+  await expect(withoutButton.getByRole("link")).toHaveCount(1);
 
-  // 칩이 없는 카드도 반 번호가 제목 바로 아래에 붙는다(행 높이가 남아도 늘어나지 않는다).
-  const gap = async (card: typeof withChip) => {
-    const title = await card.locator("span").first().boundingBox();
+  // 버튼이 없는 카드도 반 번호가 제목 바로 아래에 붙는다(행 높이가 남아도 늘어나지 않는다).
+  const gap = async (card: typeof withButton) => {
+    const title = await card.getByRole("link", { name: /^3학년/ }).boundingBox();
     const classNo = await card.getByTestId("classroom-card-class-no").boundingBox();
     if (!title || !classNo) throw new Error("카드 위치를 읽지 못했다");
     return classNo.y - (title.y + title.height);
   };
-  expect(Math.abs((await gap(withChip)) - (await gap(withoutChip)))).toBeLessThanOrEqual(1);
+  expect(Math.abs((await gap(withButton)) - (await gap(withoutButton)))).toBeLessThanOrEqual(1);
   await page.screenshot({ path: testInfo.outputPath("evidence-05-학년도-칸-홈.png") });
+
+  await withButton.getByRole("link", { name: "3차시 풀기" }).click();
+  await expect(page).toHaveURL(/\/lessons\/2\/3$/);
+});
+
+test("카드의 버튼이 아닌 곳을 눌러도 반 화면으로 간다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    ...CLASSROOM_STUBS,
+    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
+  });
+
+  await signIn(page);
+  // 제목 링크가 카드 전체로 늘어나 있어, 반 번호 자리를 실제 좌표로 누른다.
+  const classNo = await page.getByTestId("classroom-card-class-no").first().boundingBox();
+  if (!classNo) throw new Error("반 번호 위치를 읽지 못했다");
+  await page.mouse.click(classNo.x + classNo.width / 2, classNo.y + classNo.height / 2);
+
+  await expect(page).toHaveURL(/\/classrooms\/2$/);
 });
 
 test("카드를 누르면 반 화면으로 간다", async ({ page }) => {
