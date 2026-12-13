@@ -139,11 +139,11 @@ test("열린 차시를 다 풀었으면 다시 풀라고 하지 않는다", asyn
 
   await signIn(page);
 
-  await expect(page.getByText("다 풀었어요. 결과는 최근 차시에서 볼 수 있어요.")).toBeVisible();
+  await expect(page.getByText("다 풀었어요.")).toBeVisible();
   await expect(page.getByRole("button", { name: "문제 풀기" })).toHaveCount(0);
 });
 
-test("열린 차시를 아직 안 풀었으면 최근 차시에 응답 안 함 대신 풀 차례라고 보여 준다", async ({ page }) => {
+test("열린 차시를 아직 안 풀었으면 목록·카드·점수표에 수업 후 공개 대신 풀 차례라고 보여 준다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
     ...SCHOOL_STUBS,
@@ -151,13 +151,20 @@ test("열린 차시를 아직 안 풀었으면 최근 차시에 응답 안 함 �
     "/api/v1/classroom-memberships": MEMBERSHIPS,
     "/api/v1/classrooms/2/report": {
       ...REPORT,
-      scores: [{ lessonNumber: 1, correctCount: null, questionCount: 2, classAverageCorrect: null }],
+      latestScore: HIDDEN_SCORE,
+      scores: [HIDDEN_SCORE],
     },
   });
 
   await signIn(page);
 
   await expect(page.getByText("풀 차례")).toBeVisible();
+  await expect(page.getByText("수업 후 공개")).toHaveCount(0);
+  await expect(page.getByText("응답 안 함")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "차시별 기록" }).click();
+  await expect(page.getByRole("cell", { name: "풀 차례" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "수업 후 공개" })).toHaveCount(0);
 });
 
 test("아직 반이 없으면 위쪽의 수업 참여하기 버튼은 감춘다", async ({ page }) => {
@@ -182,7 +189,7 @@ const HIDDEN_SCORE = {
   isScoreVisible: false,
 };
 
-test("수업이 끝나기 전 차시는 내 점수와 반 평균을 수업 후 공개로 보여 준다", async ({ page }, testInfo) => {
+test("열린 차시를 다 풀었으면 목록·카드·점수표가 수업 후 공개로 보인다", async ({ page }, testInfo) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
     ...SCHOOL_STUBS,
@@ -190,6 +197,8 @@ test("수업이 끝나기 전 차시는 내 점수와 반 평균을 수업 후 �
     "/api/v1/classroom-memberships": MEMBERSHIPS,
     "/api/v1/classrooms/2/report": {
       ...REPORT,
+      // 다 푼 열린 차시도 서버는 수업이 끝날 때까지 숨긴다.
+      openLesson: { ...REPORT.openLesson, phase: "DONE", nextIndex: 2 },
       latestScore: HIDDEN_SCORE,
       scores: [HIDDEN_SCORE],
     },
@@ -206,6 +215,26 @@ test("수업이 끝나기 전 차시는 내 점수와 반 평균을 수업 후 �
   await expect(page.getByRole("cell", { name: "수업 후 공개" })).toHaveCount(2);
   await expect(page.getByRole("cell", { name: "응답 안 함" })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-02-점수표-수업-후-공개.png") });
+});
+
+test("닫힌 차시의 숨긴 점수는 열린 차시가 없어도 수업 후 공개로 보인다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    ...SCHOOL_STUBS,
+    "/api/v1/student-profiles/me": PROFILE,
+    "/api/v1/classroom-memberships": MEMBERSHIPS,
+    "/api/v1/classrooms/2/report": {
+      ...REPORT,
+      openLesson: null,
+      latestScore: HIDDEN_SCORE,
+      scores: [HIDDEN_SCORE],
+    },
+  });
+
+  await signIn(page);
+
+  await expect(page.getByText("수업 후 공개")).toHaveCount(3);
+  await expect(page.getByText("풀 차례")).toHaveCount(0);
 });
 
 test("숨긴 점수는 점수 차트에서 0점으로 그려지지 않는다", async ({ page }) => {

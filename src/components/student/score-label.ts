@@ -6,3 +6,14 @@ export const HIDDEN_SCORE_LABEL = "수업 후 공개";
 
 export const isScoreHidden = (score?: { isScoreVisible?: boolean } | null) =>
   score?.isScoreVisible === false;
+
+// 서버는 끝나지 않은 차시를 모두 숨긴다. 그중 지금 열려 있고 아직 다 풀지 않은 차시는
+// 공개를 기다리는 것이 아니라 풀 차례이므로 따로 구분한다.
+export const isPendingOpenLesson = (
+  score: { lessonNumber?: number; isScoreVisible?: boolean } | null | undefined,
+  openLesson?: { lessonNumber?: number; phase?: string } | null,
+) =>
+  isScoreHidden(score) &&
+  openLesson != null &&
+  score?.lessonNumber === openLesson.lessonNumber &&
+  openLesson.phase !== "DONE";
