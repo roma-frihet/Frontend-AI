@@ -18,6 +18,13 @@ const signIn = async (page: Page) => {
   await page.getByRole("button", { name: "로그인" }).click();
 };
 
+// 로그인한 뒤 반 화면으로 간다. 세션 쿠키가 남아 있어 바로 열린다.
+const signInToClassroom = async (page: Page, path = "/classrooms/2") => {
+  await signIn(page);
+  await expect(page).toHaveURL("/");
+  await page.goto(path);
+};
+
 const PROFILE = {
   profile: {
     schoolId: 1,
@@ -85,7 +92,7 @@ test("반이 있으면 리포트와 탭이 보인다", async ({ page }) => {
     ],
   });
 
-  await signIn(page);
+  await signInToClassroom(page);
 
   await expect(
     page.getByRole("heading", { name: "3학년 과학 5반", level: 1 }),
@@ -117,7 +124,7 @@ test("마감된 차시가 없으면 지난 차시 탭이 비어 있다고 알려
     ],
   });
 
-  await signIn(page);
+  await signInToClassroom(page);
   await page.getByRole("tab", { name: "지난 차시" }).click();
 
   await expect(
@@ -137,7 +144,7 @@ test("열린 차시를 다 풀었으면 다시 풀라고 하지 않는다", asyn
     },
   });
 
-  await signIn(page);
+  await signInToClassroom(page);
 
   await expect(page.getByText("다 풀었어요.")).toBeVisible();
   await expect(page.getByRole("button", { name: "문제 풀기" })).toHaveCount(0);
@@ -156,7 +163,7 @@ test("열린 차시를 아직 안 풀었으면 목록·카드·점수표에 수�
     },
   });
 
-  await signIn(page);
+  await signInToClassroom(page);
 
   await expect(page.getByText("풀 차례")).toBeVisible();
   await expect(page.getByText("수업 후 공개")).toHaveCount(0);
@@ -204,7 +211,7 @@ test("열린 차시를 다 풀었으면 목록·카드·점수표가 수업 후 
     },
   });
 
-  await signIn(page);
+  await signInToClassroom(page);
 
   // 카드 두 장과 최근 차시 목록에 모두 보인다.
   await expect(page.getByText("수업 후 공개")).toHaveCount(3);
@@ -231,7 +238,7 @@ test("닫힌 차시의 숨긴 점수는 열린 차시가 없어도 수업 후 �
     },
   });
 
-  await signIn(page);
+  await signInToClassroom(page);
 
   await expect(page.getByText("수업 후 공개")).toHaveCount(3);
   await expect(page.getByText("풀 차례")).toHaveCount(0);
@@ -253,7 +260,7 @@ test("숨긴 점수는 점수 차트에서 0점으로 그려지지 않는다", a
     },
   });
 
-  await signIn(page);
+  await signInToClassroom(page);
   // 점은 공개된 1차시 하나뿐이다. 2차시가 0점 점으로 그려지면 둘이 된다.
   await expect(
     page.getByRole("img", { name: /꺾은선 그래프/ }).locator("circle"),
@@ -269,7 +276,7 @@ test("공개된 점수와 isScoreVisible이 없는 기존 응답은 그대로 �
     "/api/v1/classrooms/2/report": REPORT,
   });
 
-  await signIn(page);
+  await signInToClassroom(page);
 
   await expect(page.getByText("수업 후 공개")).toHaveCount(0);
   await expect(page.getByText("1 / 2").first()).toBeVisible();
@@ -294,11 +301,142 @@ test("지난 차시 결과에서 응답하지 않은 차시는 0 / N문제 대�
     },
   });
 
-  await signIn(page);
+  await signInToClassroom(page);
   await page.getByRole("tab", { name: "지난 차시" }).click();
   await page.getByRole("button", { name: /1차시/ }).click();
 
   await expect(page.getByText("응답 안 함")).toBeVisible();
   await expect(page.getByText("/ 2문제")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-03-지난-차시-응답-안-함.png") });
+});
+
+const CLASSROOM_STUBS = {
+  ...SCHOOL_STUBS,
+  "/api/v1/student-profiles/me": PROFILE,
+  "/api/v1/classroom-memberships": MEMBERSHIPS,
+  "/api/v1/classrooms/2/report/wrong-questions": [],
+  "/api/v1/classrooms/2/report": REPORT,
+  "/api/v1/classrooms/2/lessons": [{ lessonNumber: 1, title: "광합성", status: "FINISHED" }],
+};
+
+test("홈에는 반이 카드로 나오고 누르면 반 화면으로 간다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+
+  await signIn(page);
+  await page.getByRole("link", { name: /3학년 과학 5반/ }).click();
+
+  await expect(page).toHaveURL(/\/classrooms\/2$/);
+  await expect(page.getByRole("heading", { name: /3학년 과학 5반/, level: 1 })).toBeVisible();
+});
+
+test("탭을 옮기면 주소 ?tab=이 바뀌고 새로고침해도 같은 탭이 열린다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+  await signInToClassroom(page);
+
+  await page.getByRole("tab", { name: "차시별 기록" }).click();
+  await expect(page).toHaveURL(/\/classrooms\/2\?tab=scores$/);
+
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "차시별 기록" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("cell", { name: "1 / 2" })).toBeVisible();
+
+  // 기본 탭으로 돌아오면 쿼리를 붙이지 않는다.
+  await page.getByRole("tab", { name: "학습 리포트" }).click();
+  await expect(page).toHaveURL(/\/classrooms\/2$/);
+});
+
+test("탭을 옮겨도 기록이 쌓이지 않아 뒤로 가면 홈으로 간다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+  await signIn(page);
+  await page.getByRole("link", { name: /3학년 과학 5반/ }).click();
+
+  await page.getByRole("tab", { name: "차시별 기록" }).click();
+  await page.getByRole("tab", { name: "틀린 문제" }).click();
+  await page.goBack();
+
+  await expect(page).toHaveURL("/");
+});
+
+test("반 화면 위쪽 홈 링크가 홈으로 간다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+  await signInToClassroom(page);
+
+  await page.locator("main").getByRole("link", { name: "홈" }).click();
+
+  await expect(page).toHaveURL("/");
+});
+
+test("로그인하지 않으면 반 화면에서 로그인으로 보낸다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+
+  await page.goto("/classrooms/2");
+
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("내 반이 아니거나 없는 반이면 오류 상태와 홈 링크가 보인다", async ({ page }, testInfo) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+  // mockApi는 스텁을 항상 200으로 돌려주므로 이 요청만 404로 바꾼다.
+  await page.route("**/api/v1/classrooms/99/report", (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ status: 404, title: "Not Found", detail: "반을 찾을 수 없습니다.", code: "CL001" }),
+    }),
+  );
+  await signInToClassroom(page, "/classrooms/99");
+
+  await expect(page.getByRole("heading", { name: "반을 찾을 수 없어요" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("evidence-04-반을-찾을-수-없어요.png") });
+  await page.getByRole("link", { name: "홈으로 가기" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("주소의 반 번호가 숫자가 아니면 요청 없이 오류 상태를 보여 준다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+  await signInToClassroom(page, "/classrooms/abc");
+
+  await expect(page.getByRole("heading", { name: "반을 찾을 수 없어요" })).toBeVisible();
+});
+
+test("일시적인 서버 오류는 다시 불러오기를 보여 준다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+  await page.route("**/api/v1/classrooms/2/report", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ status: 500, title: "Error", detail: "잠시 문제가 생겼어요.", code: "SV001" }),
+    }),
+  );
+  await signInToClassroom(page);
+
+  await expect(page.getByRole("button", { name: "다시 불러오기" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "반을 찾을 수 없어요" })).toHaveCount(0);
+});
+
+test("제목에 학년도가 붙고, 내 반 목록에 없으면 학년도 없이 나온다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+  await signInToClassroom(page);
+
+  await expect(page.getByRole("heading", { name: "2026학년도 3학년 과학 5반", level: 1 })).toBeVisible();
+
+  // 목록에는 2번 반만 있다. 3번 반 리포트가 와도 학년도는 알 수 없다.
+  await page.route("**/api/v1/classrooms/3/report", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...REPORT, classNo: 6 }),
+    }),
+  );
+  await page.goto("/classrooms/3");
+  await expect(page.getByRole("heading", { name: "3학년 과학 6반", level: 1 })).toBeVisible();
 });

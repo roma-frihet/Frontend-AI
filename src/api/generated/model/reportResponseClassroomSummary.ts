@@ -9,6 +9,7 @@ import type { ReportResponseClassroomOpenLesson } from './reportResponseClassroo
 export interface ReportResponseClassroomSummary {
   classroomId?: number;
   courseId?: number;
+  schoolYear?: number;
   grade?: number;
   subjectName?: string;
   classNo?: number;

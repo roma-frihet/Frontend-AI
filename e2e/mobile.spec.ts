@@ -99,6 +99,7 @@ const STUDENT_STUBS = {
 
 for (const [name, path] of [
   ["홈", "/"],
+  ["반 화면", "/classrooms/2"],
   ["가입 정보", "/signup/profile"],
   ["비밀번호 변경", "/password"],
   ["문제 풀기", "/lessons/2/1"],

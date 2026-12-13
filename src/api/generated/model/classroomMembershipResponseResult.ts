@@ -9,9 +9,15 @@ export interface ClassroomMembershipResponseResult {
   id?: number;
   classroomId?: number;
   classNo?: number;
+  schoolYear?: number;
   grade?: number;
   subjectName?: string;
   studentName?: string;
   studentNumber?: string;
   joinedAt?: string;
+  /**
+     * 지금 열린 차시 번호. 없으면 null
+     * @nullable
+     */
+  openLessonNumber?: number | null;
 }

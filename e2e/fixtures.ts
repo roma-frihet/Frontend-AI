@@ -144,6 +144,8 @@ export const MEMBERSHIPS = [
     classNo: 5,
     grade: 3,
     subjectName: "과학",
+    schoolYear: 2026,
+    openLessonNumber: null,
     studentName: "김하늘",
     studentNumber: "30512",
   },

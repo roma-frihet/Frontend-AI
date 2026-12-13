@@ -107,15 +107,17 @@ export function SolveLesson({
   }, [attempt]);
 
   if (attempt.isPending) {
-    return <Shell><LoadingState /></Shell>;
+    return <Shell classroomId={roomId}><LoadingState /></Shell>;
   }
 
   if (attempt.isError || !state) {
     return (
-      <Shell>
+      <Shell classroomId={roomId}>
         <Panel>
           <p>지금은 풀 수 없어요. 선생님이 문제를 열면 다시 들어와 주세요.</p>
-          <AppButton onClick={() => router.replace("/")}>홈으로</AppButton>
+          <AppButton onClick={() => router.replace(`/classrooms/${roomId}`)}>
+            반으로 돌아가기
+          </AppButton>
         </Panel>
       </Shell>
     );
@@ -125,7 +127,7 @@ export function SolveLesson({
     question?.type === "MULTIPLE_CHOICE" ? optionId != null : text.trim().length > 0;
 
   return (
-    <Shell>
+    <Shell classroomId={roomId}>
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-xl font-extrabold">{lesson}차시</h1>
         <p className="text-sm font-bold text-muted-foreground tabular-nums">
@@ -251,8 +253,8 @@ export function SolveLesson({
               <span className="text-muted-foreground">/ {state.total}문제 맞혔어요</span>
             </p>
           )}
-          <AppButton block onClick={() => router.replace("/")}>
-            홈으로
+          <AppButton block onClick={() => router.replace(`/classrooms/${roomId}`)}>
+            반으로 돌아가기
           </AppButton>
         </Panel>
       ) : null}
@@ -266,7 +268,7 @@ export function SolveLesson({
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ classroomId, children }: { classroomId: number; children: React.ReactNode }) {
   const router = useRouter();
 
   return (
@@ -275,7 +277,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex w-full max-w-(--container-page) items-center justify-between gap-4 px-4 py-4">
           <Brand badge="학생" href="/" />
           <div className="flex items-center gap-2">
-            <AppButton variant="outline" onClick={() => router.replace("/")}>
+            <AppButton variant="outline" onClick={() => router.replace(`/classrooms/${classroomId}`)}>
               <ArrowLeft className="size-4" aria-hidden />
               나가기
             </AppButton>

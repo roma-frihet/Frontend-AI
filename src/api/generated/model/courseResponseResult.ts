@@ -9,6 +9,7 @@ export interface CourseResponseResult {
   id?: number;
   schoolId?: number;
   schoolName?: string;
+  schoolYear?: number;
   grade?: number;
   subjectId?: number;
   subjectName?: string;

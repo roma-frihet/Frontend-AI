@@ -8,6 +8,7 @@
 export interface ClassroomResponseResult {
   id?: number;
   courseId?: number;
+  schoolYear?: number;
   grade?: number;
   subjectName?: string;
   classNo?: number;
