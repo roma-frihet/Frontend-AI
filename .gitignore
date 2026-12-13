@@ -52,3 +52,7 @@ next-env.d.ts
 
 # Playwright MCP 임시 산출물
 .playwright-mcp/
+
+# Superpowers 로컬 산출물
+docs/superpowers/
+.worktrees/
