@@ -7,6 +7,7 @@ import {
   STUDENT_ANSWERS,
   TEACHER_CLASSROOMS,
   TEACHER_LESSONS,
+  TEACHER_MYPAGE,
   mockApi,
   mockSupabaseAuth,
   signInAsTeacher,
@@ -41,7 +42,7 @@ test("교사로 로그인하면 학급 관리로 간다", async ({ page }) => {
   await signInAsTeacher(page);
 
   await expect(page.getByRole("heading", { name: "학급 관리", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "3학년 과학" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2026학년도 3학년 과학" })).toBeVisible();
   const card = page.getByRole("link", { name: /5반/ });
   await expect(card).toContainText("학생 1명");
   await expect(card).toContainText("1차시까지 마감");
@@ -456,7 +457,7 @@ test("고른 문제만 다른 차시로 복사한다", async ({ page }) => {
   await page.getByLabel("1번 문제 복사에 포함").check();
   await page.getByRole("button", { name: "1문제 복사하기" }).click();
 
-  await expect(page.getByText("3학년 과학 3차시에 1문제를 복사했어요.")).toBeVisible();
+  await expect(page.getByText("2026학년도 3학년 과학 3차시에 1문제를 복사했어요.")).toBeVisible();
   expect(posts[0].postDataJSON()).toEqual({
     targetCourseId: 2,
     targetLessonNumber: null,
@@ -631,4 +632,88 @@ test("차시를 추가하면 그 차시로 넘어가 바로 문제를 넣을 수
   await page.getByRole("button", { name: "추가" }).click();
 
   await expect(page.getByRole("button", { name: /3차시\s*세포/ })).toHaveAttribute("aria-current", "true");
+});
+
+test("수업 이름에는 학년도가 붙는다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherStubs());
+  await signInAsTeacher(page);
+
+  // 차시·문제 준비의 수업 칩
+  await page.goto("/teacher/prepare");
+  await expect(page.getByRole("button", { name: "2026학년도 3학년 과학" })).toBeVisible();
+
+  // 반 화면의 성적 표는 수업 이름을 쓴다.
+  await page.goto("/teacher/classrooms/2?tab=scores");
+  await expect(page.getByText("2026학년도 3학년 과학 전체 평균")).toBeVisible();
+});
+
+test("학년도를 바꾸면 수업 제목이 새 학년도로 바뀐다", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-13T12:00:00+09:00"));
+  await mockSupabaseAuth(page, "teacher");
+  let saved = false;
+  const course = TEACHER_MYPAGE.courses[0];
+  await mockApi(
+    page,
+    teacherStubs({
+      "PATCH /api/v1/teacher/courses/2": { ...course, schoolYear: 2027 },
+      "/api/v1/teacher/mypage": TEACHER_MYPAGE,
+    }),
+  );
+  // 저장하기 전에는 2026, 저장한 뒤 다시 받으면 2027
+  await page.route("**/api/v1/teacher/mypage", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...TEACHER_MYPAGE,
+        courses: [{ ...course, schoolYear: saved ? 2027 : 2026 }],
+      }),
+    }),
+  );
+  const patches = watch(page, "PATCH");
+  page.on("response", (response) => {
+    if (response.request().method() === "PATCH") saved = true;
+  });
+  await signInAsTeacher(page);
+
+  await expect(page.getByRole("heading", { name: "2026학년도 3학년 과학" })).toBeVisible();
+  await page.getByRole("button", { name: "2026학년도 3학년 과학 학년도 바꾸기" }).click();
+  const dialog = page.getByRole("dialog", { name: "학년도 바꾸기" });
+  await dialog.getByRole("combobox", { name: /학년도$/ }).click();
+  await page.getByRole("option", { name: "2027학년도", exact: true }).click();
+  await dialog.getByRole("button", { name: "저장" }).click();
+
+  await expect(dialog).toBeHidden();
+  expect(patches).toHaveLength(1);
+  expect(patches[0].postDataJSON()).toEqual({ schoolYear: 2027 });
+  await expect(page.getByRole("heading", { name: "2027학년도 3학년 과학" })).toBeVisible();
+});
+
+test("같은 학년도·학년·과목 수업이 이미 있으면 서버가 준 안내를 창에 보여 준다", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-13T12:00:00+09:00"));
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherStubs());
+  await page.route("**/api/v1/teacher/courses/2", (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({
+            status: 409,
+            title: "Conflict",
+            detail: "2027학년도에 같은 학년과 과목의 수업이 이미 있어요.",
+            code: "CO001",
+          }),
+        })
+      : route.fallback(),
+  );
+  await signInAsTeacher(page);
+
+  await page.getByRole("button", { name: "2026학년도 3학년 과학 학년도 바꾸기" }).click();
+  const dialog = page.getByRole("dialog", { name: "학년도 바꾸기" });
+  await dialog.getByRole("combobox", { name: /학년도$/ }).click();
+  await page.getByRole("option", { name: "2027학년도", exact: true }).click();
+  await dialog.getByRole("button", { name: "저장" }).click();
+
+  await expect(dialog.getByText("2027학년도에 같은 학년과 과목의 수업이 이미 있어요.")).toBeVisible();
 });

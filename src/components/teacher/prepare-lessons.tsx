@@ -38,6 +38,7 @@ import {
 } from "@/api/generated";
 import type { QuestionRequestSave, QuestionResponseResult } from "@/api/generated/model";
 import { toId } from "@/lib/id";
+import { courseLabel } from "@/lib/course-label";
 import { cn } from "cn";
 
 export function PrepareLessons() {
@@ -129,7 +130,7 @@ export function PrepareLessons() {
                 pickLesson(null);
               }}
             >
-              {item.grade}학년 {item.subjectName}
+              {courseLabel(item)}
             </ToggleChip>
           );
         })}

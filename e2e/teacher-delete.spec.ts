@@ -31,11 +31,11 @@ test("수업 삭제는 무엇이 사라지는지 숫자로 보여 준다", async
   await mockApi(page, stubs);
   await signIn(page);
 
-  await page.getByRole("button", { name: "3학년 과학 삭제" }).click();
+  await page.getByRole("button", { name: "2026학년도 3학년 과학 삭제" }).click();
 
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "3학년 과학을 지울까요?" }),
+    page.getByRole("heading", { name: "2026학년도 3학년 과학을 지울까요?" }),
   ).toBeVisible();
   // 반 1개(TEACHER_MYPAGE), 학생 1명(TEACHER_SUMMARIES), 차시 2개
   await expect(
@@ -49,7 +49,7 @@ test("취소하면 삭제 요청이 나가지 않는다", async ({ page }) => {
   const deletes = watchDeletes(page);
   await signIn(page);
 
-  await page.getByRole("button", { name: "3학년 과학 삭제" }).click();
+  await page.getByRole("button", { name: "2026학년도 3학년 과학 삭제" }).click();
   await page.getByRole("button", { name: "취소" }).click();
 
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -62,7 +62,7 @@ test("삭제를 누르면 그때 요청이 나간다", async ({ page }) => {
   const deletes = watchDeletes(page);
   await signIn(page);
 
-  await page.getByRole("button", { name: "3학년 과학 삭제" }).click();
+  await page.getByRole("button", { name: "2026학년도 3학년 과학 삭제" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "삭제" }).click();
 
   await expect
