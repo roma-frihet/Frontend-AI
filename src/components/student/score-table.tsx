@@ -3,6 +3,7 @@
 // 미응시는 0점이 아니다. 서버가 correctCount를 null로 구분해 주므로 그대로 구분해 보여 준다.
 
 import type { StudentReportResponseScore } from "@/api/generated/model";
+import { HIDDEN_SCORE_LABEL, isScoreHidden } from "@/components/student/score-label";
 
 export function ScoreTable({ scores }: { scores: StudentReportResponseScore[] }) {
   return (
@@ -19,14 +20,18 @@ export function ScoreTable({ scores }: { scores: StudentReportResponseScore[] })
           <tr key={score.lessonNumber} className="border-b border-border last:border-0">
             <td className="py-2.5">{score.lessonNumber}차시</td>
             <td className="py-2.5 text-right font-bold tabular-nums">
-              {score.correctCount == null
-                ? "응답 안 함"
-                : `${score.correctCount} / ${score.questionCount}`}
+              {isScoreHidden(score)
+                ? HIDDEN_SCORE_LABEL
+                : score.correctCount == null
+                  ? "응답 안 함"
+                  : `${score.correctCount} / ${score.questionCount}`}
             </td>
             <td className="py-2.5 text-right tabular-nums text-accent-deep">
-              {score.classAverageCorrect == null
-                ? "–"
-                : score.classAverageCorrect.toFixed(1)}
+              {isScoreHidden(score)
+                ? HIDDEN_SCORE_LABEL
+                : score.classAverageCorrect == null
+                  ? "–"
+                  : score.classAverageCorrect.toFixed(1)}
             </td>
           </tr>
         ))}

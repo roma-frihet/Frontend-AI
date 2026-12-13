@@ -29,6 +29,7 @@ import { JoinClassroomCard } from "@/components/student/join-classroom-card";
 import { StudentHeader } from "@/components/student/student-header";
 import { PastLessonsTab } from "@/components/student/past-lessons-tab";
 import { ScoreChart } from "@/components/student/score-chart";
+import { HIDDEN_SCORE_LABEL, isScoreHidden } from "@/components/student/score-label";
 import { ScoreTable } from "@/components/student/score-table";
 import { StatCard } from "@/components/student/stat-card";
 import { WrongQuestionsTab } from "@/components/student/wrong-questions-tab";
@@ -71,6 +72,7 @@ export default function StudentHomePage() {
   const latest = data?.latestScore;
   const openLesson = data?.openLesson;
   const questionCount = latest?.questionCount ?? 0;
+  const latestHidden = isScoreHidden(latest);
 
   // 최근 차시는 많이 보여 줄 필요가 없다. 전체는 "차시별 기록" 탭에 있다.
   const recentScores = [...(data?.scores ?? [])].reverse().slice(0, 5);
@@ -151,17 +153,21 @@ export default function StudentHomePage() {
                       icon={<Target className="size-5.5" aria-hidden />}
                       title="최근 차시 정답"
                       value={
-                        latest?.correctCount == null
-                          ? "–"
-                          : String(latest.correctCount)
+                        latestHidden
+                          ? HIDDEN_SCORE_LABEL
+                          : latest?.correctCount == null
+                            ? "–"
+                            : String(latest.correctCount)
                       }
                       unit={
-                        questionCount
-                          ? `/ ${questionCount}문제`
-                          : "아직 기록이 없어요"
+                        latestHidden
+                          ? undefined
+                          : questionCount
+                            ? `/ ${questionCount}문제`
+                            : "아직 기록이 없어요"
                       }
                       ratio={
-                        latest?.correctCount != null && questionCount
+                        !latestHidden && latest?.correctCount != null && questionCount
                           ? latest.correctCount / questionCount
                           : null
                       }
@@ -171,15 +177,19 @@ export default function StudentHomePage() {
                       title="반 평균 정답"
                       tone="compare"
                       value={
-                        latest?.classAverageCorrect == null
-                          ? "–"
-                          : latest.classAverageCorrect.toFixed(1)
+                        latestHidden
+                          ? HIDDEN_SCORE_LABEL
+                          : latest?.classAverageCorrect == null
+                            ? "–"
+                            : latest.classAverageCorrect.toFixed(1)
                       }
                       unit={
-                        questionCount ? `/ ${questionCount}문제` : undefined
+                        !latestHidden && questionCount
+                          ? `/ ${questionCount}문제`
+                          : undefined
                       }
                       ratio={
-                        latest?.classAverageCorrect != null && questionCount
+                        !latestHidden && latest?.classAverageCorrect != null && questionCount
                           ? latest.classAverageCorrect / questionCount
                           : null
                       }
@@ -271,11 +281,13 @@ export default function StudentHomePage() {
                                 {score.lessonNumber}차시
                               </span>
                               <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-sm font-bold text-primary-deep tabular-nums">
-                                {score.correctCount != null
-                                  ? `${score.correctCount} / ${score.questionCount}`
-                                  : score.lessonNumber === openLesson?.lessonNumber
-                                    ? "풀 차례"
-                                    : "응답 안 함"}
+                                {isScoreHidden(score)
+                                  ? HIDDEN_SCORE_LABEL
+                                  : score.correctCount != null
+                                    ? `${score.correctCount} / ${score.questionCount}`
+                                    : score.lessonNumber === openLesson?.lessonNumber
+                                      ? "풀 차례"
+                                      : "응답 안 함"}
                               </span>
                             </li>
                           ))}
