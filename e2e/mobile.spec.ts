@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   MEMBERSHIPS,
+  MULTI_YEAR_MEMBERSHIPS,
   REPORT,
   SCHOOL_STUBS,
   fakeAccessToken,
@@ -115,6 +116,17 @@ for (const [name, path] of [
     await expectNoOverflow(page, `학생 ${name}`);
   });
 }
+
+test("학생 홈이 카드가 여러 개여도 좁은 화면에서 넘치지 않는다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, { ...STUDENT_STUBS, "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS });
+  await signInCookie(page);
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "2025학년도" })).toBeVisible();
+
+  await expectNoOverflow(page, "학생 홈(카드 여러 개)");
+});
 
 for (const [name, path] of [
   ["학급 관리", "/teacher"],

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { MEMBERSHIPS, REPORT, SCHOOL_STUBS, pickSchool, mockApi, mockSupabaseAuth } from "./fixtures";
+import { MEMBERSHIPS, MULTI_YEAR_MEMBERSHIPS, REPORT, SCHOOL_STUBS, pickSchool, mockApi, mockSupabaseAuth } from "./fixtures";
 
 // 로그인 화면을 거쳐 세션을 만든 뒤 홈으로 간다. 세션은 브라우저 쿠키에 남는다.
 const signIn = async (page: Page) => {
@@ -439,4 +439,112 @@ test("제목에 학년도가 붙고, 내 반 목록에 없으면 학년도 없�
   );
   await page.goto("/classrooms/3");
   await expect(page.getByRole("heading", { name: "3학년 과학 6반", level: 1 })).toBeVisible();
+});
+
+test("학년도 칸이 서버가 준 순서대로 위에서 아래로 나오고 칸 안 카드 순서도 그대로다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    ...CLASSROOM_STUBS,
+    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
+  });
+
+  await signIn(page);
+
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["2026학년도", "2025학년도"]);
+  const first = page.getByRole("region", { name: "2026학년도" });
+  await expect(first.getByRole("link")).toHaveText([/3학년 과학/, /3학년 수학/]);
+  await expect(page.getByRole("region", { name: "2025학년도" }).getByRole("link")).toHaveText([
+    /2학년 국어/,
+  ]);
+});
+
+test("열린 차시가 있는 카드에만 지금 3차시 칩이 보인다", async ({ page }, testInfo) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    ...CLASSROOM_STUBS,
+    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
+  });
+
+  await signIn(page);
+
+  await expect(page.getByText(/^지금 \d+차시$/)).toHaveText(["지금 3차시"]);
+  await expect(page.getByRole("link", { name: /3학년 과학/ })).toContainText("지금 3차시");
+  await expect(page.getByRole("link", { name: /3학년 수학/ })).not.toContainText("차시");
+  await page.screenshot({ path: testInfo.outputPath("evidence-05-학년도-칸-홈.png") });
+});
+
+test("카드를 누르면 반 화면으로 간다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    ...CLASSROOM_STUBS,
+    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
+  });
+
+  await signIn(page);
+  await page.getByRole("link", { name: /3학년 과학/ }).click();
+
+  await expect(page).toHaveURL(/\/classrooms\/2$/);
+});
+
+test("반이 하나여도 홈은 카드 목록이다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+
+  await signIn(page);
+
+  await expect(page.getByRole("heading", { name: "2026학년도", level: 2 })).toBeVisible();
+  await expect(page.getByRole("link", { name: /3학년 과학/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "문제 풀기" })).toHaveCount(0);
+  // 반이 있으면 위쪽에 수업 참여하기 버튼이 보인다.
+  await expect(page.getByRole("button", { name: "수업 참여하기" })).toBeVisible();
+});
+
+test("수업 참여하기로 합류하면 목록에 새 카드가 나타난다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  let joined = false;
+  await mockApi(page, CLASSROOM_STUBS);
+  // 합류 전에는 한 반, 합류 뒤에는 두 반을 돌려준다.
+  await page.route("**/api/v1/classroom-memberships", (route) => {
+    if (route.request().method() === "POST") {
+      joined = true;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(MULTI_YEAR_MEMBERSHIPS[1]) });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(joined ? MULTI_YEAR_MEMBERSHIPS : MEMBERSHIPS),
+    });
+  });
+
+  await signIn(page);
+  await expect(page.getByRole("link", { name: /3학년 수학/ })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "수업 참여하기" }).click();
+  await page.getByLabel("수업 코드").fill("KJW76K");
+  await page.getByRole("button", { name: "참여하기", exact: true }).click();
+
+  await expect(page.getByRole("link", { name: /3학년 수학/ })).toBeVisible();
+});
+
+test("남의 반이라 403이면 반을 찾을 수 없어요가 보인다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+  await page.route("**/api/v1/classrooms/98/report", (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: "application/json",
+      body: JSON.stringify({ status: 403, title: "Forbidden", detail: "권한이 없습니다.", code: "AU003" }),
+    }),
+  );
+  await signInToClassroom(page, "/classrooms/98");
+
+  await expect(page.getByRole("heading", { name: "반을 찾을 수 없어요" })).toBeVisible();
+});
+
+test("잘못된 ?tab= 값이면 기본 탭이 열린다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, CLASSROOM_STUBS);
+  await signInToClassroom(page, "/classrooms/2?tab=xxx");
+
+  await expect(page.getByRole("tab", { name: "학습 리포트" })).toHaveAttribute("aria-selected", "true");
 });

@@ -151,6 +151,13 @@ export const MEMBERSHIPS = [
   },
 ];
 
+/** 학년도가 둘이고 한 학년도에 반이 둘인 목록. 서버 순서(학년도 내림차순)대로다. 3학년 과학만 열린 차시가 있다. */
+export const MULTI_YEAR_MEMBERSHIPS = [
+  { ...MEMBERSHIPS[0], id: 1, classroomId: 2, openLessonNumber: 3 },
+  { ...MEMBERSHIPS[0], id: 2, classroomId: 7, subjectName: "수학", classNo: 2 },
+  { ...MEMBERSHIPS[0], id: 3, classroomId: 9, schoolYear: 2025, grade: 2, subjectName: "국어", classNo: 4 },
+];
+
 export const REPORT = {
   classroomId: 2,
   classNo: 5,
