@@ -123,7 +123,7 @@ export function LessonDetail({
                 disabled={busy}
                 onClick={() => void run(() => closeLesson(classroomId, number))}
               >
-                닫기
+                잠시 닫기
               </AppButton>
             ) : (
               <AppButton

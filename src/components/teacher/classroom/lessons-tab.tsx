@@ -204,7 +204,7 @@ function LessonRow({
                   disabled={busy}
                   onClick={() => onRun(() => closeLesson(classroomId, number))}
                 >
-                  닫기
+                  잠시 닫기
                 </AppButton>
               ) : (
                 <AppButton
