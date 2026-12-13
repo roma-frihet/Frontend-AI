@@ -32,7 +32,7 @@ import { HIDDEN_SCORE_LABEL, isPendingOpenLesson, isScoreHidden } from "@/compon
 import { ScoreTable } from "@/components/student/score-table";
 import { StatCard } from "@/components/student/stat-card";
 import { WrongQuestionsTab } from "@/components/student/wrong-questions-tab";
-import { LoadError, LoadingState } from "@/components/states";
+import { LoadError, LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { TextLink } from "@/components/text-action";
 import { useFindMyClassrooms, useFindMyReport } from "@/api/generated";
@@ -47,6 +47,43 @@ type ReportTab = (typeof TABS)[number];
 // 서버는 내 반이 아니거나 없는 반을 404나 403으로 돌려준다. 그 밖의 오류는 일시적일 수 있어 다시 불러오게 한다.
 const isMissingClassroom = (error: unknown) =>
   error instanceof ApiError && (error.status === 404 || error.status === 403);
+
+// 리포트 탭의 최종 모양(위 카드 셋, 아래 추이와 최근 기록)과 같은 구조로 자리를 잡는다.
+function ReportSkeleton() {
+  const statCard = (
+    <Panel className="min-h-45 content-start gap-3">
+      <SkeletonBlock className="h-6 w-32" />
+      <SkeletonBlock className="h-9 w-24" />
+      <SkeletonBlock className="h-2.5 w-full rounded-full" />
+    </Panel>
+  );
+
+  return (
+    <LoadingSkeleton className="grid gap-gap">
+      <div className="grid gap-gap md:grid-cols-3">
+        {statCard}
+        {statCard}
+        {statCard}
+      </div>
+      <div className="grid gap-gap lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start">
+        <Panel>
+          <SkeletonBlock className="h-6 w-32" />
+          <SkeletonBlock className="h-48 w-full" />
+        </Panel>
+        <div className="grid gap-gap">
+          <Panel>
+            <SkeletonBlock className="h-7 w-28" />
+            <SkeletonBlock className="h-9 w-full" />
+          </Panel>
+          <Panel>
+            <SkeletonBlock className="h-7 w-36" />
+            <SkeletonBlock className="h-9 w-full" />
+          </Panel>
+        </div>
+      </div>
+    </LoadingSkeleton>
+  );
+}
 
 export function ClassroomReport({ params }: { params: Promise<{ classroomId: string }> }) {
   const { classroomId: raw } = use(params);
@@ -135,7 +172,12 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
         ) : (
           <>
             <div className="flex flex-wrap items-end justify-between gap-4">
-              <h1 className="min-h-8 text-2xl font-extrabold">{title}</h1>
+              {title ? (
+                <h1 className="min-h-8 text-2xl font-extrabold">{title}</h1>
+              ) : (
+                // 제목 줄(text-2xl의 줄 높이 h-8)을 그대로 비워 두어 제목이 와도 아래가 밀리지 않는다.
+                <SkeletonBlock className="h-8 w-48" />
+              )}
             </div>
 
             <AppTabs value={tab} onValueChange={changeTab} className="min-w-0 gap-gap">
@@ -160,8 +202,9 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
 
               <AppTabsContent value="report" className="grid gap-gap">
                 {report.isPending ? (
-                  <LoadingState />
+                  <ReportSkeleton />
                 ) : (
+                  <>
                   <div className="grid gap-gap md:grid-cols-3">
                     <StatCard
                       icon={<Target className="size-5.5" aria-hidden />}
@@ -256,7 +299,6 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
                       )}
                     </Panel>
                   </div>
-                )}
 
                 {/* 목업의 grid-main — 왼쪽은 추이, 오른쪽은 최근 기록 */}
                 <div className="grid gap-gap lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start">
@@ -346,12 +388,21 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
                     </Panel>
                   </div>
                 </div>
+                  </>
+                )}
               </AppTabsContent>
 
               <AppTabsContent value="scores">
                 <Panel>
                   <h2 className="text-lg font-bold">차시별 기록</h2>
-                  {data?.scores?.length ? (
+                  {report.isPending ? (
+                    <LoadingSkeleton className="grid gap-2">
+                      <SkeletonBlock className="h-9 w-full" />
+                      <SkeletonBlock className="h-10 w-full" />
+                      <SkeletonBlock className="h-10 w-full" />
+                      <SkeletonBlock className="h-10 w-full" />
+                    </LoadingSkeleton>
+                  ) : data?.scores?.length ? (
                     <ScoreTable scores={data.scores} openLesson={openLesson} />
                   ) : (
                     <p className="text-muted-foreground">

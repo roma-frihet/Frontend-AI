@@ -2,9 +2,14 @@
 
 // 불러오는 중 · 비었음 · 실패 — 데이터가 아직 없을 때의 세 가지 모습.
 // 화면마다 문장과 모양을 따로 쓰지 않고 여기 것을 쓴다.
+//
+// 스켈레톤(LoadingSkeleton, SkeletonBlock)은 로딩이 끝났을 때의 화면과 같은 자리·크기로 그려
+// 글자가 깜빡이지 않고 채워지는 느낌을 주는 용도다. 읽는 보조기기에는 status 하나로만 알린다.
 
 import { TextButton, TextLink } from "@/components/text-action";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api-fetcher";
+import { cn } from "cn";
 
 export const LOADING_TEXT = "불러오는 중…";
 
@@ -14,6 +19,31 @@ export function LoadingState({ className }: { className?: string }) {
       {LOADING_TEXT}
     </p>
   );
+}
+
+/**
+ * 최종 레이아웃과 같은 구조의 스켈레톤을 감싸는 래퍼. 화면당 하나만 둔다.
+ * 안쪽 블록은 보조기기에서 숨기고 래퍼가 "불러오는 중…" 하나로 알린다.
+ */
+export function LoadingSkeleton({
+  className,
+  children,
+}: {
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div role="status" aria-label={LOADING_TEXT} className={className}>
+      <div aria-hidden className="contents">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** 스켈레톤 안의 막대 하나. 크기는 className의 h-*, w-*로 최종 모양에 맞춘다. */
+export function SkeletonBlock({ className }: { className?: string }) {
+  return <Skeleton className={cn("motion-reduce:animate-none", className)} />;
 }
 
 /**

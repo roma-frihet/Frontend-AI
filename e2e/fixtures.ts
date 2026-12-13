@@ -83,9 +83,24 @@ type ApiStubs = Record<string, unknown>;
  *
  * 맞는 것이 없으면 404로 떨어뜨려 테스트가 조용히 통과하지 않게 한다.
  */
-export const mockApi = async (page: Page, stubs: ApiStubs) => {
+export const mockApi = async (
+  page: Page,
+  stubs: ApiStubs,
+  /** 느린 응답에서 로딩 모습을 보는 테스트용. 숫자는 모든 응답, 객체는 경로 접두어별(가장 긴 키) 지연(ms). */
+  options: { delayMs?: number | Record<string, number> } = {},
+) => {
+  const { delayMs } = options;
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    const wait =
+      typeof delayMs === "number"
+        ? delayMs
+        : delayMs
+          ? (Object.entries(delayMs)
+              .filter(([key]) => path.startsWith(key))
+              .sort(([a], [b]) => b.length - a.length)[0]?.[1] ?? 0)
+          : 0;
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     // "POST /api/v1/schools"처럼 메서드를 붙인 키가 있으면 그 메서드에만 먼저 맞춘다.
     const method = route.request().method();
     const exact = `${method} ${path}`;
