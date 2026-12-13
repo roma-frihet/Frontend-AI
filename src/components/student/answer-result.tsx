@@ -6,7 +6,14 @@ import { Panel } from "@/components/surface";
 import { cn } from "cn";
 import type { AttemptResponseLast } from "@/api/generated/model";
 
-export function AnswerResult({ last }: { last: AttemptResponseLast }) {
+export function AnswerResult({
+  last,
+  showRevealNotice = true,
+}: {
+  last: AttemptResponseLast;
+  /** 같은 안내를 화면의 다른 곳에서 이미 보여 주면 false로 끈다 */
+  showRevealNotice?: boolean;
+}) {
   // 차시가 끝나기 전에는 서버가 채점 결과를 주지 않는다. 오답으로 보이지 않게 먼저 가로챈다.
   if (last.result == null) {
     return (
@@ -15,7 +22,9 @@ export function AnswerResult({ last }: { last: AttemptResponseLast }) {
           <Check className="size-6 text-muted-foreground" aria-hidden />
           <span>제출했어요</span>
         </div>
-        <p className="text-sm text-muted-foreground">정답은 수업이 끝나면 공개돼요</p>
+        {showRevealNotice ? (
+          <p className="text-sm text-muted-foreground">정답은 수업이 끝나면 공개돼요</p>
+        ) : null}
       </Panel>
     );
   }

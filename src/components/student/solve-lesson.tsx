@@ -135,7 +135,11 @@ export function SolveLesson({
 
       {/* 제출 직후 결과. 다음 문제를 시작하기 전까지 보여 준다. */}
       {state.phase !== "IN_QUESTION" && state.last ? (
-        <AnswerResult last={state.last} />
+        <AnswerResult
+          last={state.last}
+          // 다 푼 화면의 안내 상자가 정답까지 함께 알려 준다.
+          showRevealNotice={!(state.phase === "DONE" && state.correctCount == null)}
+        />
       ) : null}
 
       {state.phase === "READY" ? (
@@ -238,7 +242,7 @@ export function SolveLesson({
         <Panel>
           <h2 className="text-lg font-bold">이 차시를 다 풀었어요</h2>
           {state.correctCount == null ? (
-            <p className="text-muted-foreground">맞힌 개수는 수업이 끝나면 공개돼요</p>
+            <p className="text-muted-foreground">정답과 맞힌 개수는 수업이 끝나면 공개돼요</p>
           ) : (
             <p className="flex items-baseline gap-1.5">
               <b className="text-3xl font-extrabold tabular-nums text-primary-deep">

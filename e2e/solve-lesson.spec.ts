@@ -252,7 +252,10 @@ test("맞힌 개수가 아직 없으면 0문제로 보이지 않는다", async (
   await page.goto("/lessons/2/1");
 
   await expect(page.getByRole("heading", { name: "이 차시를 다 풀었어요" })).toBeVisible();
-  await expect(page.getByText("맞힌 개수는 수업이 끝나면 공개돼요")).toBeVisible();
+  // 정답 안내와 맞힌 개수 안내가 따로 두 번 나오지 않고 한 문장으로 한 번만 나온다.
+  await expect(page.getByText("정답과 맞힌 개수는 수업이 끝나면 공개돼요")).toHaveCount(1);
+  await expect(page.getByText("정답은 수업이 끝나면 공개돼요")).toHaveCount(0);
+  await expect(page.getByText("수업이 끝나면 공개돼요")).toHaveCount(1);
   await expect(page.getByText("/ 2문제 맞혔어요")).toHaveCount(0);
   await expect(page.getByText("마감")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-02-맞힌-개수-공개-안내.png") });
