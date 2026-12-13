@@ -12,4 +12,5 @@ export interface StudentReportResponseScore {
   questionCount?: number;
   /** @nullable */
   classAverageCorrect?: number | null;
+  isScoreVisible?: boolean;
 }

@@ -237,12 +237,16 @@ export function SolveLesson({
       {state.phase === "DONE" ? (
         <Panel>
           <h2 className="text-lg font-bold">이 차시를 다 풀었어요</h2>
-          <p className="flex items-baseline gap-1.5">
-            <b className="text-3xl font-extrabold tabular-nums text-primary-deep">
-              {state.correctCount ?? 0}
-            </b>
-            <span className="text-muted-foreground">/ {state.total}문제 맞혔어요</span>
-          </p>
+          {state.correctCount == null ? (
+            <p className="text-muted-foreground">맞힌 개수는 수업이 끝나면 공개돼요</p>
+          ) : (
+            <p className="flex items-baseline gap-1.5">
+              <b className="text-3xl font-extrabold tabular-nums text-primary-deep">
+                {state.correctCount}
+              </b>
+              <span className="text-muted-foreground">/ {state.total}문제 맞혔어요</span>
+            </p>
+          )}
           <AppButton block onClick={() => router.replace("/")}>
             홈으로
           </AppButton>

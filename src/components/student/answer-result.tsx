@@ -1,4 +1,4 @@
-// 방금 제출한 문제의 결과. 제출하면 차시 마감을 기다리지 않고 바로 정답과 해설이 내려온다.
+// 방금 제출한 문제의 결과. 결과가 있으면 정답과 해설이 바로 내려오고, 없으면 제출했다는 안내만 보인다.
 
 import { Check, Clock, X } from "lucide-react";
 
@@ -7,6 +7,19 @@ import { cn } from "cn";
 import type { AttemptResponseLast } from "@/api/generated/model";
 
 export function AnswerResult({ last }: { last: AttemptResponseLast }) {
+  // 차시가 끝나기 전에는 서버가 채점 결과를 주지 않는다. 오답으로 보이지 않게 먼저 가로챈다.
+  if (last.result == null) {
+    return (
+      <Panel className="border-border bg-secondary">
+        <div className="flex items-center gap-2.5 text-lg font-extrabold">
+          <Check className="size-6 text-muted-foreground" aria-hidden />
+          <span>제출했어요</span>
+        </div>
+        <p className="text-sm text-muted-foreground">정답은 수업이 끝나면 공개돼요</p>
+      </Panel>
+    );
+  }
+
   const right = last.result === "RIGHT";
   // NONE은 아무 답도 내지 않은 것이다. 틀린 것과 구분해서 보여 준다.
   const none = last.result === "NONE";
