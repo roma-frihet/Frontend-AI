@@ -22,6 +22,7 @@ import { Callout, Chip, Panel, panelClass } from "@/components/surface";
 import { IconButton } from "@/components/text-action";
 import { LessonName } from "@/components/lesson-name";
 import { deleteCourse, useFindClassroomSummaries, useFindMyPage } from "@/api/generated";
+import { courseLabel } from "@/lib/course-label";
 import { cn } from "cn";
 import type {
   ReportResponseClassroomSummary,
@@ -133,7 +134,7 @@ export default function TeacherHomePage() {
       <ConfirmDelete
         open={deleting != null}
         onOpenChange={() => setDeleting(null)}
-        title={`${deleting?.grade}학년 ${withParticle(deleting?.subjectName ?? "")} 지울까요?`}
+        title={`${withParticle(deleting ? courseLabel(deleting) : "")} 지울까요?`}
         losses={losses(
           { count: deleting?.classrooms?.length ?? 0, label: "반", unit: "개" },
           {
@@ -175,14 +176,14 @@ function CourseSection({
     <section aria-labelledby={`course-${course.id}`} className="grid gap-3.5">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <h2 id={`course-${course.id}`} className="text-xl font-extrabold">
-          {course.grade}학년 {course.subjectName}
+          {courseLabel(course)}
         </h2>
         <span className="text-sm text-muted-foreground">
           차시 {course.lessonCount ?? 0}개
         </span>
         <IconButton
           tone="danger"
-          aria-label={`${course.grade}학년 ${course.subjectName} 삭제`}
+          aria-label={`${courseLabel(course)} 삭제`}
           disabled={busy}
           onClick={onDelete}
           className="ml-auto"

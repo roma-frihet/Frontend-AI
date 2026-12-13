@@ -33,6 +33,7 @@ import { ErrorText, LoadError, LoadingState } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { IconButton, TextLink } from "@/components/text-action";
 import { deleteClassroom, useFindClassrooms, useFindLessons } from "@/api/generated";
+import { courseLabel } from "@/lib/course-label";
 import { isId } from "@/lib/id";
 
 export function ClassroomDetail({ params }: { params: Promise<{ classroomId: string }> }) {
@@ -88,7 +89,7 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
   }
 
   const name = `${classroom.grade}학년 ${classroom.classNo}반`;
-  const course = `${classroom.grade}학년 ${classroom.subjectName}`;
+  const course = courseLabel(classroom);
   const lesson = lessonList.find((item) => item.lessonNumber === query.lesson);
 
   return (

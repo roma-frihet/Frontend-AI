@@ -41,7 +41,7 @@ test("교사로 로그인하면 학급 관리로 간다", async ({ page }) => {
   await signInAsTeacher(page);
 
   await expect(page.getByRole("heading", { name: "학급 관리", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "3학년 과학" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "2026학년도 3학년 과학" })).toBeVisible();
   const card = page.getByRole("link", { name: /5반/ });
   await expect(card).toContainText("학생 1명");
   await expect(card).toContainText("1차시까지 마감");
@@ -456,7 +456,7 @@ test("고른 문제만 다른 차시로 복사한다", async ({ page }) => {
   await page.getByLabel("1번 문제 복사에 포함").check();
   await page.getByRole("button", { name: "1문제 복사하기" }).click();
 
-  await expect(page.getByText("3학년 과학 3차시에 1문제를 복사했어요.")).toBeVisible();
+  await expect(page.getByText("2026학년도 3학년 과학 3차시에 1문제를 복사했어요.")).toBeVisible();
   expect(posts[0].postDataJSON()).toEqual({
     targetCourseId: 2,
     targetLessonNumber: null,
@@ -631,4 +631,18 @@ test("차시를 추가하면 그 차시로 넘어가 바로 문제를 넣을 수
   await page.getByRole("button", { name: "추가" }).click();
 
   await expect(page.getByRole("button", { name: /3차시\s*세포/ })).toHaveAttribute("aria-current", "true");
+});
+
+test("수업 이름에는 학년도가 붙는다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherStubs());
+  await signInAsTeacher(page);
+
+  // 차시·문제 준비의 수업 칩
+  await page.goto("/teacher/prepare");
+  await expect(page.getByRole("button", { name: "2026학년도 3학년 과학" })).toBeVisible();
+
+  // 반 화면의 성적 표는 수업 이름을 쓴다.
+  await page.goto("/teacher/classrooms/2?tab=scores");
+  await expect(page.getByText("2026학년도 3학년 과학 전체 평균")).toBeVisible();
 });

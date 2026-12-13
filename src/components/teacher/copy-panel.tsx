@@ -15,6 +15,7 @@ import { Callout, Panel } from "@/components/surface";
 import { lessonLabel } from "@/components/lesson-name";
 import { copyQuestions, useFindLessons } from "@/api/generated";
 import type { TeacherResponseCourse } from "@/api/generated/model";
+import { courseLabel } from "@/lib/course-label";
 
 const NEW_LESSON = "new";
 
@@ -43,7 +44,7 @@ export function CopyPanel({
   const lessons = useFindLessons(targetId);
   const targetCourse = courses.find((course) => course.id === targetId);
   const label = (course?: TeacherResponseCourse) =>
-    course ? `${course.grade}학년 ${course.subjectName}` : "";
+    course ? courseLabel(course) : "";
 
   const lessonItems = [
     { value: NEW_LESSON, label: "새 차시로 만들기" },

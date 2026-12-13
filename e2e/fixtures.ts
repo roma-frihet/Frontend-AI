@@ -203,6 +203,7 @@ export const TEACHER_MYPAGE = {
   courses: [
     {
       id: 2,
+      schoolYear: 2026,
       grade: 3,
       subjectId: 251,
       subjectName: "과학",
@@ -212,10 +213,28 @@ export const TEACHER_MYPAGE = {
   ],
 };
 
+/** 같은 학년·과목의 2025학년도 수업도 가진 교사. 서버 순서(학년도 내림차순)대로다. */
+export const TEACHER_MYPAGE_TWO_YEARS = {
+  ...TEACHER_MYPAGE,
+  courses: [
+    ...TEACHER_MYPAGE.courses,
+    {
+      id: 3,
+      schoolYear: 2025,
+      grade: 3,
+      subjectId: 251,
+      subjectName: "과학",
+      lessonCount: 0,
+      classrooms: [{ id: 8, classNo: 1 }],
+    },
+  ],
+};
+
 export const TEACHER_CLASSROOMS = [
   {
     id: 2,
     courseId: 2,
+    schoolYear: 2026,
     grade: 3,
     subjectName: "과학",
     classNo: 5,
