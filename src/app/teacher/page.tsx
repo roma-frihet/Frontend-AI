@@ -91,8 +91,8 @@ export default function TeacherHomePage() {
                       href={`/teacher/classrooms/${room.classroomId}?tab=lessons&lesson=${room.openLesson?.lessonNumber}`}
                       className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border bg-card px-4 py-3 transition-colors hover:border-success"
                     >
-                      <strong className="min-w-28">
-                        {room.grade}학년 {room.classNo}반
+                      <strong className="min-w-36">
+                        {room.grade}학년 {room.classNo}반 {room.subjectName}
                       </strong>
                       <span className="min-w-0 flex-1 text-muted-foreground">
                         <LessonName number={room.openLesson?.lessonNumber} title={room.openLesson?.title} />
