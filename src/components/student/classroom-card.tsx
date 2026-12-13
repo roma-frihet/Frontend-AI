@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { AppLinkButton } from "@/components/app-button";
+import { prefetchClassroomReport } from "@/components/student/use-classroom-prefetch";
 import { panelClass } from "@/components/surface";
 import { cn } from "@/lib/utils";
 
@@ -20,8 +24,16 @@ export function ClassroomCard({
   classNo?: number;
   openLessonNumber?: number | null;
 }) {
+  const queryClient = useQueryClient();
+  // 올리거나 포커스하면 반 화면의 리포트를 미리 받는다. 풀기 버튼까지 같은 카드 안이라 바깥 div에 단다.
+  const prefetch = () => {
+    if (classroomId != null) void prefetchClassroomReport(queryClient, classroomId);
+  };
+
   return (
     <div
+      onPointerEnter={prefetch}
+      onFocusCapture={prefetch}
       className={cn(
         panelClass({ interactive: true }),
         "relative h-full content-start gap-2 has-[a:first-of-type:focus-visible]:border-ring has-[a:first-of-type:focus-visible]:ring-3 has-[a:first-of-type:focus-visible]:ring-ring/50",

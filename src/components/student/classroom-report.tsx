@@ -30,6 +30,7 @@ import { PastLessonsTab } from "@/components/student/past-lessons-tab";
 import { ScoreChart } from "@/components/student/score-chart";
 import { HIDDEN_SCORE_LABEL, isPendingOpenLesson, isScoreHidden } from "@/components/student/score-label";
 import { ScoreTable } from "@/components/student/score-table";
+import { useClassroomTabPrefetch } from "@/components/student/use-classroom-prefetch";
 import { StatCard } from "@/components/student/stat-card";
 import { WrongQuestionsTab } from "@/components/student/wrong-questions-tab";
 import { LoadError, LoadingSkeleton, SkeletonBlock } from "@/components/states";
@@ -128,6 +129,9 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
     query: { enabled: ready && classroomId != null, retry: false },
   });
   const data = report.data?.data;
+
+  // 리포트가 먼저 와야 첫 화면이 빨라지므로 그 뒤에 다른 탭 데이터를 받는다.
+  useClassroomTabPrefetch(classroomId, report.isSuccess);
 
   const latest = data?.latestScore;
   const openLesson = data?.openLesson;

@@ -66,10 +66,12 @@ test("학생 반 화면은 리포트를 기다리는 동안 스켈레톤을 보�
 
   // 차시별 기록 탭도 같다
   await page.getByRole("tab", { name: "차시별 기록" }).click();
+  await expect(page).toHaveURL(/tab=scores/);
   await expect(loading).toBeVisible();
   for (const text of EMPTY_TEXTS) await expect(page.getByText(text)).toHaveCount(0);
 
   await page.getByRole("tab", { name: "학습 리포트" }).click();
+  await expect(page).not.toHaveURL(/tab=/);
   await expect(page.getByRole("heading", { name: "3학년 과학 5반", level: 1 })).toBeVisible();
   await expect(loading).toHaveCount(0);
   await expect(page.getByText("최근 차시 정답")).toBeVisible();
@@ -93,3 +95,61 @@ test("기록이 없는 반은 로딩이 끝난 뒤에만 빈 상태 문구를 �
   await expect(page.getByText("수업이 끝나면 틀린 문제를 여기에서")).toBeVisible();
   await expect(page.getByRole("status")).toHaveCount(0);
 });
+
+const LESSONS_PATH = "/api/v1/classrooms/2/lessons";
+const WRONG_PATH = "/api/v1/classrooms/2/report/wrong-questions";
+
+test("학생이 반 화면을 열면 지난 차시와 틀린 문제를 미리 읽어 탭을 처음 눌러도 로딩이 없다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(
+    page,
+    { ...studentStubs(), [WRONG_PATH]: [] },
+    { delayMs: { [LESSONS_PATH]: 400, [WRONG_PATH]: 400 } },
+  );
+  await signIn(page);
+
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === LESSONS_PATH || path === WRONG_PATH) requests.push(path);
+  });
+
+  const lessons = page.waitForResponse((r) => new URL(r.url()).pathname === LESSONS_PATH);
+  const wrong = page.waitForResponse((r) => new URL(r.url()).pathname === WRONG_PATH);
+  await page.goto("/classrooms/2");
+  await Promise.all([lessons, wrong]);
+
+  await page.getByRole("tab", { name: "지난 차시" }).click();
+  await expect(page.getByText(/수업이 끝나면 정답과 해설을 여기에서 볼 수 있어요/)).toBeVisible({ timeout: 1000 });
+  await expect(page.getByRole("status")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "틀린 문제" }).click();
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("tabpanel")).toBeVisible({ timeout: 1000 });
+
+  // staleTime 안이라 탭을 눌러도 같은 요청을 다시 보내지 않는다
+  expect(requests.filter((path) => path === LESSONS_PATH)).toHaveLength(1);
+  expect(requests.filter((path) => path === WRONG_PATH)).toHaveLength(1);
+});
+
+for (const how of ["hover", "focus"] as const) {
+  test(`반 카드에 ${how === "hover" ? "올리면" : "포커스하면"} 리포트를 미리 읽는다`, async ({ page }) => {
+    await mockSupabaseAuth(page);
+    await mockApi(page, studentStubs(), { delayMs: { [REPORT_PATH]: 300 } });
+    await signIn(page);
+
+    const link = page.getByRole("link", { name: /3학년 과학/ }).first();
+    await expect(link).toBeVisible();
+
+    const reportRequested = page.waitForRequest((r) => new URL(r.url()).pathname === REPORT_PATH);
+    if (how === "hover") await link.hover();
+    else await link.focus();
+    await reportRequested;
+
+    // 응답이 올 때까지 기다린 뒤 누르면 반 화면에서 스켈레톤이 보이지 않는다
+    await page.waitForTimeout(500);
+    await link.click();
+    await expect(page.getByRole("heading", { name: /3학년 과학 5반/, level: 1 })).toBeVisible();
+    await expect(page.getByRole("status")).toHaveCount(0);
+  });
+}
