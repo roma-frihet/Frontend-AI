@@ -10,7 +10,7 @@ import { BookOpen, KeyRound, LogOut, UserRound } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
 import { BackLink } from "@/components/back-link";
-import { EmptyState, LoadError, LoadingSkeleton, LoadingState, SkeletonBlock } from "@/components/states";
+import { EmptyState, LoadError, LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { NewPasswordForm } from "@/components/student/new-password-form";
 import { StudentHeader } from "@/components/student/student-header";
 import { Callout, Panel } from "@/components/surface";
@@ -84,7 +84,10 @@ export default function StudentMyPage() {
               <h2 className="text-lg font-bold">참여한 수업</h2>
             </div>
             {classrooms.isPending ? (
-              <LoadingState />
+              <LoadingSkeleton className="grid gap-2">
+                <SkeletonBlock className="h-14 w-full" />
+                <SkeletonBlock className="h-14 w-full" />
+              </LoadingSkeleton>
             ) : classrooms.isError ? (
               <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
             ) : memberships.length === 0 ? (

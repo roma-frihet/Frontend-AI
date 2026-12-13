@@ -105,7 +105,11 @@ export function TeacherShell({
 
         <div className="mt-auto hidden gap-0.5 rounded-lg bg-secondary p-4 lg:grid">
           <p className="text-sm text-muted-foreground">학교</p>
-          <p className="font-bold">{profile?.schoolName ?? "–"}</p>
+          {mypage.isPending ? (
+            <SkeletonBlock className="h-6 w-28" />
+          ) : (
+            <p className="font-bold">{profile?.schoolName ?? "–"}</p>
+          )}
           <p className="text-sm text-muted-foreground">{profile?.name ?? "선생님"}</p>
           <TextButton
             tone="muted"

@@ -337,7 +337,7 @@ test("학생 마이페이지는 값을 불러오는 동안 대시 대신 스켈�
   await page.goto("/mypage");
 
   const main = page.getByRole("main");
-  await expect(main.getByRole("status", { name: "불러오는 중…" })).toBeVisible();
+  await expect(main.getByRole("status", { name: "불러오는 중…" }).first()).toBeVisible();
   await expect(main.getByText("–", { exact: true })).toHaveCount(0);
   await expect(main.getByText("김하늘")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-01-학생-마이페이지-로딩-중.png") });
@@ -362,6 +362,20 @@ test("학생 마이페이지는 학교 이름이 정말 없을 때만 그 칸에
   await expect(main.getByText("–", { exact: true })).toHaveCount(1);
 });
 
+test("학생 마이페이지의 참여한 수업 목록은 글자 대신 스켈레톤으로 기다린다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, studentStubs(), { delayMs: { "/api/v1/classroom-memberships": 600 } });
+  await signIn(page);
+  await page.goto("/mypage");
+
+  const main = page.getByRole("main");
+  // 내 정보와 참여한 수업이 각자 스켈레톤을 가지므로 목록 쪽(마지막)을 본다.
+  await expect(main.getByRole("status", { name: "불러오는 중…" }).last()).toBeVisible();
+  await expect(main.getByText("불러오는 중…", { exact: true })).toHaveCount(0);
+  await expect(main.getByText("3학년 과학 5반")).toBeVisible();
+  await expect(main.getByRole("status")).toHaveCount(0);
+});
+
 test("교사 마이페이지는 값을 불러오는 동안 대시 대신 스켈레톤을 보이고 값이 오면 채운다", async ({ page }, testInfo) => {
   await mockSupabaseAuth(page, "teacher");
   await mockApi(page, teacherApi());
@@ -378,6 +392,7 @@ test("교사 마이페이지는 값을 불러오는 동안 대시 대신 스켈�
   const main = page.getByRole("main");
   await expect(main.getByRole("status", { name: "불러오는 중…" })).toBeVisible();
   await expect(main.getByText("–", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("complementary").getByText("–", { exact: true })).toHaveCount(0);
   await expect(main.getByText("예시 선생님")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-01-교사-마이페이지-로딩-중.png") });
 
