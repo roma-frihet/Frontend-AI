@@ -62,9 +62,20 @@ DESIGN.md               # 디자인 판단 기준
 - 화면을 변경했다면 Playwright MCP로 직접 띄워서(`npm run dev`) 확인한다.
 - 주요 동작을 추가했다면 `e2e/`에 테스트를 추가하고 `npm run e2e`로 확인한다.
 
+## 작업 흐름
+
+- 작업 흐름은 Superpowers 플러그인을 쓴다. 코드를 바꾸는 요청은 `.claude/skills/feature-workflow`를 따라 `explorer` → `planner` → 이슈 → `implementer` → `reviewer` → 화면 증거 → PR 순서로 진행한다.
+- 규칙이 겹치면 이 문서와 `feature-workflow`가 Superpowers보다 우선한다. 워크트리는 쓰지 않고, 계획 문서(`docs/superpowers/`)는 커밋하지 않는다.
+- 화면을 바꾼 PR에는 e2e로 찍은 스크린샷과 GIF를 붙인다.
+
 ## 브랜치/커밋
 
 `docs/CONVENTION.md`를 따른다. (`<type>/<설명>`, `<type>: <한글 설명>`)
+
+- 작업 브랜치에서는 계획의 Task 하나를 끝낼 때마다 묻지 않고 커밋한다.
+- 작업이 끝나면 묻지 않고 푸시하고 `develop`으로 PR을 연다. PR 본문에는 이슈의 AC를 얼마나 충족했는지 적는다.
+- `develop`, `main`에 직접 커밋하거나 푸시하지 않고, PR을 병합하지 않는다.
+- `pr-assets` 브랜치는 PR 이미지 보관용이다. `pr-evidence.sh`만 여기에 쓴다.
 
 ## 자주 쓰는 명령어
 
