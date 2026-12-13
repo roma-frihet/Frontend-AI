@@ -12,6 +12,7 @@ import {
   AppTabs,
   AppTabsContent,
   AppTabsList,
+  AppTabsPanels,
   AppTabsTrigger,
 } from "@/components/app-tabs";
 import { BackLink } from "@/components/back-link";
@@ -170,67 +171,69 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
       >
         <ClassroomTabList />
 
-        <AppTabsContent value="lessons" className="grid gap-gap">
-          {lessons.isError ? (
-            <Panel>
-              <LoadError error={lessons.error} onRetry={() => void lessons.refetch()} />
-            </Panel>
-          ) : !isId(courseId) ? (
-            <p role="alert" className="text-sm font-medium text-destructive">
-              차시를 불러오지 못했어요. 새로고침해 주세요.
-            </p>
-          ) : lessons.isPending ? (
-            <LoadingState />
-          ) : lesson ? (
-            <LessonDetail
-              classroom={classroom}
-              lesson={lesson}
-              view={query.view}
-              student={query.student}
-              onView={(view, student) =>
-                go({ tab: "lessons", lesson: lesson.lessonNumber, view, student })
-              }
-              onBack={() => go({ tab: "lessons" })}
-            />
-          ) : (
-            <LessonsTab
-              classroom={classroom}
-              lessons={lessonList}
-              onView={(lessonNumber) => go({ tab: "lessons", lesson: lessonNumber })}
-            />
-          )}
-        </AppTabsContent>
+        <AppTabsPanels tab={query.tab}>
+          <AppTabsContent value="lessons" className="grid gap-gap">
+            {lessons.isError ? (
+              <Panel>
+                <LoadError error={lessons.error} onRetry={() => void lessons.refetch()} />
+              </Panel>
+            ) : !isId(courseId) ? (
+              <p role="alert" className="text-sm font-medium text-destructive">
+                차시를 불러오지 못했어요. 새로고침해 주세요.
+              </p>
+            ) : lessons.isPending ? (
+              <LoadingState />
+            ) : lesson ? (
+              <LessonDetail
+                classroom={classroom}
+                lesson={lesson}
+                view={query.view}
+                student={query.student}
+                onView={(view, student) =>
+                  go({ tab: "lessons", lesson: lesson.lessonNumber, view, student })
+                }
+                onBack={() => go({ tab: "lessons" })}
+              />
+            ) : (
+              <LessonsTab
+                classroom={classroom}
+                lessons={lessonList}
+                onView={(lessonNumber) => go({ tab: "lessons", lesson: lessonNumber })}
+              />
+            )}
+          </AppTabsContent>
 
-        <AppTabsContent value="students" className="grid gap-gap">
-          {query.student != null ? (
-            <StudentPanel
-              classroom={classroom}
-              membershipId={query.student}
-              lessons={lessonList}
-              lessonNumber={query.lesson}
-              onLesson={(lessonNumber) =>
-                go({ tab: "students", student: query.student, lesson: lessonNumber })
-              }
-              onBack={() => go({ tab: "students" })}
-            />
-          ) : (
-            <StudentsTab
-              classroom={classroom}
-              onOpen={(membershipId) => go({ tab: "students", student: membershipId })}
-            />
-          )}
-        </AppTabsContent>
+          <AppTabsContent value="students" className="grid gap-gap">
+            {query.student != null ? (
+              <StudentPanel
+                classroom={classroom}
+                membershipId={query.student}
+                lessons={lessonList}
+                lessonNumber={query.lesson}
+                onLesson={(lessonNumber) =>
+                  go({ tab: "students", student: query.student, lesson: lessonNumber })
+                }
+                onBack={() => go({ tab: "students" })}
+              />
+            ) : (
+              <StudentsTab
+                classroom={classroom}
+                onOpen={(membershipId) => go({ tab: "students", student: membershipId })}
+              />
+            )}
+          </AppTabsContent>
 
-        <AppTabsContent value="scores" className="grid gap-gap">
-          <ScoresTab
-            classroom={classroom}
-            courseLabel={course}
-            lessons={lessonList}
-            onStudents={(lessonNumber) =>
-              go({ tab: "lessons", lesson: lessonNumber, view: "students" })
-            }
-          />
-        </AppTabsContent>
+          <AppTabsContent value="scores" className="grid gap-gap">
+            <ScoresTab
+              classroom={classroom}
+              courseLabel={course}
+              lessons={lessonList}
+              onStudents={(lessonNumber) =>
+                go({ tab: "lessons", lesson: lessonNumber, view: "students" })
+              }
+            />
+          </AppTabsContent>
+        </AppTabsPanels>
       </AppTabs>
 
       <ConfirmDelete

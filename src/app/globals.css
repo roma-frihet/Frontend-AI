@@ -66,6 +66,9 @@
 :root {
   color-scheme: light;
 
+  /* 같은 화면 안에서 탭 내용이 바뀔 때 겹쳐 바뀌는 시간 */
+  --duration-tab-fade: 180ms;
+
   --background: oklch(98.3% 0.008 275);
   --foreground: oklch(23% 0.03 270);
   --card: oklch(100% 0 0);
@@ -178,5 +181,24 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* 탭 전환 크로스페이드 — React ViewTransition이 붙인 tab-swap 클래스만 다룬다. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(.tab-swap),
+::view-transition-old(.tab-swap),
+::view-transition-new(.tab-swap) {
+  animation-duration: var(--duration-tab-fade);
+  animation-timing-function: ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

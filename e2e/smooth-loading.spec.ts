@@ -402,3 +402,74 @@ test("교사 마이페이지는 값을 불러오는 동안 대시 대신 스켈�
   await expect(main.getByRole("status")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-02-교사-마이페이지-로딩-뒤.png") });
 });
+
+// --- 탭 크로스페이드 ---
+
+// 브라우저의 startViewTransition 호출 횟수를 센다. 애니메이션이 그려지는 모습은 e2e로 증명하기 어려워
+// "전환이 요청되는지"와 "모션 줄이기 규칙이 있는지"만 확인한다.
+const countViewTransitions = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as { __vt: number };
+    w.__vt = 0;
+    const original = document.startViewTransition?.bind(document);
+    if (!original) return;
+    document.startViewTransition = ((arg?: unknown) => {
+      w.__vt += 1;
+      return original(arg as never);
+    }) as typeof document.startViewTransition;
+  });
+const transitions = (page: Page) => page.evaluate(() => (window as unknown as { __vt: number }).__vt);
+
+const hasReducedMotionRule = (page: Page) =>
+  page.evaluate(() =>
+    [...document.styleSheets].some((sheet) =>
+      [...sheet.cssRules].some(
+        (rule) =>
+          rule instanceof CSSMediaRule &&
+          rule.media.mediaText.includes("prefers-reduced-motion") &&
+          rule.cssText.includes("view-transition"),
+      ),
+    ),
+  );
+
+test("학생 반 화면에서 탭을 옮기면 내용이 겹쳐 바뀌도록 화면 전환을 요청한다", async ({ page }) => {
+  await countViewTransitions(page);
+  await mockSupabaseAuth(page);
+  await mockApi(page, studentStubs());
+  await signIn(page);
+  await page.goto("/classrooms/2");
+  await expect(page.getByRole("tab", { name: "차시별 기록" })).toBeVisible();
+
+  const before = await transitions(page);
+  await page.getByRole("tab", { name: "차시별 기록" }).click();
+  await expect(page.getByRole("tab", { name: "차시별 기록" })).toHaveAttribute("aria-selected", "true");
+  expect(await transitions(page)).toBeGreaterThan(before);
+  expect(await hasReducedMotionRule(page)).toBe(true);
+});
+
+test("교사 반 상세에서 탭을 옮기면 화면 전환을 요청한다", async ({ page }) => {
+  await countViewTransitions(page);
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherApi());
+  await signInAsTeacher(page);
+  await page.goto("/teacher/classrooms/2");
+  await expect(page.getByRole("tab", { name: "학생" })).toBeVisible();
+
+  const before = await transitions(page);
+  await page.getByRole("tab", { name: "학생" }).click();
+  await expect(page.getByRole("tab", { name: "학생" })).toHaveAttribute("aria-selected", "true");
+  expect(await transitions(page)).toBeGreaterThan(before);
+});
+
+test("모션 줄이기를 켜도 탭은 바뀌고 전환 시간을 0으로 만드는 규칙이 적용 대상이다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockSupabaseAuth(page);
+  await mockApi(page, studentStubs());
+  await signIn(page);
+  await page.goto("/classrooms/2");
+  await page.getByRole("tab", { name: "차시별 기록" }).click();
+  await expect(page.getByRole("tab", { name: "차시별 기록" })).toHaveAttribute("aria-selected", "true");
+
+  expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
+  expect(await hasReducedMotionRule(page)).toBe(true);
+});

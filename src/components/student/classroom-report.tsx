@@ -22,6 +22,7 @@ import {
   AppTabs,
   AppTabsContent,
   AppTabsList,
+  AppTabsPanels,
   AppTabsTrigger,
 } from "@/components/app-tabs";
 import { BackLink } from "@/components/back-link";
@@ -400,41 +401,43 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
                 </AppTabsTrigger>
               </AppTabsList>
 
-              <AppTabsContent value="report" className="grid gap-gap">
-                {report.isPending ? (
-                  <ReportSkeleton />
-                ) : (
-                  <ReportContent data={data} classroomId={classroomId} />
-                )}
-              </AppTabsContent>
-
-              <AppTabsContent value="scores">
-                <Panel>
-                  <h2 className="text-lg font-bold">차시별 기록</h2>
+              <AppTabsPanels tab={tab}>
+                <AppTabsContent value="report" className="grid gap-gap">
                   {report.isPending ? (
-                    <LoadingSkeleton className="grid gap-2">
-                      <SkeletonBlock className="h-9 w-full" />
-                      <SkeletonBlock className="h-10 w-full" />
-                      <SkeletonBlock className="h-10 w-full" />
-                      <SkeletonBlock className="h-10 w-full" />
-                    </LoadingSkeleton>
-                  ) : data?.scores?.length ? (
-                    <ScoreTable scores={data.scores} openLesson={openLesson} />
+                    <ReportSkeleton />
                   ) : (
-                    <p className="text-muted-foreground">
-                      문제를 풀면 차시마다 기록이 여기에 쌓여요.
-                    </p>
+                    <ReportContent data={data} classroomId={classroomId} />
                   )}
-                </Panel>
-              </AppTabsContent>
+                </AppTabsContent>
 
-              <AppTabsContent value="past">
-                {classroomId != null ? <PastLessonsTab classroomId={classroomId} /> : null}
-              </AppTabsContent>
+                <AppTabsContent value="scores">
+                  <Panel>
+                    <h2 className="text-lg font-bold">차시별 기록</h2>
+                    {report.isPending ? (
+                      <LoadingSkeleton className="grid gap-2">
+                        <SkeletonBlock className="h-9 w-full" />
+                        <SkeletonBlock className="h-10 w-full" />
+                        <SkeletonBlock className="h-10 w-full" />
+                        <SkeletonBlock className="h-10 w-full" />
+                      </LoadingSkeleton>
+                    ) : data?.scores?.length ? (
+                      <ScoreTable scores={data.scores} openLesson={openLesson} />
+                    ) : (
+                      <p className="text-muted-foreground">
+                        문제를 풀면 차시마다 기록이 여기에 쌓여요.
+                      </p>
+                    )}
+                  </Panel>
+                </AppTabsContent>
 
-              <AppTabsContent value="wrong">
-                {classroomId != null ? <WrongQuestionsTab classroomId={classroomId} /> : null}
-              </AppTabsContent>
+                <AppTabsContent value="past">
+                  {classroomId != null ? <PastLessonsTab classroomId={classroomId} /> : null}
+                </AppTabsContent>
+
+                <AppTabsContent value="wrong">
+                  {classroomId != null ? <WrongQuestionsTab classroomId={classroomId} /> : null}
+                </AppTabsContent>
+              </AppTabsPanels>
             </AppTabs>
           </>
         )}
