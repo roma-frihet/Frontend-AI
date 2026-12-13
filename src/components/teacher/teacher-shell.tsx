@@ -6,14 +6,19 @@
 // 수업 전에는 차시·문제 준비에서 만든다. 마이페이지에는 내 정보만 둔다.
 
 import { usePathname } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { FileText, LayoutGrid, LogOut, UserRound } from "lucide-react";
 
 import { Brand } from "@/components/brand";
+import { SkeletonBlock } from "@/components/states";
+import { prefetchTeacherHome, prefetchTeacherPrepare } from "@/components/teacher/use-teacher-prefetch";
+import { useTeacherCourse } from "@/components/teacher/use-teacher-course";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { TextButton } from "@/components/text-action";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useFindMyPage } from "@/api/generated";
+import { toId } from "@/lib/id";
 import { cn } from "cn";
 
 const NAV = [
@@ -43,7 +48,8 @@ export function TeacherShell({
   actions,
   children,
 }: {
-  title: string;
+  /** null이면 제목과 설명 자리를 스켈레톤으로 비워 둔다. 제목이 와도 아래가 밀리지 않는다. */
+  title: string | null;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   children: React.ReactNode;
@@ -51,7 +57,15 @@ export function TeacherShell({
   const pathname = usePathname();
   const mypage = useFindMyPage();
   const profile = mypage.data?.data.profile;
+  const queryClient = useQueryClient();
+  const { courseId } = useTeacherCourse(mypage.data?.data.courses);
   const { signOut, signingOut } = useSignOut();
+
+  // 링크에 올리거나 포커스하면 그 화면이 처음 그리는 데이터를 미리 받는다.
+  const preload = (href: string) => {
+    if (href === "/teacher") prefetchTeacherHome(queryClient);
+    if (href === "/teacher/prepare") prefetchTeacherPrepare(queryClient, toId(courseId));
+  };
 
   return (
     <div className="grid flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[248px_minmax(0,1fr)]">
@@ -70,6 +84,8 @@ export function TeacherShell({
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onPointerEnter={() => preload(item.href)}
+                    onFocus={() => preload(item.href)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex min-h-11.5 w-full items-center gap-3 rounded-md px-3.5 font-medium whitespace-nowrap transition-colors",
@@ -108,10 +124,20 @@ export function TeacherShell({
         <div className="mx-auto grid max-w-page gap-6">
           <header className="flex flex-wrap items-end justify-between gap-4">
             <div className="grid min-w-0 gap-1.5">
-              <h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>
-              {description ? (
-                <div className="text-muted-foreground">{description}</div>
-              ) : null}
+              {title == null ? (
+                // 제목(text-2xl, sm에서 text-3xl)과 설명 한 줄의 줄 높이만큼 자리를 잡는다.
+                <>
+                  <SkeletonBlock className="h-8 w-56 sm:h-9" />
+                  <SkeletonBlock className="h-6 w-32" />
+                </>
+              ) : (
+                <>
+                  <h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>
+                  {description ? (
+                    <div className="text-muted-foreground">{description}</div>
+                  ) : null}
+                </>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {actions}

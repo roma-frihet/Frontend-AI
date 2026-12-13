@@ -29,12 +29,54 @@ import {
   type ClassroomTab,
 } from "@/components/teacher/classroom/use-classroom-query";
 import { useRefreshOnChange } from "@/components/teacher/use-refresh";
-import { ErrorText, LoadError, LoadingState } from "@/components/states";
+import { useClassroomDetailPrefetch } from "@/components/teacher/use-teacher-prefetch";
+import { ErrorText, LoadError, LoadingSkeleton, LoadingState, SkeletonBlock } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { IconButton, TextLink } from "@/components/text-action";
 import { deleteClassroom, useFindClassrooms, useFindLessons } from "@/api/generated";
 import { courseLabel } from "@/lib/course-label";
 import { isId } from "@/lib/id";
+
+function ClassroomTabList() {
+  return (
+    <AppTabsList aria-label="반 관리">
+      <AppTabsTrigger value="lessons">수업 진행</AppTabsTrigger>
+      <AppTabsTrigger value="students">학생</AppTabsTrigger>
+      <AppTabsTrigger value="scores">성적</AppTabsTrigger>
+    </AppTabsList>
+  );
+}
+
+// 반 목록을 기다리는 동안의 자리. 사이드바, 돌아가기 링크, 탭 줄은 실제 것을 그려 위치를 고정하고
+// 제목과 내용만 스켈레톤으로 둔다. 수업 코드와 삭제 버튼 자리도 비워 머리 높이가 변하지 않게 한다.
+function ClassroomSkeleton() {
+  const { query, go } = useClassroomQuery();
+
+  return (
+    <TeacherShell title={null} actions={<SkeletonBlock className="h-14 w-60" />}>
+      <BackLink href="/teacher" className="-mt-3 -mb-2">
+        학급 관리
+      </BackLink>
+
+      <AppTabs
+        value={query.tab}
+        onValueChange={(tab) => go({ tab: tab as ClassroomTab })}
+        className="min-w-0 gap-gap"
+      >
+        <ClassroomTabList />
+        {/* 수업 진행 탭의 안내 한 줄과 차시 줄 */}
+        <LoadingSkeleton className="grid gap-gap">
+          <SkeletonBlock className="h-5 w-72" />
+          {[0, 1].map((i) => (
+            <Panel key={i}>
+              <SkeletonBlock className="h-10 w-full" />
+            </Panel>
+          ))}
+        </LoadingSkeleton>
+      </AppTabs>
+    </TeacherShell>
+  );
+}
 
 export function ClassroomDetail({ params }: { params: Promise<{ classroomId: string }> }) {
   const { classroomId: raw } = use(params);
@@ -52,6 +94,13 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
   const lessons = useFindLessons(courseId ?? 0, { query: { enabled: isId(courseId) } });
   const lessonList = lessons.data?.data ?? [];
 
+  // 학생·성적 탭을 처음 눌러도 로딩이 비치지 않게 미리 받는다.
+  useClassroomDetailPrefetch(
+    classroom ? classroomId : null,
+    isId(courseId) ? courseId : null,
+    lessons.data?.data,
+  );
+
   const { run, busy, error } = useRun();
   const [deleting, setDeleting] = useState(false);
 
@@ -66,11 +115,7 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
   }
 
   if (classrooms.isPending) {
-    return (
-      <TeacherShell title="반">
-        <LoadingState />
-      </TeacherShell>
-    );
+    return <ClassroomSkeleton />;
   }
 
   if (!classroom) {
@@ -123,11 +168,7 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
         onValueChange={(tab) => go({ tab: tab as ClassroomTab })}
         className="min-w-0 gap-gap"
       >
-        <AppTabsList aria-label="반 관리">
-          <AppTabsTrigger value="lessons">수업 진행</AppTabsTrigger>
-          <AppTabsTrigger value="students">학생</AppTabsTrigger>
-          <AppTabsTrigger value="scores">성적</AppTabsTrigger>
-        </AppTabsList>
+        <ClassroomTabList />
 
         <AppTabsContent value="lessons" className="grid gap-gap">
           {lessons.isError ? (
