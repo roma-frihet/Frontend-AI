@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { buttonVariants } from "@/components/ui/button";
+import { AppLinkButton } from "@/components/app-button";
 import { panelClass } from "@/components/surface";
 import { cn } from "@/lib/utils";
 
@@ -21,26 +21,36 @@ export function ClassroomCard({
   openLessonNumber?: number | null;
 }) {
   return (
-    <div className={cn(panelClass({ interactive: true }), "relative h-full content-start gap-2")}>
+    <div
+      className={cn(
+        panelClass({ interactive: true }),
+        "relative h-full content-start gap-2 has-[a:first-of-type:focus-visible]:border-ring has-[a:first-of-type:focus-visible]:ring-3 has-[a:first-of-type:focus-visible]:ring-ring/50",
+      )}
+    >
       <Link
         href={`/classrooms/${classroomId}`}
-        className="text-2xl font-extrabold after:absolute after:inset-0 after:rounded-lg after:content-['']"
+        className="flex flex-col gap-2 outline-none after:absolute after:inset-0 after:rounded-lg after:content-['']"
       >
-        {grade}학년 {subjectName}
-      </Link>
-      <span className="text-muted-foreground" data-testid="classroom-card-class-no">
-        {classNo}반
-      </span>
-      {openLessonNumber != null ? (
-        <Link
-          href={`/lessons/${classroomId}/${openLessonNumber}`}
-          className={cn(
-            buttonVariants(),
-            "relative z-10 mt-2 h-11 w-fit rounded-md px-5 text-base font-bold hover:bg-primary-deep",
-          )}
+        <span className="text-2xl font-extrabold">
+          {grade}학년 {subjectName}
+        </span>
+        <span
+          className="text-muted-foreground"
+          data-testid="classroom-card-class-no"
         >
+          {classNo}반
+        </span>
+      </Link>
+      {openLessonNumber != null ? (
+        <AppLinkButton
+          href={`/lessons/${classroomId}/${openLessonNumber}`}
+          className="relative z-10 mt-2"
+        >
+          <span className="sr-only">
+            {grade}학년 {subjectName} {classNo}반{" "}
+          </span>
           {openLessonNumber}차시 풀기
-        </Link>
+        </AppLinkButton>
       ) : null}
     </div>
   );

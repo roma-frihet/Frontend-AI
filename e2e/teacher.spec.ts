@@ -755,7 +755,7 @@ test("열린 차시의 버튼은 잠시 닫기이고 마감 확인 창이 되돌
   await expect(page.getByRole("button", { name: "잠시 닫기" })).toBeVisible();
   await expect(page.getByRole("button", { name: "닫기", exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: /마감하기|마감/ }).first().click();
+  await page.getByRole("button", { name: "마감", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("채점 결과와 정답, 해설, 내 점수와 반 평균");
   await expect(dialog).toContainText("다시 열 수 없어요");
