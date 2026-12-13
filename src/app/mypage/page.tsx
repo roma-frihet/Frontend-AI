@@ -10,12 +10,13 @@ import { BookOpen, KeyRound, LogOut, UserRound } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
 import { BackLink } from "@/components/back-link";
-import { LoadError, LoadingState, EmptyState } from "@/components/states";
+import { EmptyState, LOADING_TEXT, LoadError, SkeletonBlock } from "@/components/states";
 import { NewPasswordForm } from "@/components/student/new-password-form";
 import { StudentHeader } from "@/components/student/student-header";
 import { Callout, Panel } from "@/components/surface";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { useFindMyClassrooms, useFindMyStudentProfile } from "@/api/generated";
+import type { StudentProfileResponseMine } from "@/api/generated/model";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 export default function StudentMyPage() {
@@ -48,6 +49,10 @@ export default function StudentMyPage() {
       <StudentHeader />
 
       <main className="mx-auto grid w-full max-w-(--container-page) gap-gap px-4 py-6">
+        {/* 내 정보와 참여한 수업이 각자 알리면 로딩 안내가 둘이 되므로 화면에서 하나로만 알린다. */}
+        {mine.isPending || classrooms.isPending ? (
+          <div role="status" aria-label={LOADING_TEXT} className="sr-only" />
+        ) : null}
         <div className="grid gap-1">
           <BackLink href="/" className="-ml-0.5">
             홈
@@ -61,24 +66,11 @@ export default function StudentMyPage() {
               <UserRound className="size-5 text-accent-deep" aria-hidden />
               <h2 className="text-lg font-bold">내 정보</h2>
             </div>
-            {mine.isPending ? (
-              <LoadingState />
-            ) : mine.isError ? (
+            {mine.isError ? (
               <LoadError error={mine.error} onRetry={() => void mine.refetch()} />
             ) : (
               <>
-                <dl className="m-0 grid gap-3">
-                  <Row label="학교" value={profile?.schoolName} />
-                  <Row
-                    label="학번"
-                    value={
-                      profile
-                        ? `${profile.studentNumber} (${profile.grade}학년 ${profile.classNumber}반 ${profile.seatNumber}번)`
-                        : null
-                    }
-                  />
-                  <Row label="이름" value={profile?.name} />
-                </dl>
+                {infoRows(profile, mine.isPending)}
                 <p className="text-sm text-muted-foreground">
                   학교나 학번, 이름이 잘못됐으면 선생님께 말해 주세요.
                 </p>
@@ -92,7 +84,10 @@ export default function StudentMyPage() {
               <h2 className="text-lg font-bold">참여한 수업</h2>
             </div>
             {classrooms.isPending ? (
-              <LoadingState />
+              <div className="grid gap-2">
+                <SkeletonBlock className="h-14 w-full" />
+                <SkeletonBlock className="h-14 w-full" />
+              </div>
             ) : classrooms.isError ? (
               <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
             ) : memberships.length === 0 ? (
@@ -175,11 +170,34 @@ export default function StudentMyPage() {
   );
 }
 
-function Row({ label, value }: { label: string; value?: string | null }) {
+type Profile = StudentProfileResponseMine["profile"];
+
+// 값이 오기 전에는 "–" 대신 같은 높이의 스켈레톤을 둔다. "–"는 값이 정말 없을 때만 쓴다.
+function infoRows(profile: Profile | undefined, loading: boolean) {
+  return (
+    <dl className="m-0 grid gap-3">
+      <Row label="학교" value={profile?.schoolName} loading={loading} />
+      <Row
+        label="학번"
+        value={
+          profile
+            ? `${profile.studentNumber} (${profile.grade}학년 ${profile.classNumber}반 ${profile.seatNumber}번)`
+            : null
+        }
+        loading={loading}
+      />
+      <Row label="이름" value={profile?.name} loading={loading} />
+    </dl>
+  );
+}
+
+function Row({ label, value, loading }: { label: string; value?: string | null; loading: boolean }) {
   return (
     <div className="grid gap-0.5">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="m-0 font-bold">{value ?? "–"}</dd>
+      <dt aria-hidden={loading || undefined} className="text-sm text-muted-foreground">
+        {label}
+      </dt>
+      <dd className="m-0 font-bold">{loading ? <SkeletonBlock className="h-6 w-40" /> : (value ?? "–")}</dd>
     </div>
   );
 }

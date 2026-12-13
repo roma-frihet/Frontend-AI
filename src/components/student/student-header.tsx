@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { LogOut, UserRound } from "lucide-react";
 
 import { Brand } from "@/components/brand";
+import { SkeletonBlock } from "@/components/states";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { IconButton } from "@/components/text-action";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -15,7 +16,8 @@ import { cn } from "cn";
 
 export function StudentHeader({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
-  const profile = useFindMyStudentProfile().data?.data.profile;
+  const mine = useFindMyStudentProfile();
+  const profile = mine.data?.data.profile;
   const { signOut, signingOut } = useSignOut("/login");
   const onMyPage = pathname === "/mypage";
 
@@ -37,9 +39,14 @@ export function StudentHeader({ children }: { children?: React.ReactNode }) {
           >
             <UserRound className="size-4.5" aria-hidden />
             {/* 좁은 화면에서는 아이콘만 둔다. 이름은 화면 읽기 도구에는 늘 읽힌다. */}
-            <span className="sr-only sm:not-sr-only sm:max-w-32 sm:truncate">
-              {profile?.name ?? "마이페이지"}
-            </span>
+            {mine.isPending ? (
+              // 이름이 오면 글자 너비만큼 밀리지 않도록 자리를 잡는다.
+              <SkeletonBlock className="hidden h-5 w-16 sm:block" />
+            ) : (
+              <span className="sr-only sm:not-sr-only sm:max-w-32 sm:truncate">
+                {profile?.name ?? "마이페이지"}
+              </span>
+            )}
             <span className="sr-only">마이페이지</span>
           </Link>
           <IconButton

@@ -6,7 +6,7 @@
 // 마감 전에 정답을 공개하지 않는다는 규칙과 같은 이유다.
 
 import { ResultBadge } from "@/components/student/result-badge";
-import { LoadingState } from "@/components/states";
+import { LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { LessonName } from "@/components/lesson-name";
 import { useFindMyWrongQuestions } from "@/api/generated";
@@ -16,7 +16,18 @@ export function WrongQuestionsTab({ classroomId }: { classroomId: number }) {
   const questions = wrong.data?.data ?? [];
 
   if (wrong.isPending) {
-    return <LoadingState />;
+    return (
+      // 틀린 문제 카드(차시 이름, 문제 글, 정답)와 같은 자리
+      <LoadingSkeleton className="grid gap-gap">
+        {[0, 1].map((i) => (
+          <Panel key={i}>
+            <SkeletonBlock className="h-5 w-32" />
+            <SkeletonBlock className="h-6 w-3/4" />
+            <SkeletonBlock className="h-5 w-1/2" />
+          </Panel>
+        ))}
+      </LoadingSkeleton>
+    );
   }
 
   if (questions.length === 0) {

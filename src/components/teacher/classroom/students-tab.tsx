@@ -25,6 +25,9 @@ export const STATUS_TAG = {
   NOT_RESPONDED: { label: "응답 안 함", tone: "bg-destructive-soft text-destructive" },
 } as const;
 
+/** 학생 목록의 쿼리 인자. 미리 읽기와 키가 같아야 해서 한곳에 둔다. */
+export const studentsParams = (keyword: string) => ({ keyword });
+
 export function StudentsTab({
   classroom,
   onOpen,
@@ -34,7 +37,7 @@ export function StudentsTab({
 }) {
   const classroomId = classroom.id ?? 0;
   const [keyword, setKeyword] = useState("");
-  const students = useFindClassroomStudents(classroomId, { keyword });
+  const students = useFindClassroomStudents(classroomId, studentsParams(keyword));
   const list = students.data?.data.students ?? [];
   const watch = list.filter((student) => student.status && student.status in STATUS_TAG).length;
 

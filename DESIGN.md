@@ -122,6 +122,7 @@
 | 아이콘만 있는 버튼 | `IconButton` (`tone`: neutral·danger, `aria-label` 필수) | `@/components/text-action` |
 | 여러 개 중 하나 고르기 | `ToggleChip` | `@/components/text-action` |
 | 불러오는 중 | `LoadingState`, 선택 칸 placeholder는 `LOADING_TEXT` | `@/components/states` |
+| 로딩 스켈레톤(데이터를 불러오는 동안 최종 레이아웃과 같은 크기로 자리를 잡는다. 빈 상태 문구나 "불러오는 중" 글자 대신 쓴다) | `LoadingSkeleton`(`role=status` 래퍼, 화면당 하나) 안에 `SkeletonBlock` | `@/components/states` |
 | 비었음 | `EmptyState` (`action`으로 갈 곳 링크) | `@/components/states` |
 | 오류 / 불러오기 실패 | `ErrorText` / `LoadError` | `@/components/states` |
 | 문제 사진 (`onBroken`에 `useImageRefresh(refetch)`) | `QuestionImage` (`size`: full·thumb) | `@/components/question-image` |
