@@ -12,7 +12,9 @@ export { Tabs as AppTabs, TabsContent as AppTabsContent } from "@/components/ui/
 
 /**
  * 탭 내용 묶음을 감싸 탭이 바뀔 때 이전 내용과 새 내용이 겹쳐 바뀌게 한다(크로스페이드).
- * 탭 줄은 밖에 두어 움직이지 않는다. 같은 화면 안의 전환이라 이동 효과는 쓰지 않는다.
+ * 탭 줄은 밖에 두어 움직이지 않는다. enter/exit는 두지 않는다. 두면 화면을 이동(Link)할 때도
+ * 이전 탭 스냅숏이 겹쳐 잔상이 남는다. 탭 전환은 같은 이름을 공유하는 share만으로 크로스페이드된다.
+ * 같은 화면 안의 전환이라 이동 효과는 쓰지 않는다.
  * 지속 시간과 모션 줄이기 규칙은 globals.css의 tab-swap에 있다.
  */
 export function AppTabsPanels({ tab, children }: { tab: string; children: React.ReactNode }) {
@@ -21,8 +23,6 @@ export function AppTabsPanels({ tab, children }: { tab: string; children: React.
       key={tab}
       name="tab-panels"
       share="tab-swap"
-      enter="tab-swap"
-      exit="tab-swap"
       default="none"
     >
       {children}

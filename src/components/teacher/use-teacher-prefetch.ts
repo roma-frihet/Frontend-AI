@@ -49,9 +49,12 @@ export function useTeacherPrefetch(enabled: boolean) {
   }, [queryClient, enabled]);
 }
 
+/** 성적 탭 트리거에 올렸을 때 선읽는 최근 연 차시 수. 연 차시가 많은 반에서 요청이 몰리지 않게 한다. */
+const SCORE_PREFETCH_LIMIT = 5;
+
 /**
- * 반 상세에서 학생 탭과 성적 탭이 처음 부르는 데이터를 받는다.
- * 성적 탭은 이 반에서 연 적 있는 차시마다 통계를 부르므로 차시 목록이 와야 시작한다.
+ * 반 상세에서 학생 탭이 처음 부르는 데이터를 받고, 성적 탭의 통계는 `prefetchScores`로 돌려준다.
+ * 통계는 연 차시마다 한 건씩이라 반에 들어올 때 받지 않고, 성적 탭 트리거에 올리거나 포커스할 때 받는다.
  */
 export function useClassroomDetailPrefetch(
   classroomId: number | null,
@@ -67,19 +70,20 @@ export function useClassroomDetailPrefetch(
     );
   }, [queryClient, classroomId]);
 
-  // 차시 목록이 새로 와도 연 차시가 같으면 다시 돌지 않게 번호 문자열로 비교한다.
-  const opened = (lessons ?? [])
-    .filter((lesson) => {
-      const status = statusIn(lesson, classroomId ?? undefined)?.status;
-      return status && status !== "PLANNED";
-    })
-    .map((lesson) => lesson.lessonNumber ?? 0)
-    .join(",");
-
-  useEffect(() => {
-    if (classroomId == null || courseId == null || !opened) return;
-    for (const lessonNumber of opened.split(",").map(Number)) {
+  const prefetchScores = () => {
+    if (classroomId == null || courseId == null) return;
+    const recent = (lessons ?? [])
+      .filter((lesson) => {
+        const status = statusIn(lesson, classroomId)?.status;
+        return status && status !== "PLANNED";
+      })
+      .map((lesson) => lesson.lessonNumber ?? 0)
+      .sort((a, b) => b - a)
+      .slice(0, SCORE_PREFETCH_LIMIT);
+    for (const lessonNumber of recent) {
       void queryClient.prefetchQuery(getFindQuestionStatsQueryOptions(courseId, lessonNumber));
     }
-  }, [queryClient, classroomId, courseId, opened]);
+  };
+
+  return { prefetchScores };
 }

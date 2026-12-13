@@ -38,12 +38,14 @@ import { deleteClassroom, useFindClassrooms, useFindLessons } from "@/api/genera
 import { courseLabel } from "@/lib/course-label";
 import { isId } from "@/lib/id";
 
-function ClassroomTabList() {
+function ClassroomTabList({ onScoresIntent }: { onScoresIntent?: () => void }) {
   return (
     <AppTabsList aria-label="반 관리">
       <AppTabsTrigger value="lessons">수업 진행</AppTabsTrigger>
       <AppTabsTrigger value="students">학생</AppTabsTrigger>
-      <AppTabsTrigger value="scores">성적</AppTabsTrigger>
+      <AppTabsTrigger value="scores" onPointerEnter={onScoresIntent} onFocus={onScoresIntent}>
+        성적
+      </AppTabsTrigger>
     </AppTabsList>
   );
 }
@@ -95,8 +97,8 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
   const lessons = useFindLessons(courseId ?? 0, { query: { enabled: isId(courseId) } });
   const lessonList = lessons.data?.data ?? [];
 
-  // 학생·성적 탭을 처음 눌러도 로딩이 비치지 않게 미리 받는다.
-  useClassroomDetailPrefetch(
+  // 학생 탭은 들어오면 바로, 성적 탭은 트리거에 올릴 때 미리 받아 처음 눌러도 로딩이 비치지 않게 한다.
+  const { prefetchScores } = useClassroomDetailPrefetch(
     classroom ? classroomId : null,
     isId(courseId) ? courseId : null,
     lessons.data?.data,
@@ -169,7 +171,7 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
         onValueChange={(tab) => go({ tab: tab as ClassroomTab })}
         className="min-w-0 gap-gap"
       >
-        <ClassroomTabList />
+        <ClassroomTabList onScoresIntent={prefetchScores} />
 
         <AppTabsPanels tab={query.tab}>
           <AppTabsContent value="lessons" className="grid gap-gap">

@@ -239,23 +239,39 @@ test("교사 반 상세는 스켈레톤으로 시작해 제목과 탭이 자리�
   await page.screenshot({ path: testInfo.outputPath("evidence-02-반-상세-로딩-뒤.png") });
 });
 
-test("교사가 반 상세를 열면 학생·성적 탭을 미리 읽어 처음 눌러도 로딩이 없다", async ({ page }) => {
+test("교사가 반 상세를 열면 학생 탭을 미리 읽고, 성적 탭은 올리면 미리 읽어 처음 눌러도 로딩이 없다", async ({ page }) => {
   await mockSupabaseAuth(page, "teacher");
   await mockApi(page, teacherApi(), { delayMs: { [STUDENTS_PATH]: 300, [STATS_PATH]: 300 } });
   await signInAsTeacher(page);
 
   // 탭을 열면 use-refresh가 낡은 표시를 보고 조용히 다시 받는다. 그래서 요청 수는 세지 않고 로딩 표시만 본다.
   const students = page.waitForResponse((r) => new URL(r.url()).pathname === STUDENTS_PATH);
-  const stats = page.waitForResponse((r) => new URL(r.url()).pathname === STATS_PATH);
   await page.goto("/teacher/classrooms/2");
   await expect(page.getByRole("heading", { name: "3학년 5반 과학", level: 1 })).toBeVisible();
-  await Promise.all([students, stats]);
+  await students;
+
+  // 반에 들어온 것만으로는 성적 통계를 받지 않는다.
+  const statsRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === STATS_PATH) statsRequests.push(request.url());
+  });
+  await page.waitForTimeout(300);
+  expect(statsRequests).toHaveLength(0);
 
   const sawStatus = await watchStatus(page);
   await page.getByRole("tab", { name: "학생" }).click();
   await expect(page.getByText("김하늘")).toBeVisible({ timeout: 1000 });
-  await page.getByRole("tab", { name: "성적" }).click();
-  await expect(page.getByRole("region", { name: "차시별 결과" })).toBeVisible({ timeout: 1000 });
+
+  const scoresTab = page.getByRole("tab", { name: "성적" });
+  const stats = page.waitForResponse((r) => new URL(r.url()).pathname === STATS_PATH);
+  await scoresTab.hover();
+  await stats;
+
+  await scoresTab.click();
+  // 선읽은 값이 있으면 클릭 직후 반 평균 칸이 채워져 있다. 없으면 300ms 지연 때문에 이 시간 안에 나오지 않는다.
+  await expect(page.getByRole("region", { name: "차시별 결과" }).getByText(/\d+\.\d \/ \d+/).first()).toBeVisible({
+    timeout: 300,
+  });
   expect(await sawStatus()).toBe(false);
 });
 
