@@ -10,7 +10,7 @@ import { useState } from "react";
 import { BackLink } from "@/components/back-link";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ResultBadge } from "@/components/student/result-badge";
-import { LoadingState } from "@/components/states";
+import { LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel, panelClass } from "@/components/surface";
 import { useFindMyLessonResult, useFindMyLessons } from "@/api/generated";
 import { cn } from "cn";
@@ -34,7 +34,20 @@ export function PastLessonsTab({ classroomId }: { classroomId: number }) {
   }
 
   if (lessons.isPending) {
-    return <LoadingState />;
+    return (
+      // 차시 목록 한 줄(번호와 제목, 오른쪽 "결과 보기")과 같은 자리
+      <LoadingSkeleton className="grid gap-2">
+        {[0, 1, 2].map((i) => (
+          <Panel key={i} className="flex items-center justify-between">
+            <span className="grid gap-1.5">
+              <SkeletonBlock className="h-6 w-16" />
+              <SkeletonBlock className="h-5 w-40" />
+            </span>
+            <SkeletonBlock className="h-5 w-16" />
+          </Panel>
+        ))}
+      </LoadingSkeleton>
+    );
   }
 
   if (finished.length === 0) {
@@ -102,7 +115,16 @@ function LessonResult({
       </div>
 
       {result.isPending ? (
-        <LoadingState />
+        // 문제 카드(문제 글, 보기 줄)와 같은 자리
+        <LoadingSkeleton className="grid gap-gap">
+          {[0, 1].map((i) => (
+            <Panel key={i}>
+              <SkeletonBlock className="h-6 w-3/4" />
+              <SkeletonBlock className="h-10 w-full" />
+              <SkeletonBlock className="h-10 w-full" />
+            </Panel>
+          ))}
+        </LoadingSkeleton>
       ) : (
         <ul className="m-0 grid list-none gap-gap p-0">
           {data?.questions?.map((question, index) => (

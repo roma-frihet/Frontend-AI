@@ -86,7 +86,8 @@ type ApiStubs = Record<string, unknown>;
 export const mockApi = async (
   page: Page,
   stubs: ApiStubs,
-  /** 느린 응답에서 로딩 모습을 보는 테스트용. 숫자는 모든 응답, 객체는 경로 접두어별(가장 긴 키) 지연(ms). */
+  /** 느린 응답에서 로딩 모습을 보는 테스트용. 숫자는 모든 응답, 객체는 경로 접두어별 지연(ms).
+   * 키는 `path.startsWith(key)`로 맞추므로 `/classrooms/2`는 `/classrooms/20/...`에도 걸린다. 가장 긴 키가 이긴다. */
   options: { delayMs?: number | Record<string, number> } = {},
 ) => {
   const { delayMs } = options;

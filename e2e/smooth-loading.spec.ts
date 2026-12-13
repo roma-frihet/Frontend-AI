@@ -51,7 +51,14 @@ const REPORT_PATH = "/api/v1/classrooms/2/report";
 
 test("학생 반 화면은 리포트를 기다리는 동안 스켈레톤을 보이고 빈 상태 문구를 보이지 않는다", async ({ page }, testInfo) => {
   await mockSupabaseAuth(page);
-  await mockApi(page, studentStubs(), { delayMs: { [REPORT_PATH]: 800 } });
+  await mockApi(page, studentStubs());
+  // 시간 지연 대신 응답을 붙잡아 두었다가 단언이 끝난 뒤 내보낸다. 느린 기계에서도 흔들리지 않는다.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**${REPORT_PATH}`, async (route) => {
+    await held;
+    await route.fallback();
+  });
   await signIn(page);
   await page.goto("/classrooms/2");
 
@@ -72,6 +79,7 @@ test("학생 반 화면은 리포트를 기다리는 동안 스켈레톤을 보�
 
   await page.getByRole("tab", { name: "학습 리포트" }).click();
   await expect(page).not.toHaveURL(/tab=/);
+  release();
   await expect(page.getByRole("heading", { name: "3학년 과학 5반", level: 1 })).toBeVisible();
   await expect(loading).toHaveCount(0);
   await expect(page.getByText("최근 차시 정답")).toBeVisible();
