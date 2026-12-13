@@ -10,11 +10,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
 import { ConfirmDelete, losses, withParticle } from "@/components/teacher/confirm-delete";
 import { CreateClassroomDialog } from "@/components/teacher/create-classroom-dialog";
+import { EditCourseYearDialog } from "@/components/teacher/edit-course-year-dialog";
 import { TeacherShell } from "@/components/teacher/teacher-shell";
 import { useRun } from "@/components/teacher/use-run";
 import { ErrorText, LoadingState } from "@/components/states";
@@ -37,6 +38,7 @@ export default function TeacherHomePage() {
   const rooms = summaries.data?.data ?? [];
 
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<TeacherResponseCourse | null>(null);
   const [deleting, setDeleting] = useState<TeacherResponseCourse | null>(null);
   const { run, busy, error } = useRun();
 
@@ -116,6 +118,7 @@ export default function TeacherHomePage() {
               rooms={rooms.filter((room) => room.courseId === course.id)}
               busy={busy}
               onCreate={() => setCreating(true)}
+              onEdit={() => setEditing(course)}
               onDelete={() => setDeleting(course)}
             />
           ))}
@@ -129,6 +132,13 @@ export default function TeacherHomePage() {
         courses={courses}
         schoolId={profile?.schoolId ?? null}
         schoolLevel={profile?.schoolLevel ?? null}
+      />
+
+      <EditCourseYearDialog
+        course={editing}
+        onOpenChange={(next) => {
+          if (!next) setEditing(null);
+        }}
       />
 
       <ConfirmDelete
@@ -162,12 +172,14 @@ function CourseSection({
   rooms,
   busy,
   onCreate,
+  onEdit,
   onDelete,
 }: {
   course: TeacherResponseCourse;
   rooms: ReportResponseClassroomSummary[];
   busy: boolean;
   onCreate: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   const sorted = [...rooms].sort((a, b) => (a.classNo ?? 0) - (b.classNo ?? 0));
@@ -182,11 +194,18 @@ function CourseSection({
           차시 {course.lessonCount ?? 0}개
         </span>
         <IconButton
+          aria-label={`${courseLabel(course)} 학년도 바꾸기`}
+          disabled={busy}
+          onClick={onEdit}
+          className="ml-auto"
+        >
+          <Pencil className="size-4" aria-hidden />
+        </IconButton>
+        <IconButton
           tone="danger"
           aria-label={`${courseLabel(course)} 삭제`}
           disabled={busy}
           onClick={onDelete}
-          className="ml-auto"
         >
           <Trash2 className="size-4" aria-hidden />
         </IconButton>
