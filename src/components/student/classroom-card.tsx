@@ -21,12 +21,14 @@ export function ClassroomCard({
   return (
     <Link
       href={`/classrooms/${classroomId}`}
-      className={cn(panelClass({ interactive: true }), "h-full gap-2")}
+      className={cn(panelClass({ interactive: true }), "h-full content-start gap-2")}
     >
       <span className="text-2xl font-extrabold">
         {grade}학년 {subjectName}
       </span>
-      <span className="text-muted-foreground">{classNo}반</span>
+      <span className="text-muted-foreground" data-testid="classroom-card-class-no">
+        {classNo}반
+      </span>
       {openLessonNumber != null ? (
         <Chip tone="bg-success-soft text-success">지금 {openLessonNumber}차시</Chip>
       ) : null}

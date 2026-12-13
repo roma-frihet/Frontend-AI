@@ -468,8 +468,19 @@ test("열린 차시가 있는 카드에만 지금 3차시 칩이 보인다", asy
   await signIn(page);
 
   await expect(page.getByText(/^지금 \d+차시$/)).toHaveText(["지금 3차시"]);
-  await expect(page.getByRole("link", { name: /3학년 과학/ })).toContainText("지금 3차시");
-  await expect(page.getByRole("link", { name: /3학년 수학/ })).not.toContainText("차시");
+  const withChip = page.getByRole("link", { name: "3학년 과학 5반 지금 3차시" });
+  const withoutChip = page.getByRole("link", { name: /^3학년 수학 \d+반$/ });
+  await expect(withChip).toBeVisible();
+  await expect(withoutChip).toBeVisible();
+
+  // 칩이 없는 카드도 반 번호가 제목 바로 아래에 붙는다(행 높이가 남아도 늘어나지 않는다).
+  const gap = async (card: typeof withChip) => {
+    const title = await card.locator("span").first().boundingBox();
+    const classNo = await card.getByTestId("classroom-card-class-no").boundingBox();
+    if (!title || !classNo) throw new Error("카드 위치를 읽지 못했다");
+    return classNo.y - (title.y + title.height);
+  };
+  expect(Math.abs((await gap(withChip)) - (await gap(withoutChip)))).toBeLessThanOrEqual(1);
   await page.screenshot({ path: testInfo.outputPath("evidence-05-학년도-칸-홈.png") });
 });
 
