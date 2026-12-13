@@ -10,7 +10,7 @@ import { BookOpen, KeyRound, LogOut, UserRound } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
 import { BackLink } from "@/components/back-link";
-import { EmptyState, LoadError, LoadingSkeleton, SkeletonBlock } from "@/components/states";
+import { EmptyState, LOADING_TEXT, LoadError, SkeletonBlock } from "@/components/states";
 import { NewPasswordForm } from "@/components/student/new-password-form";
 import { StudentHeader } from "@/components/student/student-header";
 import { Callout, Panel } from "@/components/surface";
@@ -49,6 +49,10 @@ export default function StudentMyPage() {
       <StudentHeader />
 
       <main className="mx-auto grid w-full max-w-(--container-page) gap-gap px-4 py-6">
+        {/* 내 정보와 참여한 수업이 각자 알리면 로딩 안내가 둘이 되므로 화면에서 하나로만 알린다. */}
+        {mine.isPending || classrooms.isPending ? (
+          <div role="status" aria-label={LOADING_TEXT} className="sr-only" />
+        ) : null}
         <div className="grid gap-1">
           <BackLink href="/" className="-ml-0.5">
             홈
@@ -66,11 +70,7 @@ export default function StudentMyPage() {
               <LoadError error={mine.error} onRetry={() => void mine.refetch()} />
             ) : (
               <>
-                {mine.isPending ? (
-                  <LoadingSkeleton>{infoRows(undefined, true)}</LoadingSkeleton>
-                ) : (
-                  infoRows(profile, false)
-                )}
+                {infoRows(profile, mine.isPending)}
                 <p className="text-sm text-muted-foreground">
                   학교나 학번, 이름이 잘못됐으면 선생님께 말해 주세요.
                 </p>
@@ -84,10 +84,10 @@ export default function StudentMyPage() {
               <h2 className="text-lg font-bold">참여한 수업</h2>
             </div>
             {classrooms.isPending ? (
-              <LoadingSkeleton className="grid gap-2">
+              <div className="grid gap-2">
                 <SkeletonBlock className="h-14 w-full" />
                 <SkeletonBlock className="h-14 w-full" />
-              </LoadingSkeleton>
+              </div>
             ) : classrooms.isError ? (
               <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
             ) : memberships.length === 0 ? (
@@ -194,7 +194,9 @@ function infoRows(profile: Profile | undefined, loading: boolean) {
 function Row({ label, value, loading }: { label: string; value?: string | null; loading: boolean }) {
   return (
     <div className="grid gap-0.5">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dt aria-hidden={loading || undefined} className="text-sm text-muted-foreground">
+        {label}
+      </dt>
       <dd className="m-0 font-bold">{loading ? <SkeletonBlock className="h-6 w-40" /> : (value ?? "–")}</dd>
     </div>
   );

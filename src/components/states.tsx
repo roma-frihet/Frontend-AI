@@ -23,7 +23,8 @@ export function LoadingState({ className }: { className?: string }) {
 
 /**
  * 최종 레이아웃과 같은 구조의 스켈레톤을 감싸는 래퍼. 화면당 하나만 둔다.
- * 안쪽 블록은 보조기기에서 숨기고 래퍼가 "불러오는 중…" 하나로 알린다.
+ * 안쪽 SkeletonBlock은 보조기기에서 숨기고 래퍼가 "불러오는 중…" 하나로 알린다.
+ * 스켈레톤 안에 글자(라벨 등)를 두면 그 요소에 직접 aria-hidden을 단다.
  */
 export function LoadingSkeleton({
   className,
@@ -34,16 +35,14 @@ export function LoadingSkeleton({
 }) {
   return (
     <div role="status" aria-label={LOADING_TEXT} className={className}>
-      <div aria-hidden className="contents">
-        {children}
-      </div>
+      {children}
     </div>
   );
 }
 
 /** 스켈레톤 안의 막대 하나. 크기는 className의 h-*, w-*로 최종 모양에 맞춘다. */
 export function SkeletonBlock({ className }: { className?: string }) {
-  return <Skeleton className={cn("motion-reduce:animate-none", className)} />;
+  return <Skeleton aria-hidden className={cn("motion-reduce:animate-none", className)} />;
 }
 
 /**

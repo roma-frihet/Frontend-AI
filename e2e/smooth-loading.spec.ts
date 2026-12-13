@@ -160,16 +160,16 @@ for (const how of ["hover", "focus"] as const) {
     const link = page.getByRole("link", { name: /3학년 과학/ }).first();
     await expect(link).toBeVisible();
 
-    const reportRequested = page.waitForRequest((r) => new URL(r.url()).pathname === REPORT_PATH);
+    const report = page.waitForResponse((r) => new URL(r.url()).pathname === REPORT_PATH);
     if (how === "hover") await link.hover();
     else await link.focus();
-    await reportRequested;
+    await report;
 
-    // 응답이 올 때까지 기다린 뒤 누르면 반 화면에서 스켈레톤이 보이지 않는다
-    await page.waitForTimeout(500);
+    // 응답이 온 뒤 누르면 반 화면이 로딩 표시를 한 번도 거치지 않는다. 이동 중 한 프레임짜리도 잡는다.
+    const sawStatus = await watchStatus(page);
     await link.click();
-    await expect(page.getByRole("heading", { name: /3학년 과학 5반/, level: 1 })).toBeVisible();
-    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /3학년 과학 5반/, level: 1 })).toBeVisible({ timeout: 1000 });
+    expect(await sawStatus()).toBe(false);
   });
 }
 
@@ -353,7 +353,7 @@ test("학생 마이페이지는 값을 불러오는 동안 대시 대신 스켈�
   await page.goto("/mypage");
 
   const main = page.getByRole("main");
-  await expect(main.getByRole("status", { name: "불러오는 중…" }).first()).toBeVisible();
+  await expect(main.getByRole("status", { name: "불러오는 중…" })).toBeVisible();
   await expect(main.getByText("–", { exact: true })).toHaveCount(0);
   await expect(main.getByText("김하늘")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-01-학생-마이페이지-로딩-중.png") });
@@ -385,8 +385,7 @@ test("학생 마이페이지의 참여한 수업 목록은 글자 대신 스켈�
   await page.goto("/mypage");
 
   const main = page.getByRole("main");
-  // 내 정보와 참여한 수업이 각자 스켈레톤을 가지므로 목록 쪽(마지막)을 본다.
-  await expect(main.getByRole("status", { name: "불러오는 중…" }).last()).toBeVisible();
+  await expect(main.getByRole("status", { name: "불러오는 중…" })).toBeVisible();
   await expect(main.getByText("불러오는 중…", { exact: true })).toHaveCount(0);
   await expect(main.getByText("3학년 과학 5반")).toBeVisible();
   await expect(main.getByRole("status")).toHaveCount(0);
@@ -410,11 +409,14 @@ test("교사 마이페이지는 값을 불러오는 동안 대시 대신 스켈�
   await expect(main.getByText("–", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("complementary").getByText("–", { exact: true })).toHaveCount(0);
   await expect(main.getByText("예시 선생님")).toHaveCount(0);
+  // 사이드바 이름도 "선생님" 같은 임시 글자 대신 스켈레톤이다.
+  await expect(page.getByRole("complementary").getByText("선생님", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-01-교사-마이페이지-로딩-중.png") });
 
   release();
   await expect(main.getByText("예시 선생님")).toBeVisible();
   await expect(main.getByText("다원중학교")).toBeVisible();
+  await expect(page.getByRole("complementary").getByText("예시 선생님")).toBeVisible();
   await expect(main.getByRole("status")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-02-교사-마이페이지-로딩-뒤.png") });
 });

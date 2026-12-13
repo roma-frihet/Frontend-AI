@@ -110,7 +110,11 @@ export function TeacherShell({
           ) : (
             <p className="font-bold">{profile?.schoolName ?? "–"}</p>
           )}
-          <p className="text-sm text-muted-foreground">{profile?.name ?? "선생님"}</p>
+          {mypage.isPending ? (
+            <SkeletonBlock className="h-5 w-20" />
+          ) : (
+            <p className="text-sm text-muted-foreground">{profile?.name ?? "선생님"}</p>
+          )}
           <TextButton
             tone="muted"
             size="sm"
