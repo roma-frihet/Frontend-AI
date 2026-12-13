@@ -314,3 +314,76 @@ test("본 화면으로 돌아오면 로딩 없이 바로 보인다", async ({ pa
   await expect(page.getByText("광합성").first()).toBeVisible({ timeout: 1000 });
   expect(await sawStatus()).toBe(false);
 });
+
+// --- 마이페이지 ---
+
+const STUDENT_PROFILE_PATH = "/api/v1/student-profiles/me";
+const TEACHER_MYPAGE_PATH = `${TEACHER}/mypage`;
+
+test("학생 마이페이지는 값을 불러오는 동안 대시 대신 스켈레톤을 보이고 값이 오면 채운다", async ({ page }, testInfo) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    ...studentStubs(),
+    [STUDENT_PROFILE_PATH]: { profile: { ...PROFILE.profile, schoolName: "다원중학교", studentNumber: "30512" } },
+  });
+  await signIn(page);
+
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**${STUDENT_PROFILE_PATH}`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/mypage");
+
+  const main = page.getByRole("main");
+  await expect(main.getByRole("status", { name: "불러오는 중…" })).toBeVisible();
+  await expect(main.getByText("–", { exact: true })).toHaveCount(0);
+  await expect(main.getByText("김하늘")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-01-학생-마이페이지-로딩-중.png") });
+
+  release();
+  await expect(main.getByText("김하늘")).toBeVisible();
+  await expect(main.getByText("다원중학교")).toBeVisible();
+  await expect(main.getByRole("status")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-02-학생-마이페이지-로딩-뒤.png") });
+});
+
+test("학생 마이페이지는 학교 이름이 정말 없을 때만 그 칸에 대시를 보인다", async ({ page }) => {
+  // PROFILE에는 schoolName이 없다.
+  await mockSupabaseAuth(page);
+  await mockApi(page, studentStubs(), { delayMs: { [STUDENT_PROFILE_PATH]: 300 } });
+  await signIn(page);
+  await page.goto("/mypage");
+
+  const main = page.getByRole("main");
+  await expect(main.getByText("–", { exact: true })).toHaveCount(0);
+  await expect(main.getByText("김하늘")).toBeVisible();
+  await expect(main.getByText("–", { exact: true })).toHaveCount(1);
+});
+
+test("교사 마이페이지는 값을 불러오는 동안 대시 대신 스켈레톤을 보이고 값이 오면 채운다", async ({ page }, testInfo) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherApi());
+  await signInAsTeacher(page);
+
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**${TEACHER_MYPAGE_PATH}`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto("/teacher/mypage");
+
+  const main = page.getByRole("main");
+  await expect(main.getByRole("status", { name: "불러오는 중…" })).toBeVisible();
+  await expect(main.getByText("–", { exact: true })).toHaveCount(0);
+  await expect(main.getByText("예시 선생님")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-01-교사-마이페이지-로딩-중.png") });
+
+  release();
+  await expect(main.getByText("예시 선생님")).toBeVisible();
+  await expect(main.getByText("다원중학교")).toBeVisible();
+  await expect(main.getByRole("status")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-02-교사-마이페이지-로딩-뒤.png") });
+});
