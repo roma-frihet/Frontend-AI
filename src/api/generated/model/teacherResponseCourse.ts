@@ -8,6 +8,7 @@ import type { TeacherResponseClassroom } from './teacherResponseClassroom';
 
 export interface TeacherResponseCourse {
   id?: number;
+  schoolYear?: number;
   grade?: number;
   subjectId?: number;
   subjectName?: string;

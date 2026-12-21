@@ -144,9 +144,18 @@ export const MEMBERSHIPS = [
     classNo: 5,
     grade: 3,
     subjectName: "과학",
+    schoolYear: 2026,
+    openLessonNumber: null,
     studentName: "김하늘",
     studentNumber: "30512",
   },
+];
+
+/** 학년도가 둘이고 한 학년도에 반이 둘인 목록. 서버 순서(학년도 내림차순)대로다. 3학년 과학만 열린 차시가 있다. */
+export const MULTI_YEAR_MEMBERSHIPS = [
+  { ...MEMBERSHIPS[0], id: 1, classroomId: 2, openLessonNumber: 3 },
+  { ...MEMBERSHIPS[0], id: 2, classroomId: 7, subjectName: "수학", classNo: 2 },
+  { ...MEMBERSHIPS[0], id: 3, classroomId: 9, schoolYear: 2025, grade: 2, subjectName: "국어", classNo: 4 },
 ];
 
 export const REPORT = {
@@ -194,6 +203,7 @@ export const TEACHER_MYPAGE = {
   courses: [
     {
       id: 2,
+      schoolYear: 2026,
       grade: 3,
       subjectId: 251,
       subjectName: "과학",
@@ -203,10 +213,28 @@ export const TEACHER_MYPAGE = {
   ],
 };
 
+/** 같은 학년·과목의 2025학년도 수업도 가진 교사. 서버 순서(학년도 내림차순)대로다. */
+export const TEACHER_MYPAGE_TWO_YEARS = {
+  ...TEACHER_MYPAGE,
+  courses: [
+    ...TEACHER_MYPAGE.courses,
+    {
+      id: 3,
+      schoolYear: 2025,
+      grade: 3,
+      subjectId: 251,
+      subjectName: "과학",
+      lessonCount: 0,
+      classrooms: [{ id: 8, classNo: 1 }],
+    },
+  ],
+};
+
 export const TEACHER_CLASSROOMS = [
   {
     id: 2,
     courseId: 2,
+    schoolYear: 2026,
     grade: 3,
     subjectName: "과학",
     classNo: 5,

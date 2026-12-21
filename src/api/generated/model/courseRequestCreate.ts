@@ -16,4 +16,10 @@ export interface CourseRequestCreate {
   grade: number | null;
   /** @nullable */
   subjectId: number | null;
+  /**
+     * @minimum 2000
+     * @maximum 2100
+     * @nullable
+     */
+  schoolYear?: number | null;
 }

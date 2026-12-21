@@ -260,3 +260,42 @@ test("맞힌 개수가 아직 없으면 0문제로 보이지 않는다", async (
   await expect(page.getByText("마감")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-02-맞힌-개수-공개-안내.png") });
 });
+
+test("풀이 화면의 나가기는 그 반의 반 화면으로 간다", async ({ page }) => {
+  await mockAttempt(page, { phase: "READY", total: 2, nextIndex: 0, nextTimeLimitSec: 30 });
+
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "나가기" }).click();
+
+  await expect(page).toHaveURL(/\/classrooms\/2$/);
+});
+
+test("다 풀었으면 반으로 돌아가기가 그 반의 반 화면으로 간다", async ({ page }) => {
+  await mockAttempt(page, {
+    phase: "DONE",
+    total: 2,
+    nextIndex: 2,
+    last: { questionIndex: 1, byTimeout: false, selectedOptionId: 102 },
+  });
+
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "반으로 돌아가기" }).click();
+
+  await expect(page).toHaveURL(/\/classrooms\/2$/);
+});
+
+test("지금은 풀 수 없으면 반으로 돌아가기가 그 반의 반 화면으로 간다", async ({ page }) => {
+  await mockAttempt(page, { phase: "READY", total: 2, nextIndex: 0, nextTimeLimitSec: 30 });
+  await page.route("**/api/v1/classrooms/2/lessons/1/attempt", (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({ status: 409, title: "Conflict", detail: "열린 차시가 아니에요.", code: "LS001" }),
+    }),
+  );
+
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "반으로 돌아가기" }).click();
+
+  await expect(page).toHaveURL(/\/classrooms\/2$/);
+});

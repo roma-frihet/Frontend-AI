@@ -10,11 +10,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
 import { ConfirmDelete, losses, withParticle } from "@/components/teacher/confirm-delete";
 import { CreateClassroomDialog } from "@/components/teacher/create-classroom-dialog";
+import { EditCourseYearDialog } from "@/components/teacher/edit-course-year-dialog";
 import { TeacherShell } from "@/components/teacher/teacher-shell";
 import { useRun } from "@/components/teacher/use-run";
 import { ErrorText, LoadingState } from "@/components/states";
@@ -22,6 +23,7 @@ import { Callout, Chip, Panel, panelClass } from "@/components/surface";
 import { IconButton } from "@/components/text-action";
 import { LessonName } from "@/components/lesson-name";
 import { deleteCourse, useFindClassroomSummaries, useFindMyPage } from "@/api/generated";
+import { courseLabel } from "@/lib/course-label";
 import { cn } from "cn";
 import type {
   ReportResponseClassroomSummary,
@@ -36,6 +38,7 @@ export default function TeacherHomePage() {
   const rooms = summaries.data?.data ?? [];
 
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<TeacherResponseCourse | null>(null);
   const [deleting, setDeleting] = useState<TeacherResponseCourse | null>(null);
   const { run, busy, error } = useRun();
 
@@ -115,6 +118,7 @@ export default function TeacherHomePage() {
               rooms={rooms.filter((room) => room.courseId === course.id)}
               busy={busy}
               onCreate={() => setCreating(true)}
+              onEdit={() => setEditing(course)}
               onDelete={() => setDeleting(course)}
             />
           ))}
@@ -130,10 +134,17 @@ export default function TeacherHomePage() {
         schoolLevel={profile?.schoolLevel ?? null}
       />
 
+      <EditCourseYearDialog
+        course={editing}
+        onOpenChange={(next) => {
+          if (!next) setEditing(null);
+        }}
+      />
+
       <ConfirmDelete
         open={deleting != null}
         onOpenChange={() => setDeleting(null)}
-        title={`${deleting?.grade}학년 ${withParticle(deleting?.subjectName ?? "")} 지울까요?`}
+        title={`${withParticle(deleting ? courseLabel(deleting) : "")} 지울까요?`}
         losses={losses(
           { count: deleting?.classrooms?.length ?? 0, label: "반", unit: "개" },
           {
@@ -161,12 +172,14 @@ function CourseSection({
   rooms,
   busy,
   onCreate,
+  onEdit,
   onDelete,
 }: {
   course: TeacherResponseCourse;
   rooms: ReportResponseClassroomSummary[];
   busy: boolean;
   onCreate: () => void;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   const sorted = [...rooms].sort((a, b) => (a.classNo ?? 0) - (b.classNo ?? 0));
@@ -175,17 +188,24 @@ function CourseSection({
     <section aria-labelledby={`course-${course.id}`} className="grid gap-3.5">
       <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <h2 id={`course-${course.id}`} className="text-xl font-extrabold">
-          {course.grade}학년 {course.subjectName}
+          {courseLabel(course)}
         </h2>
         <span className="text-sm text-muted-foreground">
           차시 {course.lessonCount ?? 0}개
         </span>
         <IconButton
+          aria-label={`${courseLabel(course)} 학년도 바꾸기`}
+          disabled={busy}
+          onClick={onEdit}
+          className="ml-auto"
+        >
+          <Pencil className="size-4" aria-hidden />
+        </IconButton>
+        <IconButton
           tone="danger"
-          aria-label={`${course.grade}학년 ${course.subjectName} 삭제`}
+          aria-label={`${courseLabel(course)} 삭제`}
           disabled={busy}
           onClick={onDelete}
-          className="ml-auto"
         >
           <Trash2 className="size-4" aria-hidden />
         </IconButton>
