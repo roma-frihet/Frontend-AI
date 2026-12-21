@@ -2,9 +2,16 @@
 //
 // 미응시는 0점이 아니다. 서버가 correctCount를 null로 구분해 주므로 그대로 구분해 보여 준다.
 
-import type { StudentReportResponseScore } from "@/api/generated/model";
+import type { StudentReportResponseOpenLesson, StudentReportResponseScore } from "@/api/generated/model";
+import { HIDDEN_SCORE_LABEL, isPendingOpenLesson, isScoreHidden } from "@/components/student/score-label";
 
-export function ScoreTable({ scores }: { scores: StudentReportResponseScore[] }) {
+export function ScoreTable({
+  scores,
+  openLesson,
+}: {
+  scores: StudentReportResponseScore[];
+  openLesson?: StudentReportResponseOpenLesson | null;
+}) {
   return (
     <table className="w-full text-left">
       <thead>
@@ -19,14 +26,22 @@ export function ScoreTable({ scores }: { scores: StudentReportResponseScore[] })
           <tr key={score.lessonNumber} className="border-b border-border last:border-0">
             <td className="py-2.5">{score.lessonNumber}차시</td>
             <td className="py-2.5 text-right font-bold tabular-nums">
-              {score.correctCount == null
-                ? "응답 안 함"
-                : `${score.correctCount} / ${score.questionCount}`}
+              {isPendingOpenLesson(score, openLesson)
+                ? "풀 차례"
+                : isScoreHidden(score)
+                  ? HIDDEN_SCORE_LABEL
+                  : score.correctCount == null
+                    ? "응답 안 함"
+                    : `${score.correctCount} / ${score.questionCount}`}
             </td>
             <td className="py-2.5 text-right tabular-nums text-accent-deep">
-              {score.classAverageCorrect == null
+              {isPendingOpenLesson(score, openLesson)
                 ? "–"
-                : score.classAverageCorrect.toFixed(1)}
+                : isScoreHidden(score)
+                  ? HIDDEN_SCORE_LABEL
+                  : score.classAverageCorrect == null
+                    ? "–"
+                    : score.classAverageCorrect.toFixed(1)}
             </td>
           </tr>
         ))}

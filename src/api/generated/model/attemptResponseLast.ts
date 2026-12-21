@@ -8,6 +8,7 @@ import type { AttemptResponseLastResult } from './attemptResponseLastResult';
 
 export interface AttemptResponseLast {
   questionIndex?: number;
+  /** @nullable */
   result?: AttemptResponseLastResult;
   byTimeout?: boolean;
   /** @nullable */

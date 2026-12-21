@@ -222,3 +222,41 @@ test("고르자마자 제출하면 늦은 임시 저장이 뒤따라 나가지 �
   const submitAt = calls.findIndex((call) => call.includes("submit"));
   expect(calls.slice(submitAt).some((call) => call.includes("draft"))).toBe(false);
 });
+
+test("정답 공개 전에는 오답이라 하지 않고 제출했다고만 알려 준다", async ({ page }, testInfo) => {
+  await mockAttempt(page, {
+    phase: "READY",
+    total: 2,
+    nextIndex: 1,
+    nextTimeLimitSec: 20,
+    last: { questionIndex: 0, byTimeout: false, selectedOptionId: 103 },
+  });
+
+  await page.goto("/lessons/2/1");
+
+  await expect(page.getByText("제출했어요")).toBeVisible();
+  await expect(page.getByText("정답은 수업이 끝나면 공개돼요")).toBeVisible();
+  await expect(page.getByText("오답이에요")).toHaveCount(0);
+  await expect(page.getByText("마감")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-01-제출-완료-공개-안내.png") });
+});
+
+test("맞힌 개수가 아직 없으면 0문제로 보이지 않는다", async ({ page }, testInfo) => {
+  await mockAttempt(page, {
+    phase: "DONE",
+    total: 2,
+    nextIndex: 2,
+    last: { questionIndex: 1, byTimeout: false, selectedOptionId: 102 },
+  });
+
+  await page.goto("/lessons/2/1");
+
+  await expect(page.getByRole("heading", { name: "이 차시를 다 풀었어요" })).toBeVisible();
+  // 정답 안내와 맞힌 개수 안내가 따로 두 번 나오지 않고 한 문장으로 한 번만 나온다.
+  await expect(page.getByText("정답과 맞힌 개수는 수업이 끝나면 공개돼요")).toHaveCount(1);
+  await expect(page.getByText("정답은 수업이 끝나면 공개돼요")).toHaveCount(0);
+  await expect(page.getByText("수업이 끝나면 공개돼요")).toHaveCount(1);
+  await expect(page.getByText("/ 2문제 맞혔어요")).toHaveCount(0);
+  await expect(page.getByText("마감")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-02-맞힌-개수-공개-안내.png") });
+});

@@ -87,10 +87,16 @@ function LessonResult({
         <BackLink onClick={onBack}>차시 목록</BackLink>
         {data ? (
           <p className="flex items-baseline gap-1.5">
-            <b className="text-2xl font-extrabold tabular-nums text-primary-deep">
-              {data.correctCount ?? 0}
-            </b>
-            <span className="text-muted-foreground">/ {data.questionCount}문제</span>
+            {data.correctCount == null ? (
+              <b className="text-lg font-extrabold text-muted-foreground">응답 안 함</b>
+            ) : (
+              <>
+                <b className="text-2xl font-extrabold tabular-nums text-primary-deep">
+                  {data.correctCount}
+                </b>
+                <span className="text-muted-foreground">/ {data.questionCount}문제</span>
+              </>
+            )}
           </p>
         ) : null}
       </div>
