@@ -2,7 +2,9 @@
 // shadcn 기본 버튼은 h-8(32px)인데 목업은 44px에 radius 12px이다.
 // components/ui는 직접 고치지 않고 여기서 감싸 쓴다.
 
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+
+import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "cn";
 
 type AppButtonProps = React.ComponentProps<typeof Button> & {
@@ -24,6 +26,23 @@ export function AppButton({
         variant === "default" && "font-bold hover:bg-primary-deep",
         variant === "outline" && "font-medium hover:bg-secondary",
         block && "w-full",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** AppButton과 같은 치수의 링크. 이동하는 동작에 쓴다(button 안에 a를 넣지 않는다). */
+export function AppLinkButton({
+  className,
+  ...props
+}: React.ComponentProps<typeof Link>) {
+  return (
+    <Link
+      className={cn(
+        buttonVariants(),
+        "h-11 w-fit rounded-md px-5 text-base font-bold hover:bg-primary-deep",
         className,
       )}
       {...props}
