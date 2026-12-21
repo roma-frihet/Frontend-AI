@@ -1,13 +1,13 @@
 "use client";
 
-// 반 만들기. 선생님은 학년·과목·반 번호만 고른다.
+// 반 만들기. 선생님은 학년도·학년·과목·반 번호를 고른다.
 //
-// 서버에서는 반이 수업(학년 + 과목)에 속하지만, 그 구분은 화면에 드러내지 않는다.
-// 고른 학년·과목의 수업이 이미 있으면 거기에 반을 붙이고, 없으면 수업부터 만든다.
+// 서버에서는 반이 수업(학년도 + 학년 + 과목)에 속하지만, 그 구분은 화면에 드러내지 않는다.
+// 고른 학년도·학년·과목의 수업이 이미 있으면 거기에 반을 붙이고, 없으면 수업부터 만든다.
 //
-// 반 번호는 1~20. 같은 학년·과목에 이미 있는 반 번호는 고를 수 없다.
+// 반 번호는 1~20. 같은 학년도·학년·과목에 이미 있는 반 번호는 고를 수 없다.
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import { AppButton } from "@/components/app-button";
 import { AppField } from "@/components/app-field";
@@ -23,10 +23,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { currentSchoolYear, schoolYearLabel } from "@/lib/course-label";
 import { createClassroom, createCourse, useFindSubjects } from "@/api/generated";
 import type { TeacherResponseCourse } from "@/api/generated/model";
 
 const MAX_CLASS_NO = 20;
+
+const subscribeNever = () => () => {};
 
 type SchoolLevel = "ELEMENTARY" | "MIDDLE" | "HIGH";
 
@@ -61,21 +64,28 @@ export function CreateClassroomDialog({
   );
   const { run, busy, error, setError } = useRun();
 
+  // 오늘 날짜는 서버 렌더링 때 알 수 없어서(Cache Components) 브라우저에서만 읽는다. 0이면 아직 모른다.
+  const thisYear = useSyncExternalStore(subscribeNever, currentSchoolYear, () => 0);
+  const [pickedYear, setPickedYear] = useState("");
+  const schoolYear = pickedYear || (thisYear > 0 ? String(thisYear) : "");
   const [grade, setGrade] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [classNo, setClassNo] = useState("");
 
   // 고른 학년·과목의 수업이 이미 있는지. 있으면 그 수업의 반 번호는 고를 수 없다.
-  const courseOf = (nextGrade: string, nextSubjectId: string) =>
+  const courseOf = (nextYear: string, nextGrade: string, nextSubjectId: string) =>
     courses.find(
-      (item) => String(item.grade) === nextGrade && String(item.subjectId) === nextSubjectId,
+      (item) =>
+        String(item.schoolYear) === nextYear &&
+        String(item.grade) === nextGrade &&
+        String(item.subjectId) === nextSubjectId,
     );
-  const course = courseOf(grade, subjectId);
+  const course = courseOf(schoolYear, grade, subjectId);
 
   // 바꾼 값 때문에 더는 고를 수 없게 된 칸만 비운다. 학년이나 과목을 바꿔도
   // 고른 반 번호가 새 수업에서 비어 있으면 그대로 둔다.
-  const keepClassNoFor = (nextGrade: string, nextSubjectId: string) => {
-    const used = courseOf(nextGrade, nextSubjectId)?.classrooms ?? [];
+  const keepClassNoFor = (nextYear: string, nextGrade: string, nextSubjectId: string) => {
+    const used = courseOf(nextYear, nextGrade, nextSubjectId)?.classrooms ?? [];
     if (used.some((room) => String(room.classNo) === classNo)) setClassNo("");
   };
 
@@ -84,10 +94,16 @@ export function CreateClassroomDialog({
     .filter((n) => !taken.has(n))
     .map((n) => ({ value: String(n), label: `${n}반` }));
 
-  const ready = Boolean(level && grade && subjectId && classNo);
+  const yearItems = (thisYear === 0 ? [] : [thisYear - 1, thisYear, thisYear + 1]).map((year) => ({
+    value: String(year),
+    label: schoolYearLabel(year),
+  }));
+
+  const ready = Boolean(level && schoolYear && grade && subjectId && classNo);
 
   const reset = () => {
     setPickedLevel("");
+    setPickedYear("");
     setGrade("");
     setSubjectId("");
     setClassNo("");
@@ -100,6 +116,7 @@ export function CreateClassroomDialog({
       if (!course) {
         const { data } = await createCourse({
           schoolId,
+          schoolYear: Number(schoolYear),
           grade: Number(grade),
           subjectId: Number(subjectId),
         });
@@ -124,7 +141,7 @@ export function CreateClassroomDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>반 만들기</DialogTitle>
-          <DialogDescription>학년과 과목, 반 번호를 골라 주세요.</DialogDescription>
+          <DialogDescription>학년도와 학년, 과목, 반 번호를 골라 주세요.</DialogDescription>
         </DialogHeader>
 
         <form
@@ -154,6 +171,19 @@ export function CreateClassroomDialog({
             </AppField>
           ) : null}
 
+          <AppField label="학년도" htmlFor="new-classroom-year">
+            <AppSelect
+              id="new-classroom-year"
+              items={yearItems}
+              value={schoolYear}
+              onValueChange={(value) => {
+                setPickedYear(value);
+                keepClassNoFor(value, grade, subjectId);
+              }}
+              placeholder="학년도"
+            />
+          </AppField>
+
           <div className="grid grid-cols-2 gap-3">
             <AppField label="학년" htmlFor="new-classroom-grade">
               <AppSelect
@@ -166,7 +196,7 @@ export function CreateClassroomDialog({
                 value={grade}
                 onValueChange={(value) => {
                   setGrade(value);
-                  keepClassNoFor(value, subjectId);
+                  keepClassNoFor(schoolYear, value, subjectId);
                 }}
                 placeholder="학년"
               />
@@ -181,7 +211,7 @@ export function CreateClassroomDialog({
                 value={subjectId}
                 onValueChange={(value) => {
                   setSubjectId(value);
-                  keepClassNoFor(grade, value);
+                  keepClassNoFor(schoolYear, grade, value);
                 }}
                 disabled={level == null}
                 placeholder={level != null && subjects.isPending ? LOADING_TEXT : "과목"}

@@ -5,7 +5,10 @@
  * OpenAPI spec version: v1
  */
 
-export type AttemptResponseLastResult = typeof AttemptResponseLastResult[keyof typeof AttemptResponseLastResult];
+/**
+ * @nullable
+ */
+export type AttemptResponseLastResult = typeof AttemptResponseLastResult[keyof typeof AttemptResponseLastResult] | null;
 
 
 export const AttemptResponseLastResult = {

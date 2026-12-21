@@ -107,15 +107,17 @@ export function SolveLesson({
   }, [attempt]);
 
   if (attempt.isPending) {
-    return <Shell><LoadingState /></Shell>;
+    return <Shell classroomId={roomId}><LoadingState /></Shell>;
   }
 
   if (attempt.isError || !state) {
     return (
-      <Shell>
+      <Shell classroomId={roomId}>
         <Panel>
           <p>지금은 풀 수 없어요. 선생님이 문제를 열면 다시 들어와 주세요.</p>
-          <AppButton onClick={() => router.replace("/")}>홈으로</AppButton>
+          <AppButton onClick={() => router.replace(`/classrooms/${roomId}`)}>
+            반으로 돌아가기
+          </AppButton>
         </Panel>
       </Shell>
     );
@@ -125,7 +127,7 @@ export function SolveLesson({
     question?.type === "MULTIPLE_CHOICE" ? optionId != null : text.trim().length > 0;
 
   return (
-    <Shell>
+    <Shell classroomId={roomId}>
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-xl font-extrabold">{lesson}차시</h1>
         <p className="text-sm font-bold text-muted-foreground tabular-nums">
@@ -135,7 +137,11 @@ export function SolveLesson({
 
       {/* 제출 직후 결과. 다음 문제를 시작하기 전까지 보여 준다. */}
       {state.phase !== "IN_QUESTION" && state.last ? (
-        <AnswerResult last={state.last} />
+        <AnswerResult
+          last={state.last}
+          // 다 푼 화면의 안내 상자가 정답까지 함께 알려 준다.
+          showRevealNotice={!(state.phase === "DONE" && state.correctCount == null)}
+        />
       ) : null}
 
       {state.phase === "READY" ? (
@@ -237,14 +243,18 @@ export function SolveLesson({
       {state.phase === "DONE" ? (
         <Panel>
           <h2 className="text-lg font-bold">이 차시를 다 풀었어요</h2>
-          <p className="flex items-baseline gap-1.5">
-            <b className="text-3xl font-extrabold tabular-nums text-primary-deep">
-              {state.correctCount ?? 0}
-            </b>
-            <span className="text-muted-foreground">/ {state.total}문제 맞혔어요</span>
-          </p>
-          <AppButton block onClick={() => router.replace("/")}>
-            홈으로
+          {state.correctCount == null ? (
+            <p className="text-muted-foreground">정답과 맞힌 개수는 수업이 끝나면 공개돼요</p>
+          ) : (
+            <p className="flex items-baseline gap-1.5">
+              <b className="text-3xl font-extrabold tabular-nums text-primary-deep">
+                {state.correctCount}
+              </b>
+              <span className="text-muted-foreground">/ {state.total}문제 맞혔어요</span>
+            </p>
+          )}
+          <AppButton block onClick={() => router.replace(`/classrooms/${roomId}`)}>
+            반으로 돌아가기
           </AppButton>
         </Panel>
       ) : null}
@@ -258,7 +268,7 @@ export function SolveLesson({
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ classroomId, children }: { classroomId: number; children: React.ReactNode }) {
   const router = useRouter();
 
   return (
@@ -267,7 +277,7 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex w-full max-w-(--container-page) items-center justify-between gap-4 px-4 py-4">
           <Brand badge="학생" href="/" />
           <div className="flex items-center gap-2">
-            <AppButton variant="outline" onClick={() => router.replace("/")}>
+            <AppButton variant="outline" onClick={() => router.replace(`/classrooms/${classroomId}`)}>
               <ArrowLeft className="size-4" aria-hidden />
               나가기
             </AppButton>

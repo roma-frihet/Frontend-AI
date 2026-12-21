@@ -38,6 +38,7 @@ export * from './classroomMembershipResponseResult';
 export * from './classroomRequestCreate';
 export * from './classroomResponseResult';
 export * from './courseRequestCreate';
+export * from './courseRequestUpdate';
 export * from './courseResponseResult';
 export * from './exportScoresParams';
 export * from './exportScoresSheet';

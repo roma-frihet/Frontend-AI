@@ -25,6 +25,7 @@ import type {
 
 import type {
   CourseRequestCreate,
+  CourseRequestUpdate,
   CourseResponseResult
 } from '../model';
 
@@ -183,7 +184,7 @@ export const getCreateCourseUrl = () => {
 }
 
 /**
- * 같은 과목이라도 학년이 다르면 다른 수업입니다.
+ * 같은 과목이라도 학년도나 학년이 다르면 다른 수업입니다. schoolYear를 비우면 서울 기준 오늘의 학년도(3월 시작)입니다.
  * @summary 수업 생성
  */
 export const createCourse = async (courseRequestCreate: CourseRequestCreate, options?: Parameters<typeof apiFetcher>[1]): Promise<createCourseResponse> => {
@@ -261,4 +262,105 @@ export const useCreateCourse = <TError = unknown,
         TContext
       > => {
       return useMutation(getCreateCourseMutationOptions(options), queryClient);
+    }
+    export type updateCourseResponse200 = {
+  data: CourseResponseResult
+  status: 200
+}
+
+export type updateCourseResponseSuccess = (updateCourseResponse200) & {
+  headers: Headers;
+};
+;
+
+export type updateCourseResponse = (updateCourseResponseSuccess)
+
+export const getUpdateCourseUrl = (courseId: number,) => {
+
+
+
+
+  return `/api/v1/teacher/courses/${courseId}`
+}
+
+/**
+ * 같은 학년도에 같은 학년과 과목의 수업이 이미 있으면 CO001입니다.
+ * @summary 수업 학년도 수정
+ */
+export const updateCourse = async (courseId: number,
+    courseRequestUpdate: CourseRequestUpdate, options?: Parameters<typeof apiFetcher>[1]): Promise<updateCourseResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetcher<updateCourseResponse>(getUpdateCourseUrl(courseId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(courseRequestUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateCourseMutationKey = () => ['updateCourse'] as const;
+
+export const getUpdateCourseMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCourse>>, TError,UpdateCourseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCourse>>, TError,UpdateCourseMutationVariables, TContext> => {
+
+const mutationKey = getUpdateCourseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCourse>>, UpdateCourseMutationVariables> = (props) => {
+          const {courseId,data} = props ?? {};
+
+          return  updateCourse(courseId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCourseMutationResult = NonNullable<Awaited<ReturnType<typeof updateCourse>>>
+    export type UpdateCourseMutationBody = CourseRequestUpdate
+    export type UpdateCourseMutationError = unknown
+    export type UpdateCourseMutationVariables = {courseId: number;data: CourseRequestUpdate}
+
+    /**
+ * @summary 수업 학년도 수정
+ */
+export const useUpdateCourse = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCourse>>, TError,UpdateCourseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateCourse>>,
+        TError,
+        UpdateCourseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateCourseMutationOptions(options), queryClient);
     }

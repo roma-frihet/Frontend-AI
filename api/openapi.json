@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:8090",
+      "url": "http://localhost:8080",
       "description": "Generated server url"
     }
   ],
@@ -507,7 +507,7 @@
           "교사 - 수업"
         ],
         "summary": "수업 생성",
-        "description": "같은 과목이라도 학년이 다르면 다른 수업입니다.",
+        "description": "같은 과목이라도 학년도나 학년이 다르면 다른 수업입니다. schoolYear를 비우면 서울 기준 오늘의 학년도(3월 시작)입니다.",
         "operationId": "createCourse",
         "requestBody": {
           "content": {
@@ -1223,7 +1223,7 @@
           "학생 - 문제 풀이"
         ],
         "summary": "답 제출",
-        "description": "결과와 정답, 해설을 함께 내립니다. 이미 확정된 문제는 확정 결과를 그대로 돌려줍니다.",
+        "description": "차시를 마감하기 전에는 내가 낸 답만 내리고 결과와 정답, 해설은 null입니다. 이미 확정된 문제는 확정된 답을 그대로 돌려줍니다.",
         "operationId": "submitAttemptAnswer",
         "parameters": [
           {
@@ -1335,6 +1335,7 @@
           "학생 - 반 합류"
         ],
         "summary": "내 합류 요청과 소속 반 목록",
+        "description": "학년도 최신순이고 같은 학년도 안에서는 연결 순입니다. openLessonNumber는 지금 열린 차시이고 없으면 null입니다.",
         "operationId": "findMyClassrooms",
         "responses": {
           "200": {
@@ -1539,6 +1540,73 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SchoolResponseSync"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/teacher/courses/{courseId}": {
+      "delete": {
+        "tags": [
+          "교사 - 마이페이지"
+        ],
+        "summary": "수업 삭제",
+        "description": "반이나 문제가 있으면 삭제할 수 없습니다.",
+        "operationId": "deleteCourse",
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "교사 - 수업"
+        ],
+        "summary": "수업 학년도 수정",
+        "description": "같은 학년도에 같은 학년과 과목의 수업이 이미 있으면 CO001입니다.",
+        "operationId": "updateCourse",
+        "parameters": [
+          {
+            "name": "courseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseRequestUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseResponseResult"
                 }
               }
             }
@@ -2719,32 +2787,6 @@
         }
       }
     },
-    "/api/v1/teacher/courses/{courseId}": {
-      "delete": {
-        "tags": [
-          "교사 - 마이페이지"
-        ],
-        "summary": "수업 삭제",
-        "description": "반이나 문제가 있으면 삭제할 수 없습니다.",
-        "operationId": "deleteCourse",
-        "parameters": [
-          {
-            "name": "courseId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int64"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
     "/api/v1/teacher/classrooms/{classroomId}": {
       "delete": {
         "tags": [
@@ -3133,7 +3175,10 @@
             "format": "int32"
           },
           "result": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "enum": [
               "RIGHT",
               "WRONG",
@@ -3348,6 +3393,15 @@
               "null"
             ],
             "format": "int64"
+          },
+          "schoolYear": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 2100,
+            "minimum": 2000
           }
         },
         "required": [
@@ -3369,6 +3423,10 @@
           },
           "schoolName": {
             "type": "string"
+          },
+          "schoolYear": {
+            "type": "integer",
+            "format": "int32"
           },
           "grade": {
             "type": "integer",
@@ -3563,6 +3621,10 @@
           "courseId": {
             "type": "integer",
             "format": "int64"
+          },
+          "schoolYear": {
+            "type": "integer",
+            "format": "int32"
           },
           "grade": {
             "type": "integer",
@@ -3884,6 +3946,10 @@
             "type": "integer",
             "format": "int32"
           },
+          "schoolYear": {
+            "type": "integer",
+            "format": "int32"
+          },
           "grade": {
             "type": "integer",
             "format": "int32"
@@ -3900,6 +3966,14 @@
           "joinedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "openLessonNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "지금 열린 차시 번호. 없으면 null"
           }
         }
       },
@@ -3925,6 +3999,23 @@
             "description": "한 번만 내려준다. 학생에게 전달한 뒤 화면에서 지운다"
           }
         }
+      },
+      "CourseRequestUpdate": {
+        "type": "object",
+        "properties": {
+          "schoolYear": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 2100,
+            "minimum": 2000
+          }
+        },
+        "required": [
+          "schoolYear"
+        ]
       },
       "SubjectResponseResult": {
         "type": "object",
@@ -4062,6 +4153,10 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "schoolYear": {
+            "type": "integer",
+            "format": "int32"
           },
           "grade": {
             "type": "integer",
@@ -5008,6 +5103,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "schoolYear": {
+            "type": "integer",
+            "format": "int32"
+          },
           "grade": {
             "type": "integer",
             "format": "int32"
@@ -5266,6 +5365,9 @@
               "null"
             ],
             "format": "double"
+          },
+          "isScoreVisible": {
+            "type": "boolean"
           }
         }
       },

@@ -239,6 +239,92 @@ export const useResetStudentPassword = <TError = unknown,
       > => {
       return useMutation(getResetStudentPasswordMutationOptions(options), queryClient);
     }
+    export type deleteCourseResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteCourseResponseSuccess = (deleteCourseResponse204) & {
+  headers: Headers;
+};
+;
+
+export type deleteCourseResponse = (deleteCourseResponseSuccess)
+
+export const getDeleteCourseUrl = (courseId: number,) => {
+
+
+
+
+  return `/api/v1/teacher/courses/${courseId}`
+}
+
+/**
+ * 반이나 문제가 있으면 삭제할 수 없습니다.
+ * @summary 수업 삭제
+ */
+export const deleteCourse = async (courseId: number, options?: Parameters<typeof apiFetcher>[1]): Promise<deleteCourseResponse> => {
+
+  return apiFetcher<deleteCourseResponse>(getDeleteCourseUrl(courseId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCourseMutationKey = () => ['deleteCourse'] as const;
+
+export const getDeleteCourseMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCourse>>, TError,DeleteCourseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCourse>>, TError,DeleteCourseMutationVariables, TContext> => {
+
+const mutationKey = getDeleteCourseMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCourse>>, DeleteCourseMutationVariables> = (props) => {
+          const {courseId} = props ?? {};
+
+          return  deleteCourse(courseId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCourseMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCourse>>>
+
+    export type DeleteCourseMutationError = unknown
+    export type DeleteCourseMutationVariables = {courseId: number}
+
+    /**
+ * @summary 수업 삭제
+ */
+export const useDeleteCourse = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCourse>>, TError,DeleteCourseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCourse>>,
+        TError,
+        DeleteCourseMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteCourseMutationOptions(options), queryClient);
+    }
     export type findMyPageResponse200 = {
   data: TeacherResponseMyPage
   status: 200
@@ -352,93 +438,7 @@ export function useFindMyPage<TData = Awaited<ReturnType<typeof findMyPage>>, TE
 
 
 
-export type deleteCourseResponse204 = {
-  data: void
-  status: 204
-}
-
-export type deleteCourseResponseSuccess = (deleteCourseResponse204) & {
-  headers: Headers;
-};
-;
-
-export type deleteCourseResponse = (deleteCourseResponseSuccess)
-
-export const getDeleteCourseUrl = (courseId: number,) => {
-
-
-
-
-  return `/api/v1/teacher/courses/${courseId}`
-}
-
-/**
- * 반이나 문제가 있으면 삭제할 수 없습니다.
- * @summary 수업 삭제
- */
-export const deleteCourse = async (courseId: number, options?: Parameters<typeof apiFetcher>[1]): Promise<deleteCourseResponse> => {
-
-  return apiFetcher<deleteCourseResponse>(getDeleteCourseUrl(courseId),
-  {
-    ...options,
-    method: 'DELETE'
-
-
-  }
-);}
-
-
-
-
-
-export const getDeleteCourseMutationKey = () => ['deleteCourse'] as const;
-
-export const getDeleteCourseMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCourse>>, TError,DeleteCourseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetcher>}
-): UseMutationOptions<Awaited<ReturnType<typeof deleteCourse>>, TError,DeleteCourseMutationVariables, TContext> => {
-
-const mutationKey = getDeleteCourseMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCourse>>, DeleteCourseMutationVariables> = (props) => {
-          const {courseId} = props ?? {};
-
-          return  deleteCourse(courseId,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type DeleteCourseMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCourse>>>
-
-    export type DeleteCourseMutationError = unknown
-    export type DeleteCourseMutationVariables = {courseId: number}
-
-    /**
- * @summary 수업 삭제
- */
-export const useDeleteCourse = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCourse>>, TError,DeleteCourseMutationVariables, TContext>, request?: SecondParameter<typeof apiFetcher>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof deleteCourse>>,
-        TError,
-        DeleteCourseMutationVariables,
-        TContext
-      > => {
-      return useMutation(getDeleteCourseMutationOptions(options), queryClient);
-    }
-    export type deleteClassroomResponse204 = {
+export type deleteClassroomResponse204 = {
   data: void
   status: 204
 }

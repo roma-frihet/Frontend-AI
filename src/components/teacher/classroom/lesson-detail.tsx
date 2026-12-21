@@ -34,6 +34,7 @@ import { ErrorText, LoadingState } from "@/components/states";
 import { Chip, Panel } from "@/components/surface";
 import { TextLink, ToggleChip } from "@/components/text-action";
 import { LessonName } from "@/components/lesson-name";
+import { courseLabel } from "@/lib/course-label";
 import {
   closeLesson,
   openLesson,
@@ -95,7 +96,7 @@ export function LessonDetail({
     return rate != null && rate < LOW_RATE * 100;
   }).length;
 
-  const course = `${classroom.grade}학년 ${classroom.subjectName}`;
+  const course = courseLabel(classroom);
 
   return (
     <>
