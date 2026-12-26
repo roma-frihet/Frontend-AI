@@ -92,6 +92,9 @@ const STUBS = {
   })),
 };
 
+/** 디자인 원본에서 잰 상점 카드 높이 — 미리보기, 색상, 장신구 */
+const SHOP_CARD_HEIGHTS = [220.75, 135, 118.5];
+
 const WRONG_QUESTIONS = [
   {
     lessonNumber: 4,
@@ -487,6 +490,49 @@ for (const size of [
       expect(second.y - first.y - first.height).toBeCloseTo(10, 1);
       await expect(cards.first().getByText("3학년 과학")).toHaveCSS("font-size", "18px");
       await shoot(page, testInfo, "class-list");
+    });
+
+    test("상점", async ({ page }, testInfo) => {
+      await open(page, "/shop");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "17px");
+
+      // 디자인 원본에서 잰 값. 카드 세 장, 헤더 아래 8px, 카드 사이 10px, 좌우 8px.
+      const cards = page.locator("main:visible .shadow-st-card");
+      await expect(cards).toHaveCount(3);
+      const boxes = await Promise.all([0, 1, 2].map(async (i) => (await cards.nth(i).boundingBox())!));
+      expect([boxes[0].x, boxes[0].y, boxes[0].width]).toEqual([8, 60, size.width - 16]);
+      for (const [index, height] of SHOP_CARD_HEIGHTS.entries()) {
+        expect(boxes[index].height).toBeCloseTo(height, 0);
+      }
+      expect(boxes[1].y - boxes[0].y - boxes[0].height).toBeCloseTo(10, 1);
+      expect(boxes[2].y - boxes[1].y - boxes[1].height).toBeCloseTo(10, 1);
+
+      const mascot = (await page.getByTestId("mascot").boundingBox())!;
+      expect([mascot.width, mascot.height]).toEqual([128, 128]);
+      const points = page.getByText("120P", { exact: true });
+      await expect(points).toHaveCSS("font-size", "12.5px");
+      await expect(points).toHaveCSS("color", "rgb(91, 125, 32)");
+
+      const basic = page.getByRole("button", { name: "기본" });
+      await expect(basic).toHaveCSS("border-top-width", "2px");
+      await expect(basic).toHaveCSS("border-radius", "14px");
+      await expect(basic).toHaveCSS("border-top-color", "rgb(99, 179, 46)");
+      await expect(basic).toHaveCSS("background-color", "rgb(243, 251, 239)");
+      await expect(basic).toHaveCSS("box-shadow", /rgba\(99, 179, 46, 0\.2\) 0px 0px 0px 2px/);
+      await expect(page.getByRole("button", { name: "민트" })).toHaveCSS(
+        "border-top-color",
+        "rgb(234, 225, 207)",
+      );
+      await expect(page.getByText("기본", { exact: true })).toHaveCSS("font-size", "11px");
+      await expect(page.getByText("둥근 안경")).toHaveCSS("font-size", "13px");
+      await shoot(page, testInfo, "shop");
+
+      await page.getByRole("button", { name: "민트" }).click();
+      await page.getByRole("button", { name: "둥근 안경" }).click();
+      await page.getByRole("button", { name: "새싹 스카프" }).click();
+      await expect(page.getByTestId("mascot-ribbon")).toBeVisible();
+      await expect(page.getByText("장신구를 미리 착용해 봤어요!")).toHaveCSS("opacity", "1");
+      await shoot(page, testInfo, "shop-dressed");
     });
 
     test("토스트가 하단 탭 위에 검은 알약으로 뜬다", async ({ page }, testInfo) => {
