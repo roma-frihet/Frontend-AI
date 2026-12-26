@@ -70,7 +70,7 @@ test("기기가 다크여도 학생 화면은 라이트이고 테마 버튼이 �
   await mockApi(page, SCHOOL_STUBS);
   await page.goto("/login");
 
-  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator("html")).not.toHaveClass(/dark/);
   await expect(column(page)).toHaveCSS("background-color", "rgb(251, 247, 238)");
   await expect(page.getByRole("searchbox", { name: "학교 검색" })).toHaveCSS(
     "background-color",
