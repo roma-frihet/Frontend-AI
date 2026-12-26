@@ -50,6 +50,8 @@ export default function StudentHomePage() {
     else years.push({ schoolYear: membership.schoolYear, items: [membership] });
   }
 
+  const hasOpenLesson = memberships.some((membership) => membership.openLessonNumber != null);
+
   if (!ready) return null;
 
   return (
@@ -82,8 +84,10 @@ export default function StudentHomePage() {
                 내 수업
               </h1>
               <div className="flex items-center gap-4 self-end sm:mr-6">
-                <MascotBubble className="hidden sm:block">오늘도 반가워요!</MascotBubble>
-                <Mascot className="-mb-10 w-28 sm:w-40" />
+                <MascotBubble className="hidden sm:block">
+                  {hasOpenLesson ? "풀 문제가 있어요!" : "오늘도 반가워요!"}
+                </MascotBubble>
+                <Mascot pose={hasOpenLesson ? "walk" : "jump"} className="-mb-2 w-28 sm:w-36" />
               </div>
             </Panel>
 

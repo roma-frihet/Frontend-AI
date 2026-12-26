@@ -10,6 +10,7 @@ import { useState } from "react";
 import { BackLink } from "@/components/back-link";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ResultBadge } from "@/components/student/result-badge";
+import { MascotNote } from "@/components/student/mascot";
 import { LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel, panelClass } from "@/components/surface";
 import { useFindMyLessonResult, useFindMyLessons } from "@/api/generated";
@@ -53,9 +54,11 @@ export function PastLessonsTab({ classroomId }: { classroomId: number }) {
   if (finished.length === 0) {
     return (
       <Panel>
-        <p className="text-muted-foreground">
-          수업이 끝나면 정답과 해설을 여기에서 볼 수 있어요.
-        </p>
+        <MascotNote pose="water">
+          <p className="text-muted-foreground">
+            수업이 끝나면 정답과 해설을 여기에서 볼 수 있어요.
+          </p>
+        </MascotNote>
       </Panel>
     );
   }

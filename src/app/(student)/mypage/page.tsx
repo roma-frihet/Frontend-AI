@@ -61,7 +61,7 @@ export default function StudentMyPage() {
           <h1 className="text-2xl font-extrabold">마이페이지</h1>
         </div>
 
-        <Mascot className="absolute top-32 right-28 hidden w-72 lg:block" />
+        <Mascot pose="rest" className="absolute top-32 right-36 hidden w-64 lg:block" />
         <div className="grid max-w-lg gap-gap">
           <Panel>
             <div className="flex items-center gap-2.5">

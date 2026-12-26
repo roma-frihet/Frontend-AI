@@ -299,3 +299,32 @@ test("지금은 풀 수 없으면 반으로 돌아가기가 그 반의 반 화�
 
   await expect(page).toHaveURL(/\/classrooms\/2$/);
 });
+
+const BOMI = 'img[src*="bomi-"]';
+
+test("문제를 푸는 동안에는 봄이가 나오지 않는다", async ({ page }) => {
+  await mockAttempt(page, {
+    phase: "IN_QUESTION",
+    total: 2,
+    nextIndex: 0,
+    current: { questionIndex: 0, question: QUESTION, remainingMillis: 30_000, draftOptionId: null, draftText: null },
+  });
+
+  await page.goto("/lessons/2/1");
+  await expect(page.getByText(QUESTION.content)).toBeVisible();
+  await expect(page.locator(BOMI)).toHaveCount(0);
+});
+
+test("제출한 뒤 봄이는 맞고 틀림을 드러내지 않고 냈다는 말만 한다", async ({ page }) => {
+  await mockAttempt(page, {
+    phase: "READY",
+    total: 2,
+    nextIndex: 1,
+    nextTimeLimitSec: 30,
+    last: { questionIndex: 0, result: null, byTimeout: false },
+  });
+
+  await page.goto("/lessons/2/1");
+  await expect(page.getByText("잘 냈어요!")).toBeVisible();
+  await expect(page.locator(BOMI)).toHaveAttribute("src", /bomi-paper/);
+});

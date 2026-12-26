@@ -6,17 +6,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AppLinkButton } from "@/components/app-button";
 import { prefetchClassroomReport } from "@/components/student/use-classroom-prefetch";
 import { panelClass } from "@/components/surface";
+import { subjectTone } from "@/lib/subject-tone";
 import { cn } from "@/lib/utils";
-
-// 과목마다 같은 색이 나오게 한다. 정해 둔 과목이 아니면 이름의 글자 값으로 하나를 고른다.
-const SUBJECT_TONE = ["bg-subject-1", "bg-subject-2", "bg-subject-3", "bg-subject-4"] as const;
-const KNOWN_SUBJECT: Record<string, number> = { 과학: 0, 수학: 1, 국어: 2, 영어: 3 };
-
-const subjectTone = (name = "") =>
-  SUBJECT_TONE[
-    KNOWN_SUBJECT[name] ??
-      [...name].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % SUBJECT_TONE.length
-  ];
 
 // 홈의 반 카드. 카드 어디를 눌러도 반 화면(`/classrooms/[id]`)으로 간다.
 // 열린 차시가 있으면 "n차시 풀기" 버튼으로 바로 풀이 화면에 간다.

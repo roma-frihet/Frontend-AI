@@ -2,7 +2,7 @@
 // 가운데 정렬한 카드 하나로 끝낸다 (최대 560px).
 
 import { Brand } from "@/components/brand";
-import { Mascot, MascotBubble, Meadow } from "@/components/student/mascot";
+import { Mascot, MascotBubble, Meadow, type MascotPose } from "@/components/student/mascot";
 import { Panel } from "@/components/surface";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "cn";
@@ -12,6 +12,7 @@ export function AuthShell({
   title,
   description,
   greeting,
+  pose = "peek",
   children,
 }: {
   badge?: string;
@@ -19,13 +20,14 @@ export function AuthShell({
   description?: string;
   /** 학생 화면에서 봄이가 건네는 말. 넘기면 풀밭 배경과 봄이가 함께 나온다 */
   greeting?: string;
+  pose?: MascotPose;
   children: React.ReactNode;
 }) {
   return (
     <main
       className={cn(
         "relative isolate flex flex-1 justify-center px-4 pb-16",
-        greeting ? "pt-40" : "pt-16",
+        greeting ? "pt-44" : "pt-16",
       )}
     >
       {greeting ? <Meadow className="-z-10" /> : null}
@@ -33,10 +35,10 @@ export function AuthShell({
       {greeting ? null : <ThemeToggle className="absolute top-4 right-4" />}
       <div className="relative h-fit w-full max-w-xl">
         {greeting ? (
-          // 카드 뒤에서 상반신만 내민다. 카드가 나중에 그려져 아래쪽을 가린다.
-          <div className="absolute right-4 bottom-full -mb-12 flex items-start gap-3 motion-safe:animate-in motion-safe:duration-500 motion-safe:slide-in-from-bottom-10 sm:right-10 sm:-mb-14">
-            <MascotBubble className="mt-8">{greeting}</MascotBubble>
-            <Mascot className="w-36 sm:w-44" />
+          // 카드 위에 올라앉는다. 처음에 카드 뒤에서 올라오도록 카드를 나중에 그린다.
+          <div className="absolute right-4 bottom-full -mb-1 flex items-center gap-4 motion-safe:animate-in motion-safe:duration-500 motion-safe:slide-in-from-bottom-10 sm:right-10">
+            <MascotBubble>{greeting}</MascotBubble>
+            <Mascot pose={pose} className="w-32 sm:w-36" />
           </div>
         ) : null}
         <Panel size="lg" className="relative gap-6">

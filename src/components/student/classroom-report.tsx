@@ -26,7 +26,7 @@ import {
   AppTabsTrigger,
 } from "@/components/app-tabs";
 import { BackLink } from "@/components/back-link";
-import { Mascot, MascotBubble } from "@/components/student/mascot";
+import { Mascot, MascotBubble, MascotNote, type MascotPose } from "@/components/student/mascot";
 import { StudentHeader } from "@/components/student/student-header";
 import { PastLessonsTab } from "@/components/student/past-lessons-tab";
 import { ScoreChart } from "@/components/student/score-chart";
@@ -39,13 +39,22 @@ import { LoadError, LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { TextLink } from "@/components/text-action";
 import { useFindMyClassrooms, useFindMyReport, type findMyReportResponse } from "@/api/generated";
+import { cn } from "cn";
 import { ApiError } from "@/lib/api-fetcher";
 import { schoolYearLabel } from "@/lib/course-label";
 import { toId } from "@/lib/id";
+import { subjectTone } from "@/lib/subject-tone";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 const TABS = ["report", "scores", "past", "wrong"] as const;
 type ReportTab = (typeof TABS)[number];
+
+const TAB_POSE: Record<ReportTab, MascotPose> = {
+  report: "teach",
+  scores: "write",
+  past: "read",
+  wrong: "cheer",
+};
 
 // 서버는 내 반이 아니거나 없는 반을 404나 403으로 돌려준다. 그 밖의 오류는 일시적일 수 있어 다시 불러오게 한다.
 const isMissingClassroom = (error: unknown) =>
@@ -191,10 +200,12 @@ function ReportContent({ data, classroomId }: { data: ReportData | undefined; cl
               )}
             </>
           ) : (
-            <p className="text-muted-foreground">
-              지금은 풀 문제가 없어요. 선생님이 열어 주면 여기에
-              보여요.
-            </p>
+            <div className="flex items-center gap-4">
+              <Mascot pose="nap" className="w-24" />
+              <p className="text-muted-foreground">
+                지금은 풀 문제가 없어요. 선생님이 열어 주면 여기에 보여요.
+              </p>
+            </div>
           )}
         </Panel>
       </div>
@@ -214,9 +225,11 @@ function ReportContent({ data, classroomId }: { data: ReportData | undefined; cl
           {data?.scores?.length ? (
             <ScoreChart scores={data.scores} />
           ) : (
-            <p className="text-muted-foreground">
-              두 번 이상 풀면 그래프로 볼 수 있어요.
-            </p>
+            <MascotNote pose="water">
+              <p className="text-muted-foreground">
+                두 번 이상 풀면 그래프로 볼 수 있어요.
+              </p>
+            </MascotNote>
           )}
         </Panel>
 
@@ -361,11 +374,13 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
 
         {missing ? (
           <Panel>
-            <h1 className="text-lg font-bold">반을 찾을 수 없어요</h1>
-            <p className="text-muted-foreground">
-              내 반이 아니거나 지워진 반이에요. 홈에서 반을 다시 골라 주세요.
-            </p>
-            <TextLink href="/">홈으로 가기</TextLink>
+            <MascotNote pose="puzzled">
+              <h1 className="text-lg font-bold">반을 찾을 수 없어요</h1>
+              <p className="text-muted-foreground">
+                내 반이 아니거나 지워진 반이에요. 홈에서 반을 다시 골라 주세요.
+              </p>
+              <TextLink href="/">홈으로 가기</TextLink>
+            </MascotNote>
           </Panel>
         ) : report.isError ? (
           <Panel>
@@ -373,19 +388,27 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
           </Panel>
         ) : (
           <>
-            <div className="flex flex-wrap items-end justify-between gap-4">
+            {/* 홈의 수업 카드와 같은 과목 색. 탭마다 봄이가 하는 일이 달라진다. */}
+            <Panel
+              className={cn(
+                "flex h-28 items-center justify-between gap-4 overflow-hidden py-0 shadow-none sm:h-40 sm:py-0",
+                data ? subjectTone(data.subjectName) : undefined,
+              )}
+            >
               {title ? (
-                <h1 className="min-h-8 text-2xl font-extrabold">{title}</h1>
+                <h1 className="min-h-8 text-2xl font-extrabold sm:text-3xl">{title}</h1>
               ) : (
-                // 제목 줄(text-2xl의 줄 높이 h-8)을 그대로 비워 두어 제목이 와도 아래가 밀리지 않는다.
+                // 제목 줄을 그대로 비워 두어 제목이 와도 아래가 밀리지 않는다.
                 <SkeletonBlock className="h-8 w-48" />
               )}
-              {/* 좁은 화면에서는 기록이 먼저 보이게 봄이를 뺀다. */}
-              <div className="mr-6 -mb-gap hidden items-center gap-4 md:flex">
-                {tab === "wrong" ? <MascotBubble>다시 보면 알 수 있어요!</MascotBubble> : null}
-                <Mascot className="w-28" />
+              <div className="flex shrink-0 items-center gap-4 self-end sm:mr-6">
+                {tab === "wrong" ? (
+                  <MascotBubble className="hidden md:block">다시 보면 알 수 있어요!</MascotBubble>
+                ) : null}
+                {/* 자세마다 비율이 달라 높이로 맞춘다. 탭을 옮겨도 머리 높이가 그대로다. */}
+                <Mascot pose={TAB_POSE[tab]} className="-mb-1 h-24 w-auto sm:h-36" />
               </div>
-            </div>
+            </Panel>
 
             <AppTabs value={tab} onValueChange={changeTab} className="min-w-0 gap-gap">
               <AppTabsList>

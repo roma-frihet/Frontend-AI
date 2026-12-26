@@ -14,6 +14,12 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-heading: var(--font-sans);
   --font-display: var(--font-jua);
+  --animate-breathe: breathe 3s ease-in-out infinite;
+  @keyframes breathe {
+    50% {
+      transform: scale(1.015, 0.975);
+    }
+  }
   --shadow-button: var(--shadow-button);
   --color-subject-1: var(--subject-1);
   --color-subject-2: var(--subject-2);

@@ -19,7 +19,7 @@ import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
 import { Brand } from "@/components/brand";
 import { AnswerResult } from "@/components/student/answer-result";
-import { MascotSays } from "@/components/student/mascot";
+import { MascotNote, MascotSays } from "@/components/student/mascot";
 import { QuestionTimer } from "@/components/student/question-timer";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { LoadingState } from "@/components/states";
@@ -114,7 +114,9 @@ export function SolveLesson({
     return (
       <Shell classroomId={roomId}>
         <Panel>
-          <p>지금은 풀 수 없어요. 선생님이 문제를 열면 다시 들어와 주세요.</p>
+          <MascotNote pose="puzzled">
+            <p>지금은 풀 수 없어요. 선생님이 문제를 열면 다시 들어와 주세요.</p>
+          </MascotNote>
           <AppButton onClick={() => router.replace(`/classrooms/${roomId}`)}>
             반으로 돌아가기
           </AppButton>
@@ -138,13 +140,17 @@ export function SolveLesson({
       {/* 푸는 동안에는 집중하도록 봄이를 두지 않는다. 채점 결과는 수업이 끝나야 공개되므로
           봄이의 말도 맞고 틀림을 짐작하게 해서는 안 된다. */}
       {state.phase === "READY" ? (
-        <MascotSays>
-          {state.last && state.last.result == null && !state.last.byTimeout
-            ? "잘 냈어요!"
-            : "준비됐나요?"}
-        </MascotSays>
+        state.last && state.last.result == null && !state.last.byTimeout ? (
+          <MascotSays pose="paper" side="left">
+            잘 냈어요!
+          </MascotSays>
+        ) : (
+          <MascotSays pose="pencil">준비됐나요?</MascotSays>
+        )
       ) : state.phase === "DONE" ? (
-        <MascotSays>끝까지 풀었어요!</MascotSays>
+        <MascotSays pose="stretch" className="w-36">
+          끝까지 풀었어요!
+        </MascotSays>
       ) : null}
 
       {/* 제출 직후 결과. 다음 문제를 시작하기 전까지 보여 준다. */}
