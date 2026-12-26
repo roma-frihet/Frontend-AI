@@ -101,7 +101,7 @@ export function ClassroomView({ classroomId }: { classroomId: number | null }) {
     );
   }
 
-  if (report.isError) {
+  if (report.isLoadingError) {
     return (
       <StudentCard>
         <h1 className="sr-only">내 수업</h1>

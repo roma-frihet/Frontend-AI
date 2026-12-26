@@ -40,7 +40,7 @@ function MyClassrooms() {
           {hiddenTitle}
           <LoadingState className="st-text-14 text-st-ink-muted" />
         </StudentCard>
-      ) : classrooms.isError ? (
+      ) : classrooms.isLoadingError ? (
         <StudentCard>
           {hiddenTitle}
           <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />

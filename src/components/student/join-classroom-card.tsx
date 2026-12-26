@@ -40,7 +40,8 @@ export function JoinClassroomCard() {
       await joinClassroom({ joinCode });
       showToast(`✨ '${joinCode}' 수업에 참여했어요!`);
       setCode("");
-      await queryClient.invalidateQueries({
+      // 목록이 늦게 와도 버튼이 잠겨 있지 않게 기다리지 않는다.
+      void queryClient.invalidateQueries({
         queryKey: getFindMyClassroomsQueryKey(),
       });
     } catch (caught) {

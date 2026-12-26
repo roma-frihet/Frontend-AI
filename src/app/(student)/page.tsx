@@ -18,7 +18,7 @@ import { useFindMyClassrooms } from "@/api/generated";
 export default function StudentHomePage() {
   const ready = useStudentReady();
   const classrooms = useFindMyClassrooms({ query: { enabled: ready } });
-  const reports = useHomeReports(classrooms.data?.data ?? [], ready);
+  const reports = useHomeReports(classrooms.data?.data ?? [], classrooms.dataUpdatedAt, ready);
 
   if (!ready) return null;
 
@@ -26,7 +26,7 @@ export default function StudentHomePage() {
     <StudentScreen tab="home">
       <GreetingCard />
       <JoinClassroomCard />
-      {classrooms.isError ? (
+      {classrooms.isLoadingError ? (
         <StudentCard>
           <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
         </StudentCard>

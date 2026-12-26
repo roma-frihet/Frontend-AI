@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { MEMBERSHIPS, MULTI_YEAR_MEMBERSHIPS, REPORT, SCHOOL_STUBS, pickSchool, mockApi, mockSupabaseAuth, signInCookie } from "./fixtures";
 
@@ -1259,4 +1259,189 @@ test("반이 하나일 때 수업 탭에서 새로고침해도 보던 탭이 열
   await expect(page).toHaveURL("/classrooms?tab=wrong");
   await expect(page.getByRole("tab", { name: "틀린 문제" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("광합성에 필요한 기체는?")).toBeVisible();
+});
+
+const reply = (route: Route, body: unknown) =>
+  route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+
+/**
+ * 반 목록과 2번 반의 리포트를 테스트가 바꿔 가며 돌려주는 홈. null이면 500이다.
+ * 반에 참여하면 반 목록을 다시 읽으므로, 수업 코드를 내서 재조회를 일으킨다.
+ */
+const openLiveHome = async (page: Page) => {
+  const live: { list: object[] | null; report: object | null } = {
+    list: HOME_STUBS["/api/v1/classroom-memberships"],
+    report: SIX_REPORT,
+  };
+  const reads = { list: 0, report: 0 };
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    ...HOME_STUBS,
+    "/api/v1/classrooms/7/report": { ...REPORT, openLesson: null },
+  });
+  await page.route("**/api/v1/classroom-memberships", (route) => {
+    if (route.request().method() === "POST") return reply(route, MULTI_YEAR_MEMBERSHIPS[1]);
+    reads.list += 1;
+    return live.list ? reply(route, live.list) : route.fulfill(SERVER_ERROR);
+  });
+  await page.route("**/api/v1/classrooms/2/report", (route) => {
+    reads.report += 1;
+    return live.report ? reply(route, live.report) : route.fulfill(SERVER_ERROR);
+  });
+  await signInCookie(page);
+  await page.goto("/");
+  await expect(scoreCard(page)).toContainText("최근 차시 정답: 5 / 5문제");
+  return { live, reads };
+};
+
+const join = async (page: Page) => {
+  await page.getByLabel("수업 코드").fill("KJW76K");
+  await page.getByRole("button", { name: "참여하기", exact: true }).click();
+};
+
+test("이미 받은 반 목록과 리포트는 다시 읽다 실패해도 그대로 보인다", async ({ page }) => {
+  const { live, reads } = await openLiveHome(page);
+  live.list = null;
+  await join(page);
+  // 한 번 더 시도한 뒤 실패로 끝난다.
+  await expect.poll(() => reads.list).toBe(3);
+  await page.waitForTimeout(300);
+  await expect(openCard(page).getByRole("button", { name: "문제 풀기" })).toBeVisible();
+  await expect(scoreCard(page)).toContainText("5 / 5문제");
+  await expect(page.getByRole("button", { name: "다시 불러오기" })).toHaveCount(0);
+
+  await studentNav(page).getByRole("link", { name: "수업", exact: true }).click();
+  await expect(page.getByText("내 학급")).toBeVisible();
+  await expect.poll(() => reads.list).toBe(5);
+  await page.waitForTimeout(300);
+  await expect(page.getByText("내 학급")).toBeVisible();
+  await expect(page.getByRole("button", { name: "다시 불러오기" })).toHaveCount(0);
+
+  // 문제를 풀다 나오면 반 화면이 리포트를 다시 읽는다.
+  live.report = null;
+  const before = reads.report;
+  await page.getByRole("button", { name: "문제 풀기" }).click();
+  await page.getByRole("button", { name: "나가기" }).click();
+  await expect(page).toHaveURL("/classrooms/2");
+  await expect.poll(() => reads.report).toBeGreaterThan(before);
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("heading", { level: 1, name: /3학년 과학 5반/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "다시 불러오기" })).toHaveCount(0);
+});
+
+test("다른 반에 참여하는 사이 열린 차시도 홈에 나온다", async ({ page }) => {
+  const { live, reads } = await openLiveHome(page);
+  live.list = [{ ...MEMBERSHIPS[0], openLessonNumber: null }];
+  live.report = { ...SIX_REPORT, openLesson: null };
+  await page.reload();
+  await expect(openCard(page)).toContainText("지금은 풀 문제가 없어요");
+
+  // 7번 반에 참여하는 사이 2번 반의 6차시가 열렸다.
+  live.list = [{ ...MEMBERSHIPS[0], openLessonNumber: 6 }, MULTI_YEAR_MEMBERSHIPS[1]];
+  live.report = SIX_REPORT;
+  const before = reads.report;
+  await join(page);
+  await expect(openCard(page)).toContainText("6차시 | 식물의 호흡");
+  await expect(openCard(page).getByRole("button", { name: "문제 풀기" })).toBeVisible();
+  // 한 번만 다시 읽고 멈춘다.
+  await page.waitForTimeout(1000);
+  expect(reads.report).toBe(before + 1);
+});
+
+test("앞 차시가 닫히고 다음 차시가 열리면 홈이 새 차시를 보여 준다", async ({ page }) => {
+  const { live, reads } = await openLiveHome(page);
+  await expect(openCard(page)).toContainText("6차시 | 식물의 호흡");
+
+  live.list = [{ ...MEMBERSHIPS[0], openLessonNumber: 7 }];
+  live.report = { ...SIX_REPORT, openLesson: { ...SIX_REPORT.openLesson, lessonNumber: 7, title: "꽃과 열매" } };
+  const before = reads.report;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/classrooms/2/report", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await join(page);
+  // 새 리포트가 오기 전에는 닫힌 6차시를 풀라고 하지 않는다.
+  await expect(openCard(page)).toContainText("불러오는 중…");
+  await expect(openCard(page)).not.toContainText("6차시");
+  await expect(openCard(page)).not.toContainText("풀 문제가 없어요");
+  release();
+  await expect(openCard(page)).toContainText("7차시 | 꽃과 열매");
+  await page.waitForTimeout(1000);
+  expect(reads.report).toBe(before + 1);
+});
+
+test("옛 리포트를 다시 읽지 못하면 되풀이하지 않고 다시 불러오기를 보여 준다", async ({ page }) => {
+  const { live, reads } = await openLiveHome(page);
+  live.list = [{ ...MEMBERSHIPS[0], openLessonNumber: 7 }];
+  live.report = null;
+  const before = reads.report;
+  await join(page);
+  const retry = openCard(page).getByRole("button", { name: "다시 불러오기" });
+  await expect(retry).toBeVisible();
+  await expect(openCard(page)).not.toContainText("6차시");
+  await page.waitForTimeout(2500);
+  // 다시 읽기 한 번과 그 재시도 한 번
+  expect(reads.report).toBe(before + 2);
+
+  live.report = { ...SIX_REPORT, openLesson: { ...SIX_REPORT.openLesson, lessonNumber: 7, title: "꽃과 열매" } };
+  await retry.click();
+  await expect(openCard(page)).toContainText("7차시 | 꽃과 열매");
+});
+
+test("참여한 뒤 반 목록을 기다리는 동안 버튼이 잠기지 않는다", async ({ page }) => {
+  await openHome(page);
+  await expect(scoreCard(page)).toContainText("5 / 5문제");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/classroom-memberships", async (route) => {
+    if (route.request().method() === "POST") return reply(route, MEMBERSHIPS[0]);
+    await held;
+    await route.fallback();
+  });
+  await join(page);
+  await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
+  await expect(page.getByRole("button", { name: "참여하기", exact: true })).toBeEnabled();
+  release();
+});
+
+test("참여 응답을 기다리는 동안 다시 눌러도 요청은 한 번이다", async ({ page }) => {
+  await openHome(page);
+  const joins = joinRequests(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/classroom-memberships", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await held;
+    await reply(route, MEMBERSHIPS[0]);
+  });
+  await join(page);
+  const button = page.getByRole("button", { name: "참여하기", exact: true });
+  await expect(button).toBeDisabled();
+  await button.click({ force: true });
+  await page.getByLabel("수업 코드").press("Enter");
+  release();
+  await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
+  expect(joins).toEqual([{ joinCode: "KJW76K" }]);
+});
+
+test("이름을 못 받아도 인사말은 두 줄로 남는다", async ({ page }) => {
+  await openHome(page);
+  const title = page.getByRole("heading", { level: 1 });
+  await expect(title).toContainText("김하늘 학생!");
+  // 나타나는 동안 크기가 변하는 효과에 흔들리지 않는 값으로 잰다.
+  const heightOf = () => title.evaluate((el) => (el as HTMLElement).offsetHeight);
+  const height = await heightOf();
+
+  let failures = 0;
+  await page.route("**/api/v1/student-profiles/me", (route) => {
+    failures += 1;
+    return route.fulfill(SERVER_ERROR);
+  });
+  await page.reload();
+  await expect.poll(() => failures).toBeGreaterThanOrEqual(2);
+  await page.waitForTimeout(300);
+  await expect(title).toHaveText("다시 만나서 반가워요,학생! 👋");
+  expect(await heightOf()).toBe(height);
 });
