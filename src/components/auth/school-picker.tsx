@@ -20,6 +20,7 @@ import { TextButton } from "@/components/text-action";
 import { registerSchool, useFindSchools } from "@/api/generated";
 import type { SchoolResponseSearchResult } from "@/api/generated/model";
 import { ApiError } from "@/lib/api-fetcher";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 import { cn } from "cn";
 
 const MIN_KEYWORD = 2;
@@ -114,6 +115,12 @@ function SchoolSearch({
 
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  // 떠난 화면은 숨은 채 상태가 남는다. 적다 만 검색어를 다음 사람에게 남기지 않게 숨을 때 지운다.
+  useResetOnLeave(() => {
+    setTyped("");
+    setError(null);
+  });
 
   const pick = async (school: SchoolResponseSearchResult) => {
     const key = keyOf(school);

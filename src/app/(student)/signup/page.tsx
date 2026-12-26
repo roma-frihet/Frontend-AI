@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { AppField, AppInput } from "@/components/app-field";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
@@ -31,6 +32,7 @@ import {
   rememberLastSchool,
   toStudentLoginEmail,
 } from "@/lib/student-login";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 const STEPS = ["학교", "학번과 이름", "비밀번호"] as const;
 
@@ -52,22 +54,30 @@ const signUpMessage = (code?: string): string => {
   }
 };
 
+const EMPTY_PROFILE: StudentNumberValue = { grade: "", classNumber: "", seatNumber: "", name: "" };
+
 export default function StudentSignupPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { reset: resetMascot } = useMascot();
 
   const [step, setStep] = useState(1);
   const [school, setSchool] = useState<PickedSchool | null>(null);
-  const [profile, setProfile] = useState<StudentNumberValue>({
-    grade: "",
-    classNumber: "",
-    seatNumber: "",
-    name: "",
-  });
+  const [profile, setProfile] = useState(EMPTY_PROFILE);
   const [password, setPassword] = useState("");
   const [passwordAgain, setPasswordAgain] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생이 처음부터 시작하게 숨을 때 지운다.
+  useResetOnLeave(() => {
+    setStep(1);
+    setSchool(null);
+    setProfile(EMPTY_PROFILE);
+    setPassword("");
+    setPasswordAgain("");
+    setError(null);
+  });
 
   const canGoNext =
     step === 1
@@ -95,7 +105,8 @@ export default function StudentSignupPage() {
       return;
     }
 
-    // 가입하면 바로 로그인된다. 앞 학생이 꾸민 모습을 남기지 않는다.
+    // 가입하면 바로 로그인된다. 앞 학생의 자료와 꾸민 모습을 남기지 않는다.
+    queryClient.clear();
     resetMascot();
     // 다음 로그인에서 미리 골라 주고, 여기서 끊겨 가입 정보 화면으로 가더라도 학교 이름을 보여 주려고 지금 기억한다.
     rememberLastSchool(school);

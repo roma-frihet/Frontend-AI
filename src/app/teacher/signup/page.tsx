@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
@@ -16,11 +17,13 @@ import { TextLink } from "@/components/text-action";
 import { MIN_PASSWORD_LENGTH, parseStudentLoginEmail } from "@/lib/student-login";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useSession } from "@/lib/use-session";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function TeacherSignupPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const session = useSession();
   // 이 브라우저에 이미 로그인한 계정이 있으면, 새 계정을 만드는 순간 그 계정에서 빠진다.
   const current = session.status === "signed-in" ? (session.email ?? "다른 계정") : null;
@@ -31,6 +34,15 @@ export default function TeacherSignupPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [checkMail, setCheckMail] = useState(false);
+
+  // 떠난 화면은 숨은 채 상태가 남는다. 다음 사람에게 보이지 않게 숨을 때 지운다.
+  useResetOnLeave(() => {
+    setEmail("");
+    setPassword("");
+    setConfirm("");
+    setError(null);
+    setCheckMail(false);
+  });
 
   const trimmed = email.trim();
   const problem = !EMAIL_PATTERN.test(trimmed)
@@ -74,6 +86,8 @@ export default function TeacherSignupPage() {
         return;
       }
 
+      // 로그인해 둔 계정이 있었다면 그 사람의 자료가 보이지 않게 한다.
+      queryClient.clear();
       router.replace("/teacher/apply");
     } finally {
       setSubmitting(false);

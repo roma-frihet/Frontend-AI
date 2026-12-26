@@ -16,6 +16,7 @@ import { useStudentReady } from "@/components/student/use-student-ready";
 import { Callout } from "@/components/surface";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { useFindMyClassrooms, useFindMyStudentProfile } from "@/api/generated";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 import { cn } from "cn";
 
 export default function StudentMyPage() {
@@ -33,6 +34,12 @@ export default function StudentMyPage() {
   const profileTitleId = useId();
   const classroomsTitleId = useId();
   const passwordTitleId = useId();
+
+  // 떠난 화면은 숨은 채 상태가 남는다. 다시 열면 비밀번호 칸이 닫혀 있고 완료 문구도 없게 한다.
+  useResetOnLeave(() => {
+    setChanging(false);
+    setChanged(false);
+  });
 
   if (!ready) return null;
 

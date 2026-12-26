@@ -3,7 +3,7 @@
 // 학생이 새 비밀번호를 정하는 입력. 임시 비밀번호로 들어왔을 때(/password)와
 // 마이페이지에서 스스로 바꿀 때 같은 입력을 쓴다. 바꾸면 서버가 mustChangePassword를 내린다.
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { AppField, AppInput } from "@/components/app-field";
 import { ErrorText } from "@/components/states";
@@ -11,6 +11,7 @@ import { StudentButton } from "@/components/student/student-button";
 import { changeMyPassword } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
 import { MIN_PASSWORD_LENGTH } from "@/lib/student-login";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 export function NewPasswordForm({
   submitLabel,
@@ -26,6 +27,22 @@ export function NewPasswordForm({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생에게 보이지 않게 숨을 때 지운다.
+  useResetOnLeave(() => {
+    setPassword("");
+    setPasswordAgain("");
+    setError(null);
+  });
+
+  // 떠난 뒤에 온 응답이 완료 문구를 띄우거나 화면을 옮기지 않게 한다.
+  const shown = useRef(false);
+  useLayoutEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -38,8 +55,9 @@ export function NewPasswordForm({
     setSubmitting(true);
     try {
       await changeMyPassword({ password });
-      onDone();
+      if (shown.current) onDone();
     } catch (caught) {
+      if (!shown.current) return;
       setError(
         caught instanceof ApiError
           ? caught.message

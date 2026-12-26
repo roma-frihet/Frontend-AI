@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { AppField, AppInput } from "@/components/app-field";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
@@ -27,6 +28,7 @@ import {
   rememberLastSchool,
   toStudentLoginEmail,
 } from "@/lib/student-login";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 // "3" 대신 "3학년"처럼 단위를 붙여 보여 준다.
 const numberItems = (max: number, unit: string) =>
@@ -40,6 +42,7 @@ const SEAT_ITEMS = numberItems(STUDENT_SEAT_NUMBER_MAX, "번");
 
 export default function StudentLoginPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { reset: resetMascot } = useMascot();
   const [school, setSchool] = useState<PickedSchool | null>(null);
   const [grade, setGrade] = useState("");
@@ -55,6 +58,15 @@ export default function StudentLoginPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 브라우저 저장소는 그린 뒤에만 읽을 수 있다
     if (remembered) setSchool((current) => current ?? remembered);
   }, []);
+
+  // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생에게 보이지 않게 숨을 때 지운다. 학교는 남긴다.
+  useResetOnLeave(() => {
+    setGrade("");
+    setClassNumber("");
+    setSeatNumber("");
+    setPassword("");
+    setError(null);
+  });
 
   const maxGrade = gradeMaxFor(school?.kind);
   const canSubmit =
@@ -89,7 +101,9 @@ export default function StudentLoginPage() {
         return;
       }
 
-      // 세션이 끊겨 로그아웃 없이 온 경우에도 앞 학생이 꾸민 모습을 남기지 않는다.
+      // 세션이 끊겨 로그아웃 없이 온 경우에도 앞 학생의 자료와 꾸민 모습을 남기지 않는다.
+      // 새 학생의 자료를 받기 전에 비운다.
+      queryClient.clear();
       resetMascot();
       rememberLastSchool(school!);
 
