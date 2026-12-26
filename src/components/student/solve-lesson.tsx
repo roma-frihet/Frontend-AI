@@ -19,11 +19,11 @@ import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
 import { Brand } from "@/components/brand";
 import { AnswerResult } from "@/components/student/answer-result";
+import { MascotNote, MascotSays } from "@/components/student/mascot";
 import { QuestionTimer } from "@/components/student/question-timer";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { LoadingState } from "@/components/states";
 import { Panel } from "@/components/surface";
-import { ThemeToggle } from "@/components/theme-toggle";
 import {
   saveAttemptDraft,
   startAttemptQuestion,
@@ -114,7 +114,9 @@ export function SolveLesson({
     return (
       <Shell classroomId={roomId}>
         <Panel>
-          <p>지금은 풀 수 없어요. 선생님이 문제를 열면 다시 들어와 주세요.</p>
+          <MascotNote pose="puzzled">
+            <p>지금은 풀 수 없어요. 선생님이 문제를 열면 다시 들어와 주세요.</p>
+          </MascotNote>
           <AppButton onClick={() => router.replace(`/classrooms/${roomId}`)}>
             반으로 돌아가기
           </AppButton>
@@ -134,6 +136,22 @@ export function SolveLesson({
           {Math.min((state.nextIndex ?? 0) + 1, state.total ?? 0)} / {state.total}문제
         </p>
       </div>
+
+      {/* 푸는 동안에는 집중하도록 봄이를 두지 않는다. 채점 결과는 수업이 끝나야 공개되므로
+          봄이의 말도 맞고 틀림을 짐작하게 해서는 안 된다. */}
+      {state.phase === "READY" ? (
+        state.last && state.last.result == null && !state.last.byTimeout ? (
+          <MascotSays pose="paper" side="left">
+            잘 냈어요!
+          </MascotSays>
+        ) : (
+          <MascotSays pose="pencil">준비됐나요?</MascotSays>
+        )
+      ) : state.phase === "DONE" ? (
+        <MascotSays pose="stretch" className="w-36">
+          끝까지 풀었어요!
+        </MascotSays>
+      ) : null}
 
       {/* 제출 직후 결과. 다음 문제를 시작하기 전까지 보여 준다. */}
       {state.phase !== "IN_QUESTION" && state.last ? (
@@ -195,13 +213,16 @@ export function SolveLesson({
                       saveDraft({ optionId: option.id });
                     }}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors",
+                      "flex w-full items-center gap-3 rounded-md border-2 border-border px-4 py-3 text-left transition-colors",
                       optionId === option.id
-                        ? "border-primary bg-primary-soft font-bold text-primary-deep"
-                        : "border-border hover:border-muted-foreground",
+                        ? "bg-primary-soft font-bold ring-2 ring-border"
+                        : "bg-card hover:bg-secondary",
                     )}
                   >
-                    <span className="inline-grid size-6 shrink-0 place-items-center rounded-full border border-current text-sm tabular-nums">
+                    <span className={cn(
+                        "inline-grid size-6 shrink-0 place-items-center rounded-full border-2 border-current text-sm tabular-nums",
+                        optionId === option.id ? "bg-foreground text-background" : "bg-card",
+                      )}>
                       {index + 1}
                     </span>
                     {option.content}
@@ -273,7 +294,7 @@ function Shell({ classroomId, children }: { classroomId: number; children: React
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="border-b border-border bg-card">
+      <header className="border-b-3 border-border bg-card">
         <div className="mx-auto flex w-full max-w-(--container-page) items-center justify-between gap-4 px-4 py-4">
           <Brand badge="학생" href="/" />
           <div className="flex items-center gap-2">
@@ -281,7 +302,6 @@ function Shell({ classroomId, children }: { classroomId: number; children: React
               <ArrowLeft className="size-4" aria-hidden />
               나가기
             </AppButton>
-            <ThemeToggle />
           </div>
         </div>
       </header>

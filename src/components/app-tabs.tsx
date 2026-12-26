@@ -41,7 +41,7 @@ export function AppTabsList({
         // shadcn이 가로 탭 목록 높이를 group-data-horizontal/tabs:h-8(32px)로 박아 두어 그냥 h-auto로는
         // 덮이지 않는다. 같은 조건을 붙여 덮지 않으면 탭(52px)이 목록 밖으로 넘치고, 가로 스크롤 때문에
         // 세로도 auto가 되어 윈도우 크롬이 세로 스크롤바(위아래 화살표)를 그린다.
-        "h-auto w-full max-w-full min-w-0 justify-start gap-2 overflow-x-auto overflow-y-hidden rounded-none border-b border-border bg-transparent p-0 group-data-horizontal/tabs:h-auto",
+        "h-auto w-full max-w-full min-w-0 justify-start gap-2 overflow-x-auto overflow-y-hidden rounded-none border-b border-border bg-transparent p-0 group-data-horizontal/tabs:h-auto storybook:border-0 storybook:p-1",
         className,
       )}
       {...props}
@@ -60,6 +60,8 @@ export function AppTabsTrigger({
         // 밑줄도 shadcn의 group-data-horizontal/tabs:after:bottom-[-5px]가 이기므로 같은 조건으로 덮는다.
         "after:h-[3px] after:bg-primary group-data-horizontal/tabs:after:bottom-0",
         "data-active:font-bold data-active:text-primary-deep",
+        // 학생 화면은 밑줄 대신 알약 모양이다.
+        "storybook:h-11 storybook:rounded-full storybook:border-2 storybook:border-border storybook:bg-card! storybook:after:hidden storybook:data-active:bg-primary! storybook:data-active:text-foreground storybook:focus-visible:border-ring storybook:focus-visible:ring-ring",
         className,
       )}
       {...props}

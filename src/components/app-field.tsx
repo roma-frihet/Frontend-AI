@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "cn";
 
 export const appControlClassName =
-  "h-11 w-full rounded-md border-input px-3.5 text-base hover:border-muted-foreground";
+  "h-11 w-full rounded-md border-input px-3.5 text-base hover:border-muted-foreground storybook:h-12 storybook:border-2 storybook:bg-card";
 
 export function AppField({
   label,

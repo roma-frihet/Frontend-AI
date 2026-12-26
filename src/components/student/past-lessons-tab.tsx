@@ -10,6 +10,7 @@ import { useState } from "react";
 import { BackLink } from "@/components/back-link";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ResultBadge } from "@/components/student/result-badge";
+import { MascotNote } from "@/components/student/mascot";
 import { LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel, panelClass } from "@/components/surface";
 import { useFindMyLessonResult, useFindMyLessons } from "@/api/generated";
@@ -36,7 +37,7 @@ export function PastLessonsTab({ classroomId }: { classroomId: number }) {
   if (lessons.isPending) {
     return (
       // 차시 목록 한 줄(번호와 제목, 오른쪽 "결과 보기")과 같은 자리
-      <LoadingSkeleton className="grid gap-2">
+      <LoadingSkeleton className="grid gap-4">
         {[0, 1, 2].map((i) => (
           <Panel key={i} className="flex items-center justify-between">
             <span className="grid gap-1.5">
@@ -53,15 +54,17 @@ export function PastLessonsTab({ classroomId }: { classroomId: number }) {
   if (finished.length === 0) {
     return (
       <Panel>
-        <p className="text-muted-foreground">
-          수업이 끝나면 정답과 해설을 여기에서 볼 수 있어요.
-        </p>
+        <MascotNote pose="water">
+          <p className="text-muted-foreground">
+            수업이 끝나면 정답과 해설을 여기에서 볼 수 있어요.
+          </p>
+        </MascotNote>
       </Panel>
     );
   }
 
   return (
-    <ul className="m-0 grid list-none gap-2 p-0">
+    <ul className="m-0 grid list-none gap-4 p-0">
       {finished.map((lesson) => (
         <li key={lesson.lessonNumber}>
           <button
@@ -162,12 +165,12 @@ function LessonResult({
                         <li
                           key={option.id}
                           className={cn(
-                            "flex items-center justify-between gap-3 rounded-md border px-4 py-2.5",
+                            "flex items-center justify-between gap-3 rounded-md border-2 px-4 py-2.5",
                             answer
                               ? "border-success bg-success-soft font-bold text-success"
                               : mine
                                 ? "border-destructive bg-destructive-soft text-destructive"
-                                : "border-border",
+                                : "border-muted",
                           )}
                         >
                           {option.content}

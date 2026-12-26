@@ -41,7 +41,7 @@ export function AppSelect({
       onValueChange={(next) => onValueChange(next ?? "")}
       disabled={disabled}
     >
-      <SelectTrigger id={id} className={cn(appControlClassName, className)}>
+      <SelectTrigger id={id} className={cn(appControlClassName, "storybook:data-[size=default]:h-12", className)}>
         <SelectValue>
           {(selected: string | null) =>
             items.find((item) => item.value === selected)?.label ?? placeholder

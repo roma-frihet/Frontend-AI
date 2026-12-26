@@ -1,6 +1,6 @@
 // 목업의 "나의 변화" 꺾은선.
 //
-// 내 점수는 파란 실선 + 아래쪽 옅은 면, 반 평균은 연보라 점선이다.
+// 내 점수는 초록 실선 + 아래쪽 옅은 면, 반 평균은 연보라 점선이다.
 // 연보라는 비교값 전용이라는 DESIGN.md 규칙과 같다.
 //
 // 목업은 눈금을 50~100으로 잡았지만 예시 데이터가 그 구간이었기 때문이다.
@@ -71,7 +71,7 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
     <div className="grid gap-3">
       <div className="flex gap-4 text-sm text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded-full bg-primary" aria-hidden />
+          <span className="h-0.5 w-4 rounded-full bg-chart-1" aria-hidden />
           내 점수
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -95,8 +95,8 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--primary)" stopOpacity="0.16" />
-            <stop offset="1" stopColor="var(--primary)" stopOpacity="0" />
+            <stop offset="0" stopColor="var(--chart-1)" stopOpacity="0.16" />
+            <stop offset="1" stopColor="var(--chart-1)" stopOpacity="0" />
           </linearGradient>
         </defs>
 
@@ -107,7 +107,7 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
               x2={W - PAD.right}
               y1={y(tick)}
               y2={y(tick)}
-              stroke="var(--border)"
+              stroke="var(--muted)"
             />
             <text
               x={PAD.left - 8}
@@ -147,7 +147,7 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
             key={`me-${i}`}
             points={segment.join(" ")}
             fill="none"
-            stroke="var(--primary)"
+            stroke="var(--chart-1)"
             strokeWidth="2.5"
             strokeLinejoin="round"
           />
@@ -171,7 +171,7 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
                 cy={y(point.me)}
                 r="4.5"
                 fill="var(--card)"
-                stroke="var(--primary)"
+                stroke="var(--chart-1)"
                 strokeWidth="2.5"
               />
             ) : null}
@@ -189,12 +189,12 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
 
         {last?.me != null ? (
           <g transform={`translate(${x(lastIndex) - 34},${y(last.me) - 46})`}>
-            <rect width="68" height="36" rx="8" fill="var(--primary)" />
+            <rect width="68" height="36" rx="8" fill="var(--chart-1)" />
             <text
               x="34"
               y="14"
               textAnchor="middle"
-              fill="var(--primary-foreground)"
+              fill="var(--card)"
               fontSize="10"
             >
               {last.label}
@@ -203,7 +203,7 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
               x="34"
               y="29"
               textAnchor="middle"
-              fill="var(--primary-foreground)"
+              fill="var(--card)"
               fontSize="13"
               fontWeight="700"
             >

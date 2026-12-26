@@ -10,13 +10,21 @@ import { KeyRound } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
+import { Mascot, MascotBubble } from "@/components/student/mascot";
 import { Panel } from "@/components/surface";
 import { getFindMyClassroomsQueryKey, joinClassroom } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
 
 const JOIN_CODE_LENGTH = 6;
 
-export function JoinClassroomCard({ onJoined }: { onJoined?: () => void }) {
+export function JoinClassroomCard({
+  onJoined,
+  welcome = false,
+}: {
+  onJoined?: () => void;
+  /** 아직 수업이 없는 첫 화면. 봄이가 함께 안내한다 */
+  welcome?: boolean;
+}) {
   const queryClient = useQueryClient();
 
   const [code, setCode] = useState("");
@@ -48,8 +56,14 @@ export function JoinClassroomCard({ onJoined }: { onJoined?: () => void }) {
   };
 
   return (
-    <Panel>
-      <span className="inline-grid size-12 place-items-center rounded-lg bg-primary-soft text-primary">
+    <Panel className={welcome ? "relative overflow-hidden lg:min-h-72 lg:content-center" : undefined}>
+      {welcome ? (
+        <div className="flex items-center gap-4 justify-self-center lg:absolute lg:right-12 lg:bottom-4">
+          <MascotBubble>수업 코드를 넣어 주세요!</MascotBubble>
+          <Mascot pose="key" className="w-24 lg:w-56" />
+        </div>
+      ) : null}
+      <span className="inline-grid size-12 place-items-center rounded-full border-2 border-border bg-primary-soft text-primary-deep">
         <KeyRound className="size-6" aria-hidden />
       </span>
 

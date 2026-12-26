@@ -12,8 +12,10 @@ import { KeyRound } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { ClassroomCard } from "@/components/student/classroom-card";
 import { JoinClassroomCard } from "@/components/student/join-classroom-card";
+import { Mascot, MascotBubble, Meadow } from "@/components/student/mascot";
 import { StudentHeader } from "@/components/student/student-header";
 import { LoadError, LoadingState } from "@/components/states";
+import { Panel } from "@/components/surface";
 import { useFindMyClassrooms } from "@/api/generated";
 import { schoolYearLabel } from "@/lib/course-label";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -48,6 +50,8 @@ export default function StudentHomePage() {
     else years.push({ schoolYear: membership.schoolYear, items: [membership] });
   }
 
+  const hasOpenLesson = memberships.some((membership) => membership.openLessonNumber != null);
+
   if (!ready) return null;
 
   return (
@@ -67,14 +71,25 @@ export default function StudentHomePage() {
         ) : classrooms.isError ? (
           <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
         ) : memberships.length === 0 ? (
-          <JoinClassroomCard />
+          <JoinClassroomCard welcome />
         ) : (
           <>
             {joining ? (
               <JoinClassroomCard onJoined={() => setJoining(false)} />
             ) : null}
 
-            <h1 className="text-2xl font-extrabold">내 수업</h1>
+            <Panel className="relative isolate flex min-h-36 items-center justify-between overflow-hidden shadow-none sm:min-h-48">
+              <Meadow className="-z-10" />
+              <h1 className="rounded-md border-2 border-border bg-card px-4 py-1.5 text-3xl font-extrabold sm:px-5 sm:py-2 sm:text-4xl">
+                내 수업
+              </h1>
+              <div className="flex items-center gap-4 self-end sm:mr-6">
+                <MascotBubble className="hidden sm:block">
+                  {hasOpenLesson ? "풀 문제가 있어요!" : "오늘도 반가워요!"}
+                </MascotBubble>
+                <Mascot pose={hasOpenLesson ? "walk" : "jump"} className="-mb-2 w-28 sm:w-36" />
+              </div>
+            </Panel>
 
             {years.map((group) => (
               <section
@@ -83,7 +98,7 @@ export default function StudentHomePage() {
                 className="grid gap-3.5"
               >
                 {group.schoolYear == null ? null : (
-                  <h2 id={`year-${group.schoolYear}`} className="text-xl font-extrabold">
+                  <h2 id={`year-${group.schoolYear}`} className="text-2xl font-extrabold">
                     {schoolYearLabel(group.schoolYear)}
                   </h2>
                 )}

@@ -7,7 +7,7 @@ import Link from "next/link";
 
 import { cn } from "cn";
 
-// 목업처럼 교사는 연보라, 학생은 파랑 배지를 쓴다. 역할이 한눈에 갈린다.
+// 교사는 연보라, 학생은 주색 배지를 쓴다(학생 화면에서는 노랑). 역할이 한눈에 갈린다.
 const BADGE_TONE: Record<string, string> = {
   교사: "bg-accent text-accent-deep",
   학생: "bg-primary-soft text-primary-deep",
@@ -51,7 +51,7 @@ export function Brand({
   );
 
   const classes = cn(
-    "inline-flex items-center gap-2.5 text-lg font-extrabold text-foreground",
+    "inline-flex items-center gap-2.5 text-lg font-extrabold text-foreground storybook:font-display storybook:text-2xl",
     className,
   );
 

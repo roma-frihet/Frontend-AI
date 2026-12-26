@@ -60,7 +60,7 @@ export function QuestionTimer({
           {seconds}초
         </span>
       </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-secondary">
+      <div className="h-4 overflow-hidden rounded-full border-2 border-border bg-secondary">
         <span
           className={cn(
             "block h-full rounded-full transition-[width] duration-200 ease-linear",

@@ -6,6 +6,7 @@
 // 마감 전에 정답을 공개하지 않는다는 규칙과 같은 이유다.
 
 import { ResultBadge } from "@/components/student/result-badge";
+import { MascotNote } from "@/components/student/mascot";
 import { LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { LessonName } from "@/components/lesson-name";
@@ -33,9 +34,11 @@ export function WrongQuestionsTab({ classroomId }: { classroomId: number }) {
   if (questions.length === 0) {
     return (
       <Panel>
-        <p className="text-muted-foreground">
-          아직 틀린 문제가 없어요. 수업이 끝나면 틀린 문제가 여기에 모여요.
-        </p>
+        <MascotNote pose="search">
+          <p className="text-muted-foreground">
+            아직 틀린 문제가 없어요. 수업이 끝나면 틀린 문제가 여기에 모여요.
+          </p>
+        </MascotNote>
       </Panel>
     );
   }
