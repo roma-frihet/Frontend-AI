@@ -14,6 +14,7 @@ import { useStudentToast } from "@/components/student/student-toast";
 import { ErrorText } from "@/components/states";
 import { getFindMyClassroomsQueryKey, joinClassroom } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 const JOIN_CODE_LENGTH = 6;
 
@@ -24,6 +25,12 @@ export function JoinClassroomCard() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // 떠난 화면은 숨은 채 상태가 남는다. 적던 코드와 오류를 다음 학생에게 남기지 않게 숨을 때 지운다.
+  const shown = useResetOnLeave(() => {
+    setCode("");
+    setError(null);
+  });
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -45,6 +52,7 @@ export function JoinClassroomCard() {
         queryKey: getFindMyClassroomsQueryKey(),
       });
     } catch (caught) {
+      if (!shown.current) return;
       // 서버 detail은 학생에게 그대로 보여 줘도 되는 문장이다.
       setError(
         caught instanceof ApiError

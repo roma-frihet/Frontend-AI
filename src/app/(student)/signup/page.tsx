@@ -70,7 +70,7 @@ export default function StudentSignupPage() {
   const [submitting, setSubmitting] = useState(false);
 
   // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생이 처음부터 시작하게 숨을 때 지운다.
-  useResetOnLeave(() => {
+  const shown = useResetOnLeave(() => {
     setStep(1);
     setSchool(null);
     setProfile(EMPTY_PROFILE);
@@ -101,7 +101,7 @@ export default function StudentSignupPage() {
     if (signUpError) {
       // 원인 코드는 화면에 쓰지 않지만, 남겨 두지 않으면 설정 문제를 추적할 길이 없다.
       console.error("signUp 실패", signUpError.code, signUpError.message);
-      setError(signUpMessage(signUpError.code));
+      if (shown.current) setError(signUpMessage(signUpError.code));
       return;
     }
 
@@ -141,6 +141,7 @@ export default function StudentSignupPage() {
     try {
       await signUp();
     } catch (caught) {
+      if (!shown.current) return;
       setError(
         caught instanceof ApiError
           ? caught.message

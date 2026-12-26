@@ -64,7 +64,7 @@ export default function StudentProfilePage() {
   }, [router]);
 
   // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생에게 앞 학생의 학번과 이름이 보이지 않게 숨을 때 지운다.
-  useResetOnLeave(() => {
+  const shown = useResetOnLeave(() => {
     setAccount(null);
     setLoading(true);
     setSchoolName(null);
@@ -90,6 +90,7 @@ export default function StudentProfilePage() {
 
       router.replace("/");
     } catch (caught) {
+      if (!shown.current) return;
       setError(
         caught instanceof ApiError
           ? caught.message

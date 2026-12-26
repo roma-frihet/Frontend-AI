@@ -10,7 +10,10 @@
 
 import { useLayoutEffect, useRef } from "react";
 
-/** reset은 처음 받은 것만 쓴다. state의 setter만 부른다. */
+/**
+ * reset은 처음 받은 것만 쓴다. state의 setter만 부른다.
+ * 돌려주는 ref는 화면이 보이는 동안만 true다. 떠난 뒤에 온 응답이 지운 자리에 다시 적지 않게 확인한다.
+ */
 export function useResetOnLeave(reset: () => void) {
   const resetRef = useRef(reset);
   const shown = useRef(false);
@@ -25,4 +28,6 @@ export function useResetOnLeave(reset: () => void) {
       });
     };
   }, []);
+
+  return shown;
 }

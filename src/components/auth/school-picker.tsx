@@ -64,6 +64,9 @@ export function SchoolPicker({
   // (기억해 둔 학교처럼 value가 나중에 채워져도 카드로 보이게 상태로 들고 있지 않는다.)
   const [searching, setSearching] = useState(false);
 
+  // 다른 학교를 찾다 떠나면 고른 학교가 보이는 처음 모습으로 되돌린다.
+  useResetOnLeave(() => setSearching(false));
+
   if (value && !searching) {
     return (
       <div className="grid gap-2">
@@ -117,7 +120,7 @@ function SchoolSearch({
   const [error, setError] = useState<string | null>(null);
 
   // 떠난 화면은 숨은 채 상태가 남는다. 적다 만 검색어를 다음 사람에게 남기지 않게 숨을 때 지운다.
-  useResetOnLeave(() => {
+  const shown = useResetOnLeave(() => {
     setTyped("");
     setError(null);
   });
@@ -137,8 +140,10 @@ function SchoolSearch({
         officeCode: school.officeCode ?? "",
         schoolCode: school.schoolCode ?? "",
       });
-      onPick(toPicked({ ...school, ...data }, data.id!));
+      // 떠났거나 찾기를 취소한 뒤에 온 응답은 학교를 바꾸지 않는다.
+      if (shown.current) onPick(toPicked({ ...school, ...data }, data.id!));
     } catch (caught) {
+      if (!shown.current) return;
       setError(
         caught instanceof ApiError
           ? caught.status === 404

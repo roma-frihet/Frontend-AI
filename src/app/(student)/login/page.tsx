@@ -60,7 +60,7 @@ export default function StudentLoginPage() {
   }, []);
 
   // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생에게 보이지 않게 숨을 때 지운다. 학교는 남긴다.
-  useResetOnLeave(() => {
+  const shown = useResetOnLeave(() => {
     setGrade("");
     setClassNumber("");
     setSeatNumber("");
@@ -91,6 +91,7 @@ export default function StudentLoginPage() {
       });
 
       if (signInError) {
+        if (!shown.current) return;
         // 관리자가 정지한 계정은 Supabase가 user_banned로 막는다. 정지 사유는 보여 주지 않는다.
         // 그 밖에는 계정 없음과 비밀번호 틀림을 구분해 주지 않는다. 학생에게도 그렇게 보여 준다.
         setError(
@@ -121,6 +122,7 @@ export default function StudentLoginPage() {
 
       router.replace("/");
     } catch (caught) {
+      if (!shown.current) return;
       setError(
         caught instanceof ApiError
           ? caught.message

@@ -28,7 +28,7 @@ export default function TeacherLoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   // 떠난 화면은 숨은 채 상태가 남는다. 다음 사람에게 보이지 않게 숨을 때 지운다.
-  useResetOnLeave(() => {
+  const shown = useResetOnLeave(() => {
     setEmail("");
     setPassword("");
     setError(null);
@@ -47,6 +47,7 @@ export default function TeacherLoginPage() {
       });
 
       if (signInError) {
+        if (!shown.current) return;
         // 관리자가 정지한 계정은 Supabase가 user_banned로 막는다. 정지 사유는 보여 주지 않는다.
         setError(
           signInError.code === "user_banned"
@@ -61,7 +62,7 @@ export default function TeacherLoginPage() {
       // 학생 계정으로 교사 화면에 들어오면 서버가 전부 막는다. 여기서 먼저 막아 준다.
       if (!role && parseStudentLoginEmail(email)) {
         await supabase.auth.signOut();
-        setError("교사 계정이 아니에요. 학생이라면 학생 로그인을 이용해 주세요.");
+        if (shown.current) setError("교사 계정이 아니에요. 학생이라면 학생 로그인을 이용해 주세요.");
         return;
       }
 

@@ -530,3 +530,211 @@ for (const how of ["로그인", "계정 만들기"] as const) {
     await expect(visible("다음 선생님")).toBeVisible();
   });
 }
+
+// --- 떠난 뒤에 온 응답 ---
+
+/** 붙잡은 요청이 나간 것을 보고 화면을 떠난 뒤 응답을 풀어 준다. */
+const answerAfterLeaving = async (page: Page, path: string, submit: () => Promise<void>, leave: () => Promise<void>) => {
+  const held = await holdApi(page, path);
+  await submit();
+  await expect.poll(held.waiting).toBe(1);
+  await leave();
+  const response = page.waitForResponse(`**${path}`);
+  held.release();
+  await response;
+  await page.waitForTimeout(300);
+};
+
+const openByLink = async (page: Page, name: string, url: string) => {
+  await link(page, name).click();
+  await expect(page).toHaveURL(url);
+};
+
+const rejectAuth = (page: Page, kind: "token" | "signup", body: object) =>
+  page.route(`**/auth/v1/${kind}**`, (route) =>
+    route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify(body) }),
+  );
+
+test("학생 로그인을 떠난 뒤 온 실패는 다음 사람에게 보이지 않는다", async ({ page }) => {
+  await openStudentApp(page);
+  await rejectAuth(page, "token", { error: "invalid_grant" });
+  await page.goto("/login");
+  await pickSchool(page);
+  await answerAfterLeaving(
+    page,
+    "/auth/v1/token**",
+    () => submitStudentLogin(page),
+    () => openByLink(page, "회원가입", "/signup"),
+  );
+
+  await openByLink(page, "로그인", "/login");
+  await expectEmptyStudentLogin(page);
+  await expect(page.getByText("학번이나 비밀번호가 맞지 않아요.")).toHaveCount(0);
+});
+
+test("학생 가입을 떠난 뒤 온 실패는 다음 사람에게 보이지 않는다", async ({ page }) => {
+  await openStudentApp(page);
+  await rejectAuth(page, "signup", { code: 422, error_code: "user_already_exists", msg: "exists" });
+  await page.goto("/signup");
+  await pickSchool(page);
+  await button(page, "다음").click();
+  await pickNumber(page);
+  await field(page, "name").fill("김하늘");
+  await button(page, "다음").click();
+  await field(page, "password").fill("test1234");
+  await field(page, "password-again").fill("test1234");
+  await answerAfterLeaving(
+    page,
+    "/auth/v1/signup**",
+    () => button(page, "가입하기").click(),
+    () => openByLink(page, "로그인", "/login"),
+  );
+
+  await openByLink(page, "회원가입", "/signup");
+  await expect(page.getByRole("searchbox", { name: "학교 검색" })).toBeVisible();
+  await expect(page.getByText("이미 가입된 학번이에요.", { exact: false })).toHaveCount(0);
+});
+
+test("이름 저장 화면을 떠난 뒤 온 실패는 다음 학생에게 보이지 않는다", async ({ page }) => {
+  await openStudentApp(page, { [ME]: { profile: null } });
+  const failed = "저장하지 못한 학번이에요.";
+  await page.route("**/api/v1/student-profiles", (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({ status: 409, title: "CONFLICT", detail: failed, code: "SP001" }),
+    }),
+  );
+  await page.goto("/signup");
+  await openLogin(page);
+  await pickSchool(page);
+  await submitStudentLogin(page);
+  await expect(page).toHaveURL("/signup/profile");
+  await field(page, "name").fill("김하늘");
+  await answerAfterLeaving(
+    page,
+    "/api/v1/student-profiles",
+    () => button(page, "저장하고 시작하기").click(),
+    async () => {
+      await page.goBack();
+      await expect(page).toHaveURL("/signup");
+    },
+  );
+
+  await page.goForward();
+  await expect(page).toHaveURL("/signup/profile");
+  await expect(field(page, "name")).toHaveValue("");
+  await expect(page.getByText(failed)).toHaveCount(0);
+});
+
+test("교사 로그인을 떠난 뒤 온 실패는 다음 사람에게 보이지 않는다", async ({ page }) => {
+  await rejectAuth(page, "token", { error: "invalid_grant" });
+  await page.goto("/teacher/login");
+  await answerAfterLeaving(
+    page,
+    "/auth/v1/token**",
+    () => fillTeacherLogin(page, "first@example.com"),
+    () => openByLink(page, "교사 계정 만들기", "/teacher/signup"),
+  );
+
+  await openByLink(page, "로그인", "/teacher/login");
+  await expect(field(page, "email")).toHaveValue("");
+  await expect(page.getByText("이메일이나 비밀번호가 맞지 않아요.")).toHaveCount(0);
+});
+
+for (const [what, status, body, late] of [
+  ["실패", 400, { code: 422, error_code: "user_already_exists", msg: "User already registered" }, "이미 가입한 이메일이에요. 로그인해 주세요."],
+  ["메일 확인 안내", 200, { id: "new-user", aud: "authenticated", email: "first@example.com" }, "메일을 확인해 주세요"],
+] as const) {
+  test(`교사 계정 만들기를 떠난 뒤 온 ${what}는 다음 사람에게 보이지 않는다`, async ({ page }) => {
+    await page.route("**/auth/v1/signup**", (route) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) }),
+    );
+    await page.goto("/teacher/signup");
+    await answerAfterLeaving(
+      page,
+      "/auth/v1/signup**",
+      () => fillTeacherSignup(page, "first@example.com"),
+      () => openByLink(page, "로그인", "/teacher/login"),
+    );
+
+    await openByLink(page, "교사 계정 만들기", "/teacher/signup");
+    await expect(page.getByText(late)).toHaveCount(0);
+    await expect(field(page, "email")).toHaveValue("");
+  });
+}
+
+test("다른 학교를 찾다 떠나면 검색이 닫히고 골라 둔 학교가 보인다", async ({ page }) => {
+  await openStudentApp(page);
+  await page.goto("/login");
+  await pickSchool(page);
+  await button(page, "다른 학교 찾기").click();
+  await page.getByRole("searchbox", { name: "학교 검색" }).fill("다원");
+  await openByLink(page, "회원가입", "/signup");
+  await openByLink(page, "로그인", "/login");
+  await expect(button(page, "다른 학교 찾기")).toBeVisible();
+  await expectEmptyStudentLogin(page);
+});
+
+test("학교를 고르다 떠나면 늦게 온 응답이 학교를 바꾸지 않는다", async ({ page }) => {
+  await openStudentApp(page);
+  await page.goto("/signup");
+  await answerAfterLeaving(
+    page,
+    "/api/v1/schools",
+    () => pickSchool(page),
+    () => openByLink(page, "로그인", "/login"),
+  );
+
+  await openByLink(page, "회원가입", "/signup");
+  await expect(page.getByRole("searchbox", { name: "학교 검색" })).toHaveValue("");
+  await expect(button(page, "다음")).toBeDisabled();
+  await expect(button(page, "다른 학교 찾기")).toHaveCount(0);
+});
+
+test("새로고침해도 마지막에 로그인한 학교가 골라져 있다", async ({ page }) => {
+  await openStudentApp(page);
+  await signInStudent(page);
+  await signOutStudent(page);
+  await page.reload();
+  await expectEmptyStudentLogin(page);
+});
+
+test("수업 코드를 적다 홈을 떠나면 코드와 오류가 남지 않는다", async ({ page }) => {
+  await openStudentApp(page);
+  const wrong = "맞는 수업 코드가 없어요.";
+  await page.route("**/api/v1/classroom-memberships", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 404,
+          contentType: "application/json",
+          body: JSON.stringify({ status: 404, title: "NOT_FOUND", detail: wrong, code: "C001" }),
+        })
+      : route.fallback(),
+  );
+  await signInStudent(page);
+  const comeBack = async () => {
+    await openByLink(page, "마이", "/mypage");
+    await openByLink(page, "홈", "/");
+  };
+
+  await field(page, "join-code").fill("7K3QPA");
+  await button(page, "참여하기").click();
+  await expect(page.getByText(wrong)).toBeVisible();
+  // 틀렸을 때는 고쳐 적을 수 있게 남는다.
+  await expect(field(page, "join-code")).toHaveValue("7K3QPA");
+  await comeBack();
+  await expect(field(page, "join-code")).toHaveValue("");
+  await expect(page.getByText(wrong)).toHaveCount(0);
+
+  await field(page, "join-code").fill("7K3QPA");
+  await answerAfterLeaving(
+    page,
+    "/api/v1/classroom-memberships",
+    () => button(page, "참여하기").click(),
+    () => openByLink(page, "마이", "/mypage"),
+  );
+  await openByLink(page, "홈", "/");
+  await expect(field(page, "join-code")).toHaveValue("");
+  await expect(page.getByText(wrong)).toHaveCount(0);
+});

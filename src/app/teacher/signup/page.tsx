@@ -36,7 +36,7 @@ export default function TeacherSignupPage() {
   const [checkMail, setCheckMail] = useState(false);
 
   // 떠난 화면은 숨은 채 상태가 남는다. 다음 사람에게 보이지 않게 숨을 때 지운다.
-  useResetOnLeave(() => {
+  const shown = useResetOnLeave(() => {
     setEmail("");
     setPassword("");
     setConfirm("");
@@ -73,6 +73,7 @@ export default function TeacherSignupPage() {
       });
 
       if (signUpError) {
+        if (!shown.current) return;
         setError(
           /already|registered|exists/i.test(signUpError.message)
             ? "이미 가입한 이메일이에요. 로그인해 주세요."
@@ -82,7 +83,7 @@ export default function TeacherSignupPage() {
       }
 
       if (!data.session) {
-        setCheckMail(true);
+        if (shown.current) setCheckMail(true);
         return;
       }
 
