@@ -92,6 +92,51 @@ const STUBS = {
   })),
 };
 
+/** 디자인 원본에서 잰 홈 카드 높이 — 인사말, 수업 참여하기, 지금 열린 문제, 최근 정답 확인 */
+const HOME_CARD_HEIGHTS = [123.66, 130.25, 138.5, 152.25];
+
+const REPORT_PATH = "/api/v1/classrooms/2/report";
+
+/** 디자인 원본에 없는 홈의 다른 상태 — 이름, 파일 이름, 기다릴 문구, 바꿀 응답 */
+const HOME_SCENES: [string, string, string | RegExp, Record<string, unknown>][] = [
+  [
+    "열린 문제가 없을 때",
+    "home-no-open",
+    /^지금은 풀 문제가 없어요/,
+    {
+      "/api/v1/classroom-memberships": [{ ...CLASSROOM, openLessonNumber: null }],
+      [REPORT_PATH]: { ...STUBS[REPORT_PATH], openLesson: null },
+    },
+  ],
+  [
+    "공개 전 점수",
+    "home-hidden-score",
+    "최근 차시 정답: 수업 후 공개",
+    {
+      [REPORT_PATH]: {
+        ...STUBS[REPORT_PATH],
+        latestScore: { ...LATEST_SCORE, correctCount: null, classAverageCorrect: null, isScoreVisible: false },
+      },
+    },
+  ],
+  ["반이 없을 때", "home-no-class", "푼 차시가 여기에 쌓여요.", { "/api/v1/classroom-memberships": [] }],
+  [
+    "열린 반이 둘일 때",
+    "home-two-open",
+    "3학년 수학 2반",
+    {
+      "/api/v1/classroom-memberships": [
+        CLASSROOM,
+        { ...CLASSROOM, id: 2, classroomId: 7, subjectName: "수학", classNo: 2, openLessonNumber: 3 },
+      ],
+      "/api/v1/classrooms/7/report": {
+        ...STUBS[REPORT_PATH],
+        openLesson: { lessonNumber: 3, title: "일차방정식", questionCount: 5, phase: "IN_QUESTION", nextIndex: 2 },
+      },
+    },
+  ],
+];
+
 /** 디자인 원본에서 잰 상점 카드 높이 — 미리보기, 색상, 장신구 */
 const SHOP_CARD_HEIGHTS = [220.75, 135, 118.5];
 
@@ -260,9 +305,9 @@ for (const size of [
   test.describe(`${size.width}x${size.height}`, () => {
     test.use({ viewport: size });
 
-    test("헤더와 하단 탭이 디자인의 치수와 같다", async ({ page }, testInfo) => {
+    test("헤더와 하단 탭이 디자인의 치수와 같다", async ({ page }) => {
       await open(page, "/");
-      await expect(page.getByRole("link", { name: /3학년 과학 5반/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
 
       // 디자인 원본에서 잰 값. 헤더 52px, 아이콘 버튼 36px, 하단 탭 71.5px(위 선 포함).
       const header = page.locator("header:visible");
@@ -280,9 +325,74 @@ for (const size of [
       // 교사 화면의 antialiased를 물려받으면 작은 글자가 디자인보다 가늘어진다.
       await expect(nav.getByText("홈")).toHaveCSS("-webkit-font-smoothing", "auto");
       await expect(nav.getByRole("link", { name: "수업" })).toHaveCSS("color", "rgb(141, 132, 119)");
+    });
+
+    test("홈", async ({ page }, testInfo) => {
+      await open(page, "/");
+      const solve = page.getByRole("button", { name: "문제 풀기" });
+      await expect(solve).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("김하늘 학생!");
+
+      // 디자인 원본에서 잰 값. 카드 네 장, 카드 사이 10px, 좌우 8px.
+      const cards = page.locator("main:visible .shadow-st-card");
+      await expect(cards).toHaveCount(4);
+      const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await cards.nth(i).boundingBox())!));
+      expect(boxes[0].y).toBe(68);
+      for (const [index, box] of boxes.entries()) {
+        expect([box.x, box.width]).toEqual([8, size.width - 16]);
+        expect(box.height).toBeCloseTo(HOME_CARD_HEIGHTS[index], 0);
+        if (index > 0) {
+          const above = boxes[index - 1];
+          expect(box.y - above.y - above.height).toBeCloseTo(10, 1);
+        }
+      }
+
+      const bubble = page.getByTestId("greeting-bubble");
+      await expect(bubble).toBeInViewport({ ratio: 1 });
+      await expect(bubble).toHaveCSS("font-size", "11px");
+      expect((await bubble.boundingBox())!.y).toBeLessThan(boxes[0].y);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "19px");
+      await expect(page.getByText("120P", { exact: true })).toHaveCSS("font-size", "13px");
+      for (const title of await page.getByRole("heading", { level: 2 }).all()) {
+        await expect(title).toHaveCSS("font-size", "17px");
+      }
+      const mascot = (await page.getByTestId("mascot").boundingBox())!;
+      expect([mascot.width, mascot.height]).toEqual([104, 96]);
+
+      await expectField(page.getByLabel("수업 코드"));
+      await expect(page.getByLabel("수업 코드")).toHaveCSS("font-size", "15px");
+      await expectGreenButton(page.getByRole("button", { name: "참여하기" }), 44, "12px");
+      await expectGreenButton(solve, 46, "13px");
+      expect((await page.getByTestId("recent-score-bar").boundingBox())!.height).toBe(10);
 
       await shoot(page, testInfo, "home");
     });
+
+    test("홈: 꾸민 마스코트", async ({ page }, testInfo) => {
+      await open(page, "/shop");
+      for (const name of ["민트", "둥근 안경", "새싹 스카프"]) {
+        await page.getByRole("button", { name }).click();
+      }
+      await page.getByRole("navigation", { name: "학생 메뉴" }).getByRole("link", { name: "홈" }).click();
+      await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
+      await expect(page.getByTestId("mascot-ribbon").filter({ visible: true })).toHaveCount(1);
+      // 상점에서 띄운 토스트가 사라진 뒤에 찍는다.
+      await expect(page.getByText("장신구를 미리 착용해 봤어요!")).toHaveCount(0);
+      await shoot(page, testInfo, "home-dressed");
+    });
+
+    for (const [name, scene, text, changed] of HOME_SCENES) {
+      test(`홈: ${name}`, async ({ page }, testInfo) => {
+        await open(page, "/", { ...STUBS, ...changed });
+        await expect(page.getByText(text)).toBeVisible();
+        await expect(page.getByText("불러오는 중…")).toHaveCount(0);
+        const { content, box } = await page
+          .locator("main:visible")
+          .evaluate((el) => ({ content: el.scrollWidth, box: el.clientWidth }));
+        expect(content).toBeLessThanOrEqual(box);
+        await shoot(page, testInfo, scene);
+      });
+    }
 
     test("로그인 화면의 로고 줄도 헤더와 같은 자리에 온다", async ({ page }, testInfo) => {
       await open(page, "/login");
@@ -537,7 +647,7 @@ for (const size of [
 
     test("토스트가 하단 탭 위에 검은 알약으로 뜬다", async ({ page }, testInfo) => {
       await open(page, "/");
-      await expect(page.getByRole("link", { name: /3학년 과학 5반/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
       await page.getByRole("button", { name: "알림" }).click();
 
       const toast = page.getByRole("status").filter({ hasText: "6차시 새 문제가 열렸어요!" });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { MEMBERSHIPS, MULTI_YEAR_MEMBERSHIPS, REPORT, SCHOOL_STUBS, pickSchool, mockApi, mockSupabaseAuth } from "./fixtures";
+import { MEMBERSHIPS, MULTI_YEAR_MEMBERSHIPS, REPORT, SCHOOL_STUBS, pickSchool, mockApi, mockSupabaseAuth, signInCookie } from "./fixtures";
 
 // 로그인 화면을 거쳐 세션을 만든 뒤 홈으로 간다. 세션은 브라우저 쿠키에 남는다.
 const signIn = async (page: Page) => {
@@ -34,6 +34,20 @@ const signInToClassroom = async (page: Page, path = "/classrooms/2") => {
   await page.goto(path);
 };
 
+/** 하단 탭 위에 뜨는 짧은 알림 */
+const expectToast = (page: Page, message: string) =>
+  expect(page.getByRole("status").filter({ hasText: message })).toHaveCSS("opacity", "1");
+
+/** 수업 참여 요청의 본문을 모은다. 응답은 mockApi가 준다. */
+const joinRequests = (page: Page) => {
+  const bodies: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/api/v1/classroom-memberships"))
+      bodies.push(request.postDataJSON());
+  });
+  return bodies;
+};
+
 const PROFILE = {
   profile: {
     schoolId: 1,
@@ -53,10 +67,13 @@ test("아직 반이 없으면 수업 참여가 먼저 나온다", async ({ page 
     "/api/v1/classroom-memberships": [],
   });
 
+  const joins = joinRequests(page);
   await signIn(page);
 
   await expect(page.getByRole("heading", { name: "수업 참여하기" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "참여하기", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "참여하기", exact: true }).click();
+  await expectToast(page, "수업 코드 6자리를 입력해 주세요.");
+  expect(joins).toEqual([]);
 });
 
 test("코드는 6자리를 다 채워야 참여할 수 있다", async ({ page }) => {
@@ -65,16 +82,22 @@ test("코드는 6자리를 다 채워야 참여할 수 있다", async ({ page })
     ...SCHOOL_STUBS,
     "/api/v1/student-profiles/me": PROFILE,
     "/api/v1/classroom-memberships": [],
+    "POST /api/v1/classroom-memberships": MEMBERSHIPS[0],
   });
 
+  const joins = joinRequests(page);
   await signIn(page);
 
   const connect = page.getByRole("button", { name: "참여하기", exact: true });
   await page.getByLabel("수업 코드").fill("KJW76");
-  await expect(connect).toBeDisabled();
+  await connect.click();
+  await expectToast(page, "수업 코드 6자리를 입력해 주세요.");
+  expect(joins).toEqual([]);
 
   await page.getByLabel("수업 코드").fill("KJW76K");
-  await expect(connect).toBeEnabled();
+  await connect.click();
+  await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
+  expect(joins).toEqual([{ joinCode: "KJW76K" }]);
 });
 
 test("반이 있으면 리포트와 탭이 보인다", async ({ page }) => {
@@ -514,20 +537,22 @@ test("카드를 누르면 반 화면으로 간다", async ({ page }) => {
   await expect(page).toHaveURL(/\/classrooms\/2$/);
 });
 
-test("반이 하나여도 홈은 카드 목록이다", async ({ page }) => {
+test("반이 하나여도 홈에는 반 목록이 없고 참여 카드가 늘 보인다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, CLASSROOM_STUBS);
 
   await signIn(page);
 
-  await expect(page.getByRole("heading", { name: "2026학년도", level: 2 })).toBeVisible();
-  await expect(page.getByRole("link", { name: /3학년 과학/ })).toBeVisible();
+  // 점수까지 다 받은 뒤에 본다.
+  await expect(page.getByText("최근 차시 정답: 1 / 2문제")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /학년도/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /3학년 과학/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "문제 풀기" })).toHaveCount(0);
-  // 반이 있으면 위쪽에 수업 참여하기 버튼이 보인다.
-  await expect(page.getByRole("button", { name: "수업 참여하기" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "수업 참여하기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "참여하기", exact: true })).toBeVisible();
 });
 
-test("수업 참여하기로 합류하면 목록에 새 카드가 나타난다", async ({ page }) => {
+test("수업 참여하기로 합류하면 수업 탭 목록에 새 카드가 나타난다", async ({ page }) => {
   await mockSupabaseAuth(page);
   let joined = false;
   await mockApi(page, CLASSROOM_STUBS);
@@ -545,12 +570,17 @@ test("수업 참여하기로 합류하면 목록에 새 카드가 나타난다",
   });
 
   await signIn(page);
+  await studentNav(page).getByRole("link", { name: "수업", exact: true }).click();
+  await expect(page.getByText("내 학급")).toBeVisible();
   await expect(page.getByRole("link", { name: /3학년 수학/ })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "수업 참여하기" }).click();
-  await page.getByLabel("수업 코드").fill("KJW76K");
+  await studentNav(page).getByRole("link", { name: "홈", exact: true }).click();
+  await page.getByLabel("수업 코드").fill("kjw76k");
   await page.getByRole("button", { name: "참여하기", exact: true }).click();
+  await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
+  await expect(page.getByLabel("수업 코드")).toHaveValue("");
 
+  await studentNav(page).getByRole("link", { name: "수업", exact: true }).click();
   await expect(page.getByRole("link", { name: /3학년 수학/ })).toBeVisible();
 });
 
@@ -773,4 +803,253 @@ test("최근 정답 확인은 공개된 점수만 숫자로 보여 준다", asyn
   await expect(card).toContainText("반 평균: 수업 후 공개");
   await expect(card).not.toContainText("%");
   await expect(card).not.toContainText("잘했어요");
+});
+
+/** 6차시가 열린 반 하나. 디자인 원본의 홈과 같은 자료다. */
+const HOME_STUBS = {
+  ...SIX_STUBS,
+  "/api/v1/classroom-memberships": [{ ...MEMBERSHIPS[0], openLessonNumber: 6 }],
+};
+const openHome = async (page: Page, stubs: Record<string, unknown> = HOME_STUBS) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, stubs);
+  await signInCookie(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: /학생!/ })).toBeVisible();
+};
+const homeReport = (report: object) => ({ ...HOME_STUBS, "/api/v1/classrooms/2/report": report });
+
+const openCard = (page: Page) => page.getByRole("region", { name: "지금 열린 문제" });
+const scoreCard = (page: Page) => page.getByRole("region", { name: "최근 정답 확인" });
+const scoreBar = (page: Page) => scoreCard(page).getByTestId("recent-score-bar").locator("div");
+const SERVER_ERROR = {
+  status: 500,
+  contentType: "application/json",
+  body: JSON.stringify({ status: 500, title: "Error", detail: "잠시 문제가 생겼어요.", code: "SV001" }),
+};
+
+test("홈에 인사말과 카드 네 개가 순서대로 보인다", async ({ page }, testInfo) => {
+  await openHome(page);
+
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("김하늘 학생!");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    /수업 참여하기$/,
+    /지금 열린 문제$/,
+    /최근 정답 확인$/,
+  ]);
+  await expect(page.locator("main:visible .shadow-st-card")).toHaveCount(4);
+  await expect(page.getByText("120P", { exact: true })).toBeVisible();
+  await expect(scoreCard(page)).toContainText("최근 차시 정답: 5 / 5문제");
+  await page.screenshot({ path: testInfo.outputPath("evidence-06-홈.png") });
+});
+
+test("홈에서 열린 차시의 문제 풀기를 누르면 그 차시로 간다", async ({ page }) => {
+  await openHome(page);
+
+  await expect(openCard(page)).toContainText("6차시 | 식물의 호흡");
+  // 반이 하나면 어느 반인지 적지 않는다.
+  await expect(openCard(page)).not.toContainText("3학년 과학 5반");
+  await openCard(page).getByRole("button", { name: "문제 풀기" }).click();
+  await expect(page).toHaveURL("/lessons/2/6");
+});
+
+test("열린 반이 둘이면 반 이름과 함께 묶음 두 개가 보인다", async ({ page }) => {
+  await openHome(page, {
+    ...HOME_STUBS,
+    "/api/v1/classroom-memberships": [
+      { ...MEMBERSHIPS[0], openLessonNumber: 6 },
+      // 반 번호는 음수일 수도 있고, 지난 학년도 반도 열려 있을 수 있다.
+      { ...MEMBERSHIPS[0], id: 2, classroomId: -7, schoolYear: 2025, subjectName: "수학", classNo: 2, openLessonNumber: 3 },
+    ],
+    "/api/v1/classrooms/-7/report": {
+      ...REPORT,
+      openLesson: { ...REPORT.openLesson, lessonNumber: 3, title: "일차방정식" },
+    },
+  });
+
+  const items = openCard(page).getByRole("listitem");
+  await expect(items).toHaveText([
+    "3학년 과학 5반6차시 | 식물의 호흡진행 중문제 풀기",
+    "3학년 수학 2반3차시 | 일차방정식진행 중문제 풀기",
+  ]);
+  await items.nth(1).getByRole("button", { name: "문제 풀기" }).click();
+  await expect(page).toHaveURL("/lessons/-7/3");
+});
+
+test("풀던 차시는 이어서 풀기, 다 푼 차시는 다 풀었어요로 보인다", async ({ page }) => {
+  await openHome(page, {
+    ...HOME_STUBS,
+    "/api/v1/classroom-memberships": [
+      { ...MEMBERSHIPS[0], openLessonNumber: 6 },
+      { ...MEMBERSHIPS[0], id: 2, classroomId: 7, subjectName: "수학", openLessonNumber: 1 },
+    ],
+    "/api/v1/classrooms/2/report": {
+      ...SIX_REPORT,
+      openLesson: { ...SIX_REPORT.openLesson, phase: "IN_QUESTION", nextIndex: 2 },
+    },
+    "/api/v1/classrooms/7/report": {
+      ...REPORT,
+      openLesson: { ...REPORT.openLesson, phase: "DONE", nextIndex: 2 },
+    },
+  });
+
+  const items = openCard(page).getByRole("listitem");
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(1)).toContainText("다 풀었어요.");
+  await expect(items.nth(1).getByRole("button")).toHaveCount(0);
+  await expect(openCard(page).getByRole("button", { name: "문제 풀기" })).toHaveCount(0);
+  await items.nth(0).getByRole("button", { name: "이어서 풀기" }).click();
+  await expect(page).toHaveURL("/lessons/2/6");
+});
+
+test("열린 차시가 없거나 방금 닫혔으면 풀 문제가 없다고 알려 준다", async ({ page }) => {
+  const empty = "지금은 풀 문제가 없어요. 선생님이 열어 주면 여기에 보여요.";
+  await openHome(page, { ...HOME_STUBS, "/api/v1/classroom-memberships": MEMBERSHIPS });
+  await expect(openCard(page)).toContainText(empty);
+
+  // 반 목록을 받은 뒤 선생님이 차시를 닫았다.
+  await mockApi(page, homeReport({ ...SIX_REPORT, openLesson: null }));
+  await page.reload();
+  await expect(openCard(page)).toContainText(empty);
+  await expect(openCard(page).getByRole("button")).toHaveCount(0);
+});
+
+test("공개된 점수가 80% 이상이면 칭찬이 보이고 미만이면 없다", async ({ page }) => {
+  const latest = (correctCount: number) =>
+    homeReport({ ...SIX_REPORT, latestScore: { ...SIX_REPORT.latestScore, correctCount } });
+  await openHome(page, latest(4));
+  await expect(scoreCard(page)).toContainText("최근 차시 정답: 4 / 5문제");
+  await expect(scoreCard(page)).toContainText("80%");
+  await expect(scoreCard(page)).toContainText("오늘의 학습도 참 잘했어요! 👍");
+
+  await mockApi(page, latest(3));
+  await page.reload();
+  await expect(scoreCard(page)).toContainText("최근 차시 정답: 3 / 5문제");
+  await expect(scoreCard(page)).toContainText("60%");
+  await expect(scoreCard(page)).not.toContainText("잘했어요");
+});
+
+test("공개 전 점수는 수업 후 공개로 보이고 막대와 %가 없다", async ({ page }) => {
+  // 서버가 실수로 숫자를 함께 보내도 새지 않아야 한다.
+  const leaked = { ...HIDDEN_SCORE, lessonNumber: 5, correctCount: 5, questionCount: 5, classAverageCorrect: 3.6 };
+  await openHome(page, homeReport({ ...SIX_REPORT, latestScore: leaked }));
+
+  await expect(scoreCard(page)).toContainText("최근 차시 정답: 수업 후 공개");
+  await expect(scoreCard(page)).toContainText("반 평균: 수업 후 공개");
+  await expect(scoreCard(page)).not.toContainText(/%|잘했어요|\d/);
+  await expect(scoreBar(page)).toHaveCSS("width", "0px");
+
+  // 지금 열려 있고 아직 풀지 않은 차시
+  await mockApi(page, homeReport({ ...SIX_REPORT, latestScore: { ...leaked, lessonNumber: 6 } }));
+  await page.reload();
+  await expect(scoreCard(page)).toContainText("최근 차시 정답: 풀 차례");
+  await expect(scoreCard(page)).toContainText("반 평균: –");
+  await expect(scoreCard(page)).not.toContainText(/%|잘했어요|\d/);
+  await expect(scoreBar(page)).toHaveCSS("width", "0px");
+});
+
+test("가장 최근 학년도의 점수만 쓴다", async ({ page }) => {
+  const noScore = { ...REPORT, openLesson: null, latestScore: null, scores: [] };
+  const stubs = {
+    ...HOME_STUBS,
+    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS.map((item) => ({ ...item, openLessonNumber: null })),
+    "/api/v1/classrooms/2/report": noScore,
+    "/api/v1/classrooms/7/report": noScore,
+    "/api/v1/classrooms/9/report": SIX_REPORT,
+  };
+  await openHome(page, stubs);
+  await expect(scoreCard(page)).toContainText("푼 차시가 여기에 쌓여요.");
+  await expect(scoreCard(page)).not.toContainText("최근 차시 정답");
+
+  // 같은 학년도 안에서는 점수가 있는 첫 반을 쓴다.
+  await mockApi(page, { ...stubs, "/api/v1/classrooms/7/report": { ...REPORT, openLesson: null } });
+  await page.reload();
+  await expect(scoreCard(page)).toContainText("최근 차시 정답: 1 / 2문제");
+});
+
+test("수업 코드가 비었거나 짧으면 토스트로 알려 주고 요청하지 않는다", async ({ page }) => {
+  await openHome(page);
+  const joins = joinRequests(page);
+  const code = page.getByLabel("수업 코드");
+
+  for (const value of ["", "KJW76", "      "]) {
+    await code.fill(value);
+    await code.press("Enter");
+    await expectToast(page, "수업 코드 6자리를 입력해 주세요.");
+    // 지난 알림이 사라진 뒤 다음 값을 넣는다.
+    await expect(page.getByText("수업 코드 6자리를 입력해 주세요.")).toHaveCount(0, { timeout: 4000 });
+  }
+  expect(joins).toEqual([]);
+});
+
+test("참여하지 못하면 서버 안내가 화면에 남는다", async ({ page }, testInfo) => {
+  await openHome(page);
+  await page.route("**/api/v1/classroom-memberships", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 404,
+          contentType: "application/json",
+          body: JSON.stringify({ status: 404, title: "Not Found", detail: "수업 코드를 다시 확인해 주세요.", code: "CL002" }),
+        })
+      : route.fallback(),
+  );
+  await page.getByLabel("수업 코드").fill("KJW76K");
+  await page.getByRole("button", { name: "참여하기", exact: true }).click();
+
+  const alert = page.locator("main:visible").getByRole("alert");
+  await expect(alert).toHaveText("수업 코드를 다시 확인해 주세요.");
+  await expect(page.getByLabel("수업 코드")).toHaveValue("KJW76K");
+  await expect(page.getByText(/수업에 참여했어요/)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-07-참여-오류.png") });
+});
+
+test("상점에서 고른 색과 장신구가 홈 마스코트에 보인다", async ({ page }, testInfo) => {
+  await openHome(page);
+  await studentNav(page).getByRole("link", { name: "상점", exact: true }).click();
+  await page.getByRole("button", { name: "민트" }).click();
+  await page.getByRole("button", { name: "둥근 안경" }).click();
+  await page.getByRole("button", { name: "새싹 스카프" }).click();
+  await studentNav(page).getByRole("link", { name: "홈", exact: true }).click();
+  await expect(page).toHaveURL("/");
+
+  const seen = (testId: string) => page.getByTestId(testId).filter({ visible: true });
+  await expect(seen("mascot")).toHaveCount(1);
+  await expect(seen("mascot-body")).toHaveCount(3);
+  for (const part of await seen("mascot-body").all()) await expect(part).toHaveCSS("fill", "rgb(185, 234, 213)");
+  await expect(seen("mascot-glasses")).toHaveCount(1);
+  await expect(seen("mascot-ribbon")).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath("evidence-08-꾸민-홈.png") });
+
+  await page.reload();
+  await expect(seen("mascot-body").first()).toHaveCSS("fill", "rgb(255, 217, 66)");
+  await expect(seen("mascot-glasses")).toHaveCount(0);
+});
+
+test("반 목록이나 리포트를 못 받으면 홈에서 다시 불러올 수 있다", async ({ page }) => {
+  let broken = "classrooms/2/report";
+  await mockSupabaseAuth(page);
+  await mockApi(page, HOME_STUBS);
+  await page.route("**/api/v1/**", (route) =>
+    broken && route.request().url().endsWith(broken) ? route.fulfill(SERVER_ERROR) : route.fallback(),
+  );
+  await signInCookie(page);
+  await page.goto("/");
+
+  // 실패가 "풀 문제가 없어요"나 "푼 차시가 쌓여요"로 보이면 안 된다.
+  await expect(openCard(page).getByRole("alert")).toHaveText("잠시 문제가 생겼어요.");
+  await expect(scoreCard(page).getByRole("alert")).toHaveText("잠시 문제가 생겼어요.");
+  await expect(page.getByText(/풀 문제가 없어요|여기에 쌓여요/)).toHaveCount(0);
+  broken = "";
+  await openCard(page).getByRole("button", { name: "다시 불러오기" }).click();
+  await expect(openCard(page).getByRole("button", { name: "문제 풀기" })).toBeVisible();
+  await expect(scoreCard(page)).toContainText("5 / 5문제");
+
+  broken = "classroom-memberships";
+  await page.reload();
+  const retry = page.getByRole("button", { name: "다시 불러오기" });
+  await expect(retry).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([/수업 참여하기$/]);
+  broken = "";
+  await retry.click();
+  await expect(openCard(page).getByRole("button", { name: "문제 풀기" })).toBeVisible();
 });

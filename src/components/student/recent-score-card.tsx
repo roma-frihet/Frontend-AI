@@ -19,9 +19,12 @@ import type {
 export function RecentScoreCard({
   score,
   openLesson,
+  notice,
 }: {
   score?: StudentReportResponseScore | null;
   openLesson?: StudentReportResponseOpenLesson | null;
+  /** 아직 읽지 못했을 때 점수 대신 보일 안내 */
+  notice?: React.ReactNode;
 }) {
   const titleId = useId();
 
@@ -30,7 +33,9 @@ export function RecentScoreCard({
       <StudentCardTitle id={titleId} icon="🎯">
         최근 정답 확인
       </StudentCardTitle>
-      {score ? (
+      {notice ? (
+        <div className="mt-1">{notice}</div>
+      ) : score ? (
         <ScoreSummary score={score} openLesson={openLesson} />
       ) : (
         <p className="st-text-12-5 mt-1 text-st-ink-muted">푼 차시가 여기에 쌓여요.</p>

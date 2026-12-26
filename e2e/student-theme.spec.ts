@@ -204,7 +204,7 @@ test("알림을 누르면 열린 차시를 토스트로 알려 준다", async ({
     "/api/v1/classroom-memberships": [{ ...MEMBERSHIPS[0], openLessonNumber: 6 }],
   });
   // 반 목록을 다 받은 뒤에 눌러야 한다.
-  await expect(page.getByRole("link", { name: /3학년 과학 5반/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
   await page.getByRole("button", { name: "알림" }).click();
 
   const toast = column(page).locator("> [role=status]");
@@ -221,7 +221,7 @@ test("알림을 누르면 열린 차시를 토스트로 알려 준다", async ({
 
 test("열린 차시가 없으면 새 알림이 없다고 알려 준다", async ({ page }) => {
   await openAsStudent(page, "/");
-  await expect(page.getByRole("link", { name: /3학년 과학 5반/ })).toBeVisible();
+  await expect(page.getByText(/^지금은 풀 문제가 없어요/)).toBeVisible();
   await page.getByRole("button", { name: "알림" }).click();
 
   await expect(page.getByRole("status").filter({ hasText: "새 알림이 없어요." })).toHaveCSS(

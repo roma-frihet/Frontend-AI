@@ -1,56 +1,54 @@
 "use client";
 
-// 학생 홈. 역할 선택 화면 없이 `/`가 곧 학생의 홈이고, 내 반 목록이다.
+// 학생 홈. 역할 선택 화면 없이 `/`가 곧 학생의 홈이다.
 //
-// 반은 학년도 칸으로 묶어 보여 주고, 누르면 반 화면(`/classrooms/[id]`)에서 리포트를 본다.
-// 아직 어느 반에도 들어가지 않았으면 수업 코드 입력이 먼저다.
+// 인사말, 수업 참여하기, 지금 열린 문제, 최근 정답 확인만 둔다. 반 목록은 수업 탭에 있다.
 
-import { useState } from "react";
-import { KeyRound } from "lucide-react";
-
-import { AppButton } from "@/components/app-button";
-import { ClassroomList } from "@/components/student/classroom-list";
+import { GreetingCard } from "@/components/student/greeting-card";
 import { JoinClassroomCard } from "@/components/student/join-classroom-card";
+import { OpenLessonCard } from "@/components/student/open-lesson-card";
+import { RecentScoreCard } from "@/components/student/recent-score-card";
+import { StudentCard } from "@/components/student/student-card";
 import { StudentScreen } from "@/components/student/student-screen";
+import { useHomeReports, type ReportsProblem } from "@/components/student/use-home-reports";
 import { useStudentReady } from "@/components/student/use-student-ready";
 import { LoadError, LoadingState } from "@/components/states";
 import { useFindMyClassrooms } from "@/api/generated";
 
 export default function StudentHomePage() {
   const ready = useStudentReady();
-  const [joining, setJoining] = useState(false);
-
   const classrooms = useFindMyClassrooms({ query: { enabled: ready } });
-  const memberships = classrooms.data?.data ?? [];
+  const reports = useHomeReports(classrooms.data?.data ?? [], ready);
 
   if (!ready) return null;
 
   return (
     <StudentScreen tab="home">
-      {classrooms.isPending ? (
-        <LoadingState />
-      ) : classrooms.isError ? (
-        <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
-      ) : memberships.length === 0 ? (
-        <JoinClassroomCard />
+      <GreetingCard />
+      <JoinClassroomCard />
+      {classrooms.isError ? (
+        <StudentCard>
+          <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
+        </StudentCard>
       ) : (
         <>
-          <AppButton
-            variant="outline"
-            className="self-end"
-            onClick={() => setJoining((open) => !open)}
-          >
-            <KeyRound className="size-4" aria-hidden />
-            수업 참여하기
-          </AppButton>
-
-          {joining ? (
-            <JoinClassroomCard onJoined={() => setJoining(false)} />
-          ) : null}
-
-          <ClassroomList memberships={memberships} />
+          <OpenLessonCard
+            lessons={reports.openLessons}
+            notice={problemNotice(classrooms.isPending ? "loading" : reports.openProblem)}
+          />
+          <RecentScoreCard
+            score={reports.recentReport?.latestScore}
+            openLesson={reports.recentReport?.openLesson}
+            notice={problemNotice(classrooms.isPending ? "loading" : reports.recentProblem)}
+          />
         </>
       )}
     </StudentScreen>
   );
+}
+
+function problemNotice(problem: ReportsProblem) {
+  if (!problem) return null;
+  if (problem === "loading") return <LoadingState className="st-text-14 text-st-ink-muted" />;
+  return <LoadError error={problem.error} onRetry={problem.retry} />;
 }

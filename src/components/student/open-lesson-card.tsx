@@ -2,6 +2,7 @@
 
 // "지금 열린 문제" 카드. 열린 차시마다 한 묶음씩 보이고, 풀 차례면 바로 풀러 가는 버튼이 있다.
 
+import { useId } from "react";
 import { useRouter } from "next/navigation";
 
 import { StudentButton } from "@/components/student/student-button";
@@ -18,17 +19,29 @@ export type OpenLesson = {
   phase?: StudentReportResponseOpenLessonPhase;
 };
 
-export function OpenLessonCard({ lessons }: { lessons: OpenLesson[] }) {
+export function OpenLessonCard({
+  lessons,
+  notice,
+}: {
+  lessons: OpenLesson[];
+  /** 아직 다 읽지 못했을 때의 안내. 있으면 "풀 문제가 없어요"라고 하지 않는다. */
+  notice?: React.ReactNode;
+}) {
   const router = useRouter();
+  const titleId = useId();
 
   return (
-    <StudentCard>
-      <StudentCardTitle icon="✏️">지금 열린 문제</StudentCardTitle>
+    <StudentCard as="section" aria-labelledby={titleId}>
+      <StudentCardTitle id={titleId} icon="✏️">
+        지금 열린 문제
+      </StudentCardTitle>
 
       {lessons.length === 0 ? (
-        <p className="st-text-12-5 mt-1 text-st-ink-muted">
-          지금은 풀 문제가 없어요. 선생님이 열어 주면 여기에 보여요.
-        </p>
+        notice ? null : (
+          <p className="st-text-12-5 mt-1 text-st-ink-muted">
+            지금은 풀 문제가 없어요. 선생님이 열어 주면 여기에 보여요.
+          </p>
+        )
       ) : (
         <ul className="divide-y divide-st-divider">
           {lessons.map((lesson) => (
@@ -59,6 +72,7 @@ export function OpenLessonCard({ lessons }: { lessons: OpenLesson[] }) {
           ))}
         </ul>
       )}
+      {notice ? <div className="mt-1">{notice}</div> : null}
     </StudentCard>
   );
 }
