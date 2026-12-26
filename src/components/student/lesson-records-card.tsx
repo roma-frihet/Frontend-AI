@@ -67,6 +67,7 @@ export function LessonRecordsCard({
                     </span>
                     <Link
                       href={`/lessons/${classroomId}/${number}`}
+                      aria-label={`${number}차시 진행 중`}
                       className="st-text-11 rounded-full bg-st-sprout px-2.5 py-1 font-bold whitespace-nowrap text-white"
                     >
                       진행 중

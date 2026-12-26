@@ -2,6 +2,8 @@
 
 // 상점 — 마스코트의 색과 장신구를 바로 입혀 본다. 포인트는 쓰지 않고 저장도 하지 않는다.
 
+import { useId } from "react";
+
 import { Mascot } from "@/components/student/mascot";
 import {
   useMascot,
@@ -31,6 +33,8 @@ export default function ShopPage() {
   const ready = useStudentReady();
   const showToast = useStudentToast();
   const mascot = useMascot();
+  const colorTitleId = useId();
+  const accessoryTitleId = useId();
 
   if (!ready) return null;
 
@@ -53,10 +57,10 @@ export default function ShopPage() {
       </StudentCard>
 
       <StudentCard>
-        <StudentCardTitle size={15} className="mb-2.5">
+        <StudentCardTitle id={colorTitleId} size={15} className="mb-2.5">
           캐릭터 색상
         </StudentCardTitle>
-        <div className="grid grid-cols-4 gap-2">
+        <div role="group" aria-labelledby={colorTitleId} className="grid grid-cols-4 gap-2">
           {COLORS.map((color) => (
             <OptionButton
               key={color.id}
@@ -78,10 +82,10 @@ export default function ShopPage() {
       </StudentCard>
 
       <StudentCard>
-        <StudentCardTitle size={15} className="mb-2.5">
+        <StudentCardTitle id={accessoryTitleId} size={15} className="mb-2.5">
           장신구
         </StudentCardTitle>
-        <div className="grid grid-cols-2 gap-2">
+        <div role="group" aria-labelledby={accessoryTitleId} className="grid grid-cols-2 gap-2">
           {ACCESSORIES.map((item) => (
             <OptionButton
               key={item.id}

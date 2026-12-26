@@ -10,7 +10,7 @@ import { useState } from "react";
 import { BackLink } from "@/components/back-link";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ResultBadge } from "@/components/student/result-badge";
-import { LoadingState } from "@/components/states";
+import { LoadError, LoadingState } from "@/components/states";
 import { StudentCard, studentCardClass } from "@/components/student/student-card";
 import { useFindMyLessonResult, useFindMyLessons } from "@/api/generated";
 import { cn } from "cn";
@@ -37,6 +37,14 @@ export function PastLessonsTab({ classroomId }: { classroomId: number }) {
     return (
       <StudentCard>
         <LoadingState className="st-text-14 text-st-ink-muted" />
+      </StudentCard>
+    );
+  }
+
+  if (lessons.isLoadingError) {
+    return (
+      <StudentCard>
+        <LoadError error={lessons.error} onRetry={() => void lessons.refetch()} />
       </StudentCard>
     );
   }
@@ -112,6 +120,10 @@ function LessonResult({
         <StudentCard>
           <LoadingState className="st-text-14 text-st-ink-muted" />
         </StudentCard>
+      ) : result.isLoadingError ? (
+        <StudentCard>
+          <LoadError error={result.error} onRetry={() => void result.refetch()} />
+        </StudentCard>
       ) : (
         <ul className="grid gap-2.5">
           {data?.questions?.map((question, index) => (
@@ -158,6 +170,7 @@ function LessonResult({
                           )}
                         >
                           {option.content}
+                          {answer ? <span className="sr-only">정답</span> : null}
                           {mine ? (
                             <span className="st-text-12-5 shrink-0 font-medium">내가 고른 답</span>
                           ) : null}

@@ -30,18 +30,24 @@ function MyClassrooms() {
 
   if (!ready) return null;
 
+  // 반을 보여 줄 때는 ClassroomView와 ClassroomList가 저마다 제목을 그린다.
+  const hiddenTitle = <h1 className="sr-only">내 수업</h1>;
+
   return (
     <StudentScreen tab="class">
       {classrooms.isPending ? (
         <StudentCard>
+          {hiddenTitle}
           <LoadingState className="st-text-14 text-st-ink-muted" />
         </StudentCard>
       ) : classrooms.isError ? (
         <StudentCard>
+          {hiddenTitle}
           <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
         </StudentCard>
       ) : memberships.length === 0 ? (
         <StudentCard className="st-text-14">
+          {hiddenTitle}
           <EmptyState action={{ href: "/", label: "수업 참여하러 가기" }}>
             선생님께 받은 수업 코드를 넣으면 여기에 수업이 생겨요.
           </EmptyState>

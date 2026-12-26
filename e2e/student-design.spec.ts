@@ -543,7 +543,7 @@ for (const size of [
 
       await page.getByRole("tab", { name: "지난 차시" }).click();
       await page.getByRole("button", { name: /5차시/ }).click();
-      const option = page.getByRole("listitem").filter({ hasText: /^엽록체$/ });
+      const option = page.getByRole("listitem").filter({ hasText: /^엽록체정답$/ });
       await expect(option).toHaveCSS("border-top-width", "2px");
       await expect(option).toHaveCSS("border-radius", "14px");
       await expect(option).toHaveCSS("border-top-color", "rgb(99, 179, 46)");
@@ -586,6 +586,48 @@ for (const size of [
       await heading.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await shoot(page, testInfo, "chart-20");
     });
+
+    for (const count of [6, 20]) {
+      test(`점수 그래프 말풍선이 점을 덮지 않는다(${count}차시)`, async ({ page }, testInfo) => {
+        // 앞 차시는 만점이고 마지막 차시는 내 점수 40점, 반 평균 60점이다.
+        const scores = Array.from({ length: count }, (_, index) => ({
+          lessonNumber: index + 1,
+          correctCount: index === count - 1 ? 2 : 5,
+          questionCount: 5,
+          classAverageCorrect: index === count - 1 ? 3 : 5,
+          isScoreVisible: true,
+        }));
+        await open(page, "/classrooms/2", {
+          ...STUBS,
+          [REPORT_PATH]: { ...STUBS[REPORT_PATH], openLesson: null, scores },
+        });
+        const chart = page.getByRole("img", { name: "차시별 내 점수와 반 평균 꺾은선 그래프" });
+        await expect(chart.locator("circle")).toHaveCount(count * 2);
+        await expect(chart).toContainText("40점");
+        await expectReadableChart(chart);
+
+        const callout = (await chart.locator("rect").boundingBox())!;
+        const dots = await chart.locator("circle").evaluateAll((circles) =>
+          circles.map((el) => {
+            const { left, right, top, bottom } = el.getBoundingClientRect();
+            return { left, right, top, bottom };
+          }),
+        );
+        const covered = dots.filter(
+          (dot) =>
+            dot.left < callout.x + callout.width &&
+            callout.x < dot.right &&
+            dot.top < callout.y + callout.height &&
+            callout.y < dot.bottom,
+        );
+        expect(covered).toEqual([]);
+
+        await page
+          .getByRole("heading", { name: "나의 변화" })
+          .evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await shoot(page, testInfo, `chart-callout-${count}`);
+      });
+    }
 
     test("수업 목록", async ({ page }, testInfo) => {
       await open(page, "/classrooms", {

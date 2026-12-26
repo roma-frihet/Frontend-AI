@@ -6,7 +6,7 @@
 // 마감 전에 정답을 공개하지 않는다는 규칙과 같은 이유다.
 
 import { ResultBadge } from "@/components/student/result-badge";
-import { LoadingState } from "@/components/states";
+import { LoadError, LoadingState } from "@/components/states";
 import { StudentCard } from "@/components/student/student-card";
 import { LessonName } from "@/components/lesson-name";
 import { useFindMyWrongQuestions } from "@/api/generated";
@@ -19,6 +19,14 @@ export function WrongQuestionsTab({ classroomId }: { classroomId: number }) {
     return (
       <StudentCard>
         <LoadingState className="st-text-14 text-st-ink-muted" />
+      </StudentCard>
+    );
+  }
+
+  if (wrong.isLoadingError) {
+    return (
+      <StudentCard>
+        <LoadError error={wrong.error} onRetry={() => void wrong.refetch()} />
       </StudentCard>
     );
   }

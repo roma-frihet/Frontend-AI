@@ -86,6 +86,16 @@ for (const [name, testId] of [
   });
 }
 
+test("색과 장신구가 제목이 있는 묶음으로 읽힌다", async ({ page }) => {
+  await openShop(page);
+  await expect(
+    page.getByRole("group", { name: "캐릭터 색상", exact: true }).getByRole("button"),
+  ).toHaveText(["기본", "민트", "피치", "하늘"]);
+  await expect(
+    page.getByRole("group", { name: "장신구", exact: true }).getByRole("button"),
+  ).toHaveCount(2);
+});
+
 test("포인트는 120P로 보이고 장신구를 써도 그대로다", async ({ page }) => {
   await openShop(page);
   await expect(page.getByText("120P", { exact: true })).toBeVisible();

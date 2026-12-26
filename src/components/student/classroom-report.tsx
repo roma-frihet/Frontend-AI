@@ -92,10 +92,10 @@ export function ClassroomView({ classroomId }: { classroomId: number | null }) {
       <StudentCard className="grid gap-1">
         <StudentCardTitle as="h1">반을 찾을 수 없어요</StudentCardTitle>
         <p className="st-text-14 text-st-ink-muted">
-          내 반이 아니거나 지워진 반이에요. 홈에서 반을 다시 골라 주세요.
+          내 반이 아니거나 지워진 반이에요. 수업 탭에서 반을 다시 골라 주세요.
         </p>
-        <TextLink href="/" className="st-text-14">
-          홈으로 가기
+        <TextLink href="/classrooms" className="st-text-14">
+          수업 탭으로 가기
         </TextLink>
       </StudentCard>
     );
@@ -104,6 +104,7 @@ export function ClassroomView({ classroomId }: { classroomId: number | null }) {
   if (report.isError) {
     return (
       <StudentCard>
+        <h1 className="sr-only">내 수업</h1>
         <LoadError error={report.error} onRetry={() => void report.refetch()} />
       </StudentCard>
     );
@@ -122,8 +123,15 @@ export function ClassroomView({ classroomId }: { classroomId: number | null }) {
         <div className="flex items-center justify-between">
           <div>
             <StudentChip tone="sprout">내 학급</StudentChip>
-            {/* 받기 전에도 한 줄 높이를 잡아 아래 카드가 밀리지 않게 한다. */}
-            <h1 className="st-text-18 mt-1 font-extrabold text-st-ink">{title ?? "\u00a0"}</h1>
+            <h1 className="st-text-18 mt-1 font-extrabold text-st-ink">
+              {title ?? (
+                // 받기 전에도 한 줄 높이를 잡아 아래 카드가 밀리지 않게 한다.
+                <>
+                  <span className="sr-only">내 수업</span>
+                  {"\u00a0"}
+                </>
+              )}
+            </h1>
           </div>
           <span className="text-2xl" aria-hidden>
             📘
@@ -186,12 +194,17 @@ export function ClassroomView({ classroomId }: { classroomId: number | null }) {
 }
 
 /** "총 6차시 중 5차시 완료 · 평균 정답률 68%". 모르는 부분은 뺀다. */
-function classSummary(report: StudentReportResponseResult, lessons?: { status?: string }[]) {
-  const { totalCorrectCount = 0, totalQuestionCount = 0 } = report;
+function classSummary(
+  report: StudentReportResponseResult,
+  lessons?: { lessonNumber?: number; status?: string }[],
+) {
+  const { totalCorrectCount = 0, totalQuestionCount = 0, scores = [] } = report;
+  // 닫았지만 마감하지 않은 차시는 차시 목록에 없고 점수 기록에만 있다.
+  const total = new Set([...(lessons ?? []), ...scores].map((item) => item.lessonNumber)).size;
   const finished = lessons?.filter((lesson) => lesson.status === "FINISHED").length;
 
   return [
-    lessons ? `총 ${lessons.length}차시 중 ${finished}차시 완료` : null,
+    lessons ? `총 ${total}차시 중 ${finished}차시 완료` : null,
     totalQuestionCount
       ? `평균 정답률 ${Math.round((totalCorrectCount / totalQuestionCount) * 100)}%`
       : null,

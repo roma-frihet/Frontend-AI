@@ -8,6 +8,7 @@
 
 import { useId } from "react";
 
+import { isScoreHidden } from "@/components/student/score-label";
 import type { StudentReportResponseScore } from "@/api/generated/model";
 
 // 카드 안쪽 너비(휴대폰에서 약 340px)에 맞춘다. 더 넓게 잡으면 글자가 그만큼 줄어 읽을 수 없다.
@@ -28,11 +29,15 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
   const gradientId = useId();
 
   // 미응시 차시는 점이 없다. 0점으로 그리면 거짓말이 된다.
-  const points = scores.map((score) => ({
-    label: `${score.lessonNumber}차시`,
-    me: toScore(score.correctCount, score.questionCount),
-    average: toScore(score.classAverageCorrect, score.questionCount),
-  }));
+  // 공개 전 점수는 서버가 숫자를 보내더라도 그리지 않는다.
+  const points = scores.map((score) => {
+    const hidden = isScoreHidden(score);
+    return {
+      label: `${score.lessonNumber}차시`,
+      me: hidden ? null : toScore(score.correctCount, score.questionCount),
+      average: hidden ? null : toScore(score.classAverageCorrect, score.questionCount),
+    };
+  });
 
   const n = points.length;
   if (n === 0) return null;
@@ -205,7 +210,8 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
         ))}
 
         {last?.me != null ? (
-          <g transform={`translate(${calloutX},${y(last.me) - 46})`}>
+          // 점수를 따라 내려가면 반 평균 점과 앞 차시 점을 덮는다. 늘 100점 줄 위에 둔다.
+          <g transform={`translate(${calloutX},${y(100) - 46})`}>
             <rect width={CALLOUT_W} height="38" rx="8" fill="var(--primary)" />
             <text
               x="34"
