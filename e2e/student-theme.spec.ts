@@ -377,6 +377,8 @@ test("넓은 화면에서도 수업 목록과 반 화면의 카드가 겹치거�
   }
   await page.getByRole("tab", { name: "학습 리포트" }).click();
   await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
+  // 누른 뒤 마우스가 그대로 있어도 지금 탭은 초록이다.
+  await expect(page.getByRole("tab", { name: "학습 리포트" })).toHaveCSS("color", "rgb(99, 179, 46)");
   await page.screenshot({
     path: testInfo.outputPath("evidence-02-넓은-화면의-반-화면.png"),
     animations: "disabled",

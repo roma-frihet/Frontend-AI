@@ -32,7 +32,7 @@ export function StudentTabsTrigger({
     <TabsTrigger
       className={cn(
         "st-text-12-5! h-10 px-0 font-semibold text-st-nav-off",
-        "data-active:font-extrabold data-active:text-st-sprout",
+        "data-active:font-extrabold data-active:text-st-sprout data-active:hover:text-st-sprout",
         "after:bg-st-sprout group-data-horizontal/tabs:after:bottom-0 group-data-horizontal/tabs:after:h-0.75",
         className,
       )}
