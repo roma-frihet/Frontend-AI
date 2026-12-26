@@ -394,6 +394,37 @@ test("공개 전에는 정답이라는 말도 포인트도 보이지 않는다",
   await expect(page.getByText(/\+10P/)).toHaveCount(0);
 });
 
+test("제출 결과가 몇 번 문제의 것인지 결과 맨 위에 적는다", async ({ page }, testInfo) => {
+  const last = { questionIndex: 0, byTimeout: false, selectedOptionId: 103 };
+  const { state } = await mockAttempt(page, { phase: "READY", total: 2, nextIndex: 1, last });
+  await page.goto("/lessons/2/1");
+
+  // 시트 제목은 다음에 풀 문제이고, 결과는 방금 낸 문제의 것이다.
+  await expect(page.getByRole("heading", { level: 1, name: "2번 문제" })).toBeVisible();
+  const headline = page.getByText("제출했어요", { exact: true });
+  await expect(headline.locator("xpath=preceding-sibling::*")).toHaveText(["1번 문제"]);
+  await page.screenshot({ path: testInfo.outputPath("evidence-01-제출-결과의-문제-번호.png") });
+
+  for (const [result, text] of [
+    ["RIGHT", "정답이에요"],
+    ["WRONG", "오답이에요"],
+    ["NONE", "시간이 끝났어요"],
+  ]) {
+    state.current = { phase: "READY", total: 2, nextIndex: 1, last: { ...last, result } };
+    await page.reload();
+    await expect(
+      page.getByText(text, { exact: true }).locator("xpath=preceding-sibling::*"),
+    ).toHaveText(["1번 문제"]);
+  }
+
+  // 다 푼 화면에는 마지막 문제의 번호가 나온다.
+  state.current = { phase: "DONE", total: 2, nextIndex: 2, last: { ...last, questionIndex: 1 } };
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "이 차시를 다 풀었어요" })).toBeVisible();
+  await expect(headline.locator("xpath=preceding-sibling::*")).toHaveText(["2번 문제"]);
+  await page.screenshot({ path: testInfo.outputPath("evidence-02-다-푼-화면의-문제-번호.png") });
+});
+
 test("풀이 화면은 두 손가락으로 확대할 수 있고 다른 학생 화면은 그대로다", async ({ page }) => {
   await mockAttempt(page, { phase: "READY", total: 2, nextIndex: 0, nextTimeLimitSec: 30 });
   const viewport = page.locator('meta[name="viewport"]');

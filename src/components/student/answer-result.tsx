@@ -18,10 +18,17 @@ export function AnswerResult({
   /** 같은 안내를 화면의 다른 곳에서 이미 보여 주면 false로 끈다 */
   showRevealNotice?: boolean;
 }) {
+  // 시트 제목은 다음 문제일 수 있어, 결과가 몇 번 문제의 것인지 따로 적는다.
+  const number =
+    last.questionIndex == null ? null : (
+      <span className={LABEL}>{last.questionIndex + 1}번 문제</span>
+    );
+
   // 차시가 끝나기 전에는 서버가 채점 결과를 주지 않는다. 오답으로 보이지 않게 먼저 가로챈다.
   if (last.result == null) {
     return (
       <div className={cn(BOX, "border-st-choice-line bg-white")}>
+        {number}
         <p className={HEADLINE}>
           <Check className="size-5 text-st-ink-muted" aria-hidden />
           제출했어요
@@ -48,6 +55,7 @@ export function AnswerResult({
             : "border-destructive bg-destructive-soft",
       )}
     >
+      {number}
       {right ? (
         <p className={cn(HEADLINE, "text-st-sprout-deep")}>
           <Check className="size-5" aria-hidden />
