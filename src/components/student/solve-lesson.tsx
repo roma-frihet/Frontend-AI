@@ -73,24 +73,37 @@ export function SolveLesson({
   // 홈과 반 화면이 푼 뒤에도 "문제 풀기"라고 하지 않게 한다. 다 풀면 미리 다시 받아 두고,
   // 도중에 나가면 돌아간 화면이 다시 받게 한다. 뒤로 가기로 나가는 경우까지 정리 함수가 맡는다.
   const done = state?.phase === "DONE";
-  useEffect(() => {
-    const refresh = (refetchType: "active" | "all") => {
+  const refreshScreens = useCallback(
+    (refetchType: "active" | "all") => {
       for (const queryKey of [getFindMyReportQueryKey(roomId), getFindMyClassroomsQueryKey()]) {
         void queryClient.invalidateQueries({ queryKey, refetchType });
       }
-    };
+    },
+    [queryClient, roomId],
+  );
+  useEffect(() => {
     if (done) {
-      refresh("all");
+      refreshScreens("all");
       return;
     }
-    return () => refresh("active");
-  }, [queryClient, roomId, done]);
+    return () => refreshScreens("active");
+  }, [refreshScreens, done]);
+
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => {
+      left.current = true;
+    };
+  }, []);
 
   const run = async (task: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
       await task();
+      // 요청이 끝나기 전에 나갔으면 돌아간 화면은 그 전 상태를 읽었다. 한 번 더 읽게 한다.
+      if (left.current) refreshScreens("active");
       await attempt.refetch();
     } catch (caught) {
       setError(

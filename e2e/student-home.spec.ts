@@ -1390,6 +1390,54 @@ test("옛 리포트를 다시 읽지 못하면 되풀이하지 않고 다시 불
   await expect(openCard(page)).toContainText("7차시 | 꽃과 열매");
 });
 
+test("다른 화면에서 반 목록만 새로 받고 홈에 들어가도 새로 열린 차시가 나온다", async ({ page }) => {
+  const live: { list: object[]; report: object } = {
+    list: [MEMBERSHIPS[0], MULTI_YEAR_MEMBERSHIPS[1]],
+    report: { ...SIX_REPORT, openLesson: null },
+  };
+  const reads = { list: 0, report: 0 };
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    ...HOME_STUBS,
+    "/api/v1/classrooms/7/report": { ...REPORT, openLesson: null },
+  });
+  await page.route("**/api/v1/classroom-memberships", (route) => {
+    reads.list += 1;
+    return reply(route, live.list);
+  });
+  await page.route("**/api/v1/classrooms/2/report", (route) => {
+    reads.report += 1;
+    return reply(route, live.report);
+  });
+  await signInCookie(page);
+  await page.clock.install();
+
+  // 홈을 거치지 않고 수업 탭에서 시작한다. 반 목록을 받고 30초 뒤에 리포트를 받는다.
+  await page.goto("/classrooms");
+  const card = page.getByRole("link", { name: /3학년 과학/ });
+  await expect(card).toBeVisible();
+  await page.clock.fastForward(30_000);
+  await card.click();
+  await expect(page.getByText("내 학급")).toBeVisible();
+  await expect.poll(() => reads).toEqual({ list: 1, report: 1 });
+
+  // 6차시가 열린다. 반 목록은 60초가 지나 마이 화면에서 새로 받고, 리포트는 아직 60초가 안 됐다.
+  live.list = [{ ...MEMBERSHIPS[0], openLessonNumber: 6 }, MULTI_YEAR_MEMBERSHIPS[1]];
+  live.report = SIX_REPORT;
+  await page.clock.fastForward(35_000);
+  await studentNav(page).getByRole("link", { name: "마이", exact: true }).click();
+  await expect(page).toHaveURL("/mypage");
+  await expect.poll(() => reads).toEqual({ list: 2, report: 1 });
+
+  await studentNav(page).getByRole("link", { name: "홈", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(openCard(page)).toContainText("6차시 | 식물의 호흡");
+  await expect(openCard(page).getByRole("button", { name: "문제 풀기" })).toBeVisible();
+  // 한 번만 다시 읽고 멈춘다.
+  await page.waitForTimeout(1000);
+  expect(reads).toEqual({ list: 2, report: 2 });
+});
+
 test("참여한 뒤 반 목록을 기다리는 동안 버튼이 잠기지 않는다", async ({ page }) => {
   await openHome(page);
   await expect(scoreCard(page)).toContainText("5 / 5문제");

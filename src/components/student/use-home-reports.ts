@@ -54,11 +54,12 @@ export function useHomeReports(
     .map(({ membership }) => membership.classroomId)
     .join();
   useEffect(() => {
-    if (!outdatedIds) return;
+    // 로그인을 확인하기 전에는 조회가 꺼져 있어 다시 읽으라는 요청이 버려진다.
+    if (!ready || !outdatedIds) return;
     for (const id of outdatedIds.split(",")) {
       void queryClient.refetchQueries({ queryKey: getFindMyReportQueryKey(Number(id)) });
     }
-  }, [queryClient, outdatedIds]);
+  }, [queryClient, ready, outdatedIds]);
 
   const problemOf = (items: typeof reports): ReportsProblem => {
     const failed = items.filter(

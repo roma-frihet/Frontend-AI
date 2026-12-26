@@ -437,8 +437,23 @@ test("풀이 화면은 두 손가락으로 확대할 수 있고 다른 학생 �
   await expect(viewport).toHaveAttribute("content", "width=device-width, initial-scale=1");
 });
 
+test("문제 풀기를 눌러 들어가면 확대 제한이 풀리고 나가면 다시 붙는다", async ({ page }) => {
+  const viewport = page.locator('meta[name="viewport"]');
+  await openLessonApp(page, async () => {
+    await expect(viewport).toHaveAttribute("content", /maximum-scale=1/);
+  });
+  await expect(page.getByRole("button", { name: "시작" })).toBeVisible();
+  await expect(viewport).toHaveCount(1);
+  await expect(viewport).toHaveAttribute("content", "width=device-width, initial-scale=1");
+
+  await page.getByRole("button", { name: "나가기" }).click();
+  await expect(page).toHaveURL("/classrooms/2");
+  await expect(viewport).toHaveCount(1);
+  await expect(viewport).toHaveAttribute("content", /maximum-scale=1/);
+});
+
 /** 6차시가 열린 반. 응시 상태를 따라 리포트의 phase가 바뀐다. 제출하면 다 푼 것이 된다. */
-const openLessonApp = async (page: Page) => {
+const openLessonApp = async (page: Page, onHome = async () => {}) => {
   const phase = { current: "READY" };
   await mockSupabaseAuth(page);
   await mockApi(page, {
@@ -472,6 +487,8 @@ const openLessonApp = async (page: Page) => {
   });
   await signInCookie(page);
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
+  await onHome();
   await page.getByRole("button", { name: "문제 풀기" }).click();
   await expect(page).toHaveURL("/lessons/2/6");
 };
@@ -518,5 +535,63 @@ test("풀다가 나가거나 뒤로 가면 이어서 풀기로 바뀐다", async
   await page.getByRole("button", { name: "이어서 풀기" }).click();
   await page.getByRole("button", { name: "나가기" }).click();
   await expect(page).toHaveURL("/classrooms/2");
+  await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
+});
+
+/** 다음 시작·제출 요청 하나를 붙들어 둔다. 돌려받은 함수를 부르면 서버가 처리하고 응답한다. */
+const holdRequest = async (page: Page, action: "start" | "submit") => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**/attempt/questions/0/${action}`, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  return () => release();
+};
+
+/** 리포트를 다 읽은 횟수를 센다. 나가면서 읽은 옛 상태가 먼저 도착한 뒤에 요청을 끝내려고 쓴다. */
+const countReports = (page: Page) => {
+  const reads = { report: 0 };
+  page.on("requestfinished", (request) => {
+    if (request.url().endsWith("/classrooms/2/report")) reads.report += 1;
+  });
+  return reads;
+};
+
+test("제출이 끝나기 전에 나가도 끝난 뒤에는 다 풀었다고 보인다", async ({ page }) => {
+  await openLessonApp(page);
+  await page.getByRole("button", { name: "시작" }).click();
+  await page.getByRole("button", { name: "엽록체" }).click();
+  const release = await holdRequest(page, "submit");
+  const reads = countReports(page);
+  await page.getByRole("button", { name: "제출" }).click();
+  await expect(page.getByRole("button", { name: "내는 중…" })).toBeVisible();
+  await page.getByRole("button", { name: "나가기" }).click();
+
+  await expect(page).toHaveURL("/classrooms/2");
+  await expect.poll(() => reads.report).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
+  release();
+  await expect(page.getByText("다 풀었어요.").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /문제 풀기|이어서 풀기/ })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "홈", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText("다 풀었어요.").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /문제 풀기|이어서 풀기/ })).toHaveCount(0);
+});
+
+test("시작이 끝나기 전에 뒤로 가도 끝난 뒤에는 이어서 풀기로 바뀐다", async ({ page }) => {
+  await openLessonApp(page);
+  const release = await holdRequest(page, "start");
+  const reads = countReports(page);
+  await page.getByRole("button", { name: "시작" }).click();
+  await expect(page.getByRole("button", { name: "여는 중…" })).toBeVisible();
+  await page.goBack();
+
+  await expect(page).toHaveURL("/");
+  await expect.poll(() => reads.report).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
+  release();
   await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
 });
