@@ -46,7 +46,7 @@ export default function StudentMyPage() {
         </StudentCardTitle>
         {mine.isPending ? (
           <LoadingState className="st-text-14 text-st-ink-muted" />
-        ) : mine.isError ? (
+        ) : mine.isLoadingError ? (
           <LoadError error={mine.error} onRetry={() => void mine.refetch()} />
         ) : (
           <>
@@ -75,7 +75,7 @@ export default function StudentMyPage() {
         </StudentCardTitle>
         {classrooms.isPending ? (
           <LoadingState className="st-text-14 text-st-ink-muted" />
-        ) : classrooms.isError ? (
+        ) : classrooms.isLoadingError ? (
           <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
         ) : memberships.length === 0 ? (
           <EmptyState action={{ href: "/", label: "수업 참여하러 가기" }}>

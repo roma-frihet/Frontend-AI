@@ -112,6 +112,43 @@ test("마이페이지에서 비밀번호를 바꾼다", async ({ page }) => {
   await expect(page.getByText("비밀번호를 바꿨어요.", { exact: false })).toBeVisible();
 });
 
+test("이미 받은 내 정보와 참여한 수업은 다시 읽다 실패해도 그대로 보인다", async ({ page }) => {
+  await page.clock.install();
+  await mockSupabaseAuth(page);
+  await mockApi(page, stubs);
+  await signIn(page);
+  await menu(page, "마이").click();
+  const main = page.locator("main:visible");
+  await expect(main.getByText("30512 (3학년 5반 12번)")).toBeVisible();
+  await expect(main.getByText("3학년 과학 5반")).toBeVisible();
+
+  const failed = { "student-profiles/me": 0, "classroom-memberships": 0 };
+  for (const path of Object.keys(failed) as (keyof typeof failed)[]) {
+    await page.route(`**/api/v1/${path}`, (route) => {
+      failed[path] += 1;
+      return route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ status: 500, title: "Error", detail: "잠시 문제가 생겼어요.", code: "SV001" }),
+      });
+    });
+  }
+
+  // 1분이 지나 자료가 낡으면 화면을 옮길 때 다시 읽는다. 첫 요청과 재시도가 모두 실패한다.
+  await page.clock.fastForward(61_000);
+  await menu(page, "상점").click();
+  await expect(page).toHaveURL("/shop");
+  await expect.poll(() => failed, { timeout: 10_000 }).toEqual({ "student-profiles/me": 2, "classroom-memberships": 2 });
+  await menu(page, "마이").click();
+  await expect(page).toHaveURL("/mypage");
+  await expect.poll(() => failed, { timeout: 10_000 }).toEqual({ "student-profiles/me": 4, "classroom-memberships": 4 });
+  await page.waitForTimeout(500);
+
+  await expect(main.getByText("30512 (3학년 5반 12번)")).toBeVisible();
+  await expect(main.getByText("3학년 과학 5반")).toBeVisible();
+  await expect(main.getByRole("button", { name: "다시 불러오기" })).toHaveCount(0);
+});
+
 test("마이페이지에서 로그아웃하면 학생 로그인으로 가고, 홈에 다시 들어가도 로그인으로 보낸다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, stubs);
