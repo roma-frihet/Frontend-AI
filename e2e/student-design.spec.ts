@@ -157,8 +157,18 @@ const open = async (page: Page, path: string, stubs: Record<string, unknown> = S
   await page.addStyleTag({ content: "nextjs-portal{display:none}" });
 };
 
+/** 화면에 자리는 잡았지만 아직 그려지지 않은 그림 */
+const pendingImages = (page: Page) =>
+  page.evaluate(() =>
+    [...document.images]
+      .filter((img) => img.getClientRects().length > 0 && !(img.complete && img.naturalWidth > 0))
+      .map((img) => img.src),
+  );
+
 const shoot = async (page: Page, testInfo: TestInfo, name: string) => {
   await page.evaluate(() => document.fonts.ready.then(() => {}));
+  // 헤더는 로그인을 확인한 뒤에 그려져 page.goto가 로고를 기다려 주지 않는다. 깨진 그림이면 여기서 실패한다.
+  await expect.poll(() => pendingImages(page)).toEqual([]);
   await page.screenshot({
     path: testInfo.outputPath(`evidence-${name}-${page.viewportSize()!.width}.png`),
     animations: "disabled",
@@ -175,6 +185,42 @@ const pickNumber = async (page: Page) => {
     await page.getByRole("option", { name: label, exact: true }).click();
   }
   await expect(page.locator("[data-slot=select-content]:visible")).toHaveCount(0);
+};
+
+/** 그래프 안의 글자와 그 글자가 화면에 실제로 보이는 크기, 자리 */
+const chartTexts = (chart: Locator) =>
+  chart.locator("text").evaluateAll((texts) =>
+    texts.map((el) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      const scale = (el as SVGTextElement).getScreenCTM()!.a;
+      return {
+        text: el.textContent!,
+        size: parseFloat(getComputedStyle(el).fontSize) * scale,
+        left,
+        right,
+        top,
+        bottom,
+      };
+    }),
+  );
+
+const expectReadableChart = async (chart: Locator) => {
+  await expect(chart).toBeVisible();
+  const box = (await chart.boundingBox())!;
+  const texts = await chartTexts(chart);
+
+  for (const [index, a] of texts.entries()) {
+    expect(a.size, a.text).toBeGreaterThanOrEqual(11);
+    expect(a.left, a.text).toBeGreaterThanOrEqual(box.x - 1);
+    expect(a.right, a.text).toBeLessThanOrEqual(box.x + box.width + 1);
+    expect(a.top, a.text).toBeGreaterThanOrEqual(box.y - 1);
+    for (const b of texts.slice(index + 1)) {
+      const overlaps =
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      expect(overlaps, `${a.text}와 ${b.text}가 겹친다`).toBe(false);
+    }
+  }
+  return texts.map(({ text }) => text);
 };
 
 const expectCard = async (page: Page) => {
@@ -392,6 +438,40 @@ for (const size of [
       await expect(page.getByText("내가 고른 답")).toBeVisible();
       await page.getByRole("tablist").evaluate((el) => el.scrollIntoView({ block: "start" }));
       await shoot(page, testInfo, "class-tab-past-result");
+    });
+
+    test("점수 그래프 글자가 읽히는 크기이고 차시가 많아도 겹치지 않는다", async ({ page }, testInfo) => {
+      const scores = Array.from({ length: 20 }, (_, index) => ({
+        lessonNumber: index + 1,
+        correctCount: 1 + (index % 5),
+        questionCount: 5,
+        classAverageCorrect: 3,
+        isScoreVisible: true,
+      }));
+      const chart = page.getByRole("img", { name: "차시별 내 점수와 반 평균 꺾은선 그래프" });
+      const heading = page.getByRole("heading", { name: "나의 변화" });
+
+      await open(page, "/classrooms/2");
+      const few = await expectReadableChart(chart);
+      for (const label of ["1차시", "2차시", "3차시", "4차시", "5차시", "6차시"]) {
+        expect(few).toContain(label);
+      }
+      await heading.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await shoot(page, testInfo, "chart-6");
+
+      await mockApi(page, {
+        ...STUBS,
+        "/api/v1/classrooms/2/report": { ...STUBS["/api/v1/classrooms/2/report"], scores },
+      });
+      await page.reload();
+      await expect(chart.locator("circle")).toHaveCount(40);
+      const many = await expectReadableChart(chart);
+      expect(many).toContain("1차시");
+      // 축에 한 번, 말풍선에 한 번
+      expect(many.filter((text) => text === "20차시")).toHaveLength(2);
+      await page.addStyleTag({ content: "nextjs-portal{display:none}" });
+      await heading.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await shoot(page, testInfo, "chart-20");
     });
 
     test("수업 목록", async ({ page }, testInfo) => {
