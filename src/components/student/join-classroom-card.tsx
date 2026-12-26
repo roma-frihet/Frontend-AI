@@ -6,36 +6,53 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { KeyRound } from "lucide-react";
 
-import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
-import { Panel } from "@/components/surface";
+import { StudentButton } from "@/components/student/student-button";
+import { StudentCard, StudentCardTitle } from "@/components/student/student-card";
+import { useStudentToast } from "@/components/student/student-toast";
+import { ErrorText } from "@/components/states";
 import { getFindMyClassroomsQueryKey, joinClassroom } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 const JOIN_CODE_LENGTH = 6;
 
-export function JoinClassroomCard({ onJoined }: { onJoined?: () => void }) {
+export function JoinClassroomCard() {
   const queryClient = useQueryClient();
+  const showToast = useStudentToast();
 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // 떠난 화면은 숨은 채 상태가 남는다. 적던 코드와 오류를 다음 학생에게 남기지 않게 숨을 때 지운다.
+  const shown = useResetOnLeave(() => {
+    setCode("");
+    setError(null);
+  });
+
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
-    setSubmitting(true);
 
+    const joinCode = code.trim();
+    if (joinCode.length !== JOIN_CODE_LENGTH) {
+      showToast(`수업 코드 ${JOIN_CODE_LENGTH}자리를 입력해 주세요.`);
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      await joinClassroom({ joinCode: code });
-      await queryClient.invalidateQueries({
+      await joinClassroom({ joinCode });
+      showToast(`✨ '${joinCode}' 수업에 참여했어요!`);
+      setCode("");
+      // 목록이 늦게 와도 버튼이 잠겨 있지 않게 기다리지 않는다.
+      void queryClient.invalidateQueries({
         queryKey: getFindMyClassroomsQueryKey(),
       });
-      setCode("");
-      onJoined?.();
     } catch (caught) {
+      if (!shown.current) return;
       // 서버 detail은 학생에게 그대로 보여 줘도 되는 문장이다.
       setError(
         caught instanceof ApiError
@@ -48,45 +65,35 @@ export function JoinClassroomCard({ onJoined }: { onJoined?: () => void }) {
   };
 
   return (
-    <Panel>
-      <span className="inline-grid size-12 place-items-center rounded-lg bg-primary-soft text-primary">
-        <KeyRound className="size-6" aria-hidden />
-      </span>
+    <StudentCard>
+      <StudentCardTitle icon="🔑">수업 참여하기</StudentCardTitle>
+      <p className="st-text-12-5 mt-0.5 text-st-ink-muted">
+        선생님이 알려 준 6자리 수업 코드를 입력해 주세요.
+      </p>
 
-      <div className="grid gap-0.5">
-        <h2 className="text-lg font-bold">수업 참여하기</h2>
-        <p className="text-muted-foreground">
-          선생님이 알려 준 6자리 수업 코드를 입력해 주세요.
-        </p>
-      </div>
-
-      <form className="flex flex-wrap items-center gap-2.5" onSubmit={onSubmit} noValidate>
+      <form className="mt-2.5 flex items-center gap-2" onSubmit={onSubmit} noValidate>
         <label className="sr-only" htmlFor="join-code">
           수업 코드
         </label>
         <AppInput
           id="join-code"
-          className="w-60 text-center text-2xl font-extrabold tracking-[0.25em] uppercase"
+          className="min-w-0 flex-1 tracking-wider uppercase"
           autoComplete="off"
           maxLength={JOIN_CODE_LENGTH}
           placeholder="예: 7K3QPA"
           value={code}
           onChange={(event) => setCode(event.target.value.toUpperCase())}
         />
-        <AppButton
-          type="submit"
-          disabled={code.length !== JOIN_CODE_LENGTH || submitting}
-        >
-          {submitting ? "참여하는 중…" : "참여하기"}
-        </AppButton>
+        <StudentButton type="submit" className="shrink-0" disabled={submitting}>
+          참여하기
+        </StudentButton>
       </form>
 
       {error ? (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {error}
-        </p>
+        <div className="mt-2">
+          <ErrorText error={error} />
+        </div>
       ) : null}
-
-    </Panel>
+    </StudentCard>
   );
 }

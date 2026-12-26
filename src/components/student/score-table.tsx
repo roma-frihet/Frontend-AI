@@ -13,9 +13,9 @@ export function ScoreTable({
   openLesson?: StudentReportResponseOpenLesson | null;
 }) {
   return (
-    <table className="w-full text-left">
+    <table className="st-text-14 w-full text-left text-st-ink">
       <thead>
-        <tr className="border-b border-border text-sm text-muted-foreground">
+        <tr className="st-text-12-5 border-b border-st-divider text-st-ink-muted">
           <th scope="col" className="py-2 font-medium">차시</th>
           <th scope="col" className="py-2 text-right font-medium">내 정답</th>
           <th scope="col" className="py-2 text-right font-medium">반 평균</th>
@@ -23,8 +23,8 @@ export function ScoreTable({
       </thead>
       <tbody>
         {scores.map((score) => (
-          <tr key={score.lessonNumber} className="border-b border-border last:border-0">
-            <td className="py-2.5">{score.lessonNumber}차시</td>
+          <tr key={score.lessonNumber} className="border-b border-st-divider last:border-0">
+            <td className="py-2.5 font-semibold">{score.lessonNumber}차시</td>
             <td className="py-2.5 text-right font-bold tabular-nums">
               {isPendingOpenLesson(score, openLesson)
                 ? "풀 차례"
@@ -34,7 +34,7 @@ export function ScoreTable({
                     ? "응답 안 함"
                     : `${score.correctCount} / ${score.questionCount}`}
             </td>
-            <td className="py-2.5 text-right tabular-nums text-accent-deep">
+            <td className="py-2.5 text-right tabular-nums text-st-blue">
               {isPendingOpenLesson(score, openLesson)
                 ? "–"
                 : isScoreHidden(score)

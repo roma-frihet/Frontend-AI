@@ -5,12 +5,13 @@
 
 import { useState } from "react";
 
-import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { ErrorText } from "@/components/states";
+import { StudentButton } from "@/components/student/student-button";
 import { changeMyPassword } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
 import { MIN_PASSWORD_LENGTH } from "@/lib/student-login";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 export function NewPasswordForm({
   submitLabel,
@@ -26,6 +27,14 @@ export function NewPasswordForm({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생에게 보이지 않게 숨을 때 지운다.
+  // 떠난 뒤에 온 응답이 완료 문구를 띄우거나 화면을 옮기지도 않게 한다.
+  const shown = useResetOnLeave(() => {
+    setPassword("");
+    setPasswordAgain("");
+    setError(null);
+  });
+
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -38,8 +47,9 @@ export function NewPasswordForm({
     setSubmitting(true);
     try {
       await changeMyPassword({ password });
-      onDone();
+      if (shown.current) onDone();
     } catch (caught) {
+      if (!shown.current) return;
       setError(
         caught instanceof ApiError
           ? caught.message
@@ -77,17 +87,17 @@ export function NewPasswordForm({
 
       <div className={onCancel ? "flex justify-end gap-2" : "grid"}>
         {onCancel ? (
-          <AppButton type="button" variant="outline" onClick={onCancel}>
+          <StudentButton tone="plain" onClick={onCancel}>
             취소
-          </AppButton>
+          </StudentButton>
         ) : null}
-        <AppButton
+        <StudentButton
           type="submit"
-          block={!onCancel}
+          size={onCancel ? "inline" : "submit"}
           disabled={password.length < MIN_PASSWORD_LENGTH || submitting}
         >
           {submitting ? "바꾸는 중…" : submitLabel}
-        </AppButton>
+        </StudentButton>
       </div>
     </form>
   );

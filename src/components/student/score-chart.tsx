@@ -8,12 +8,18 @@
 
 import { useId } from "react";
 
+import { isScoreHidden } from "@/components/student/score-label";
 import type { StudentReportResponseScore } from "@/api/generated/model";
 
-const W = 640;
-const H = 240;
-const PAD = { left: 36, right: 16, top: 28, bottom: 30 };
+// 카드 안쪽 너비(휴대폰에서 약 340px)에 맞춘다. 더 넓게 잡으면 글자가 그만큼 줄어 읽을 수 없다.
+const W = 320;
+const H = 200;
+// 위쪽은 100점 위에 뜨는 말풍선 자리다.
+const PAD = { left: 36, right: 18, top: 48, bottom: 30 };
 const TICKS = [0, 25, 50, 75, 100];
+const CALLOUT_W = 68;
+/** 글자가 겹치지 않게 축에 적을 수 있는 차시 이름의 수 */
+const MAX_LABELS = 7;
 
 /** 맞힌 문제 수를 100점 만점으로 바꾼다. 화면의 다른 숫자는 문제 수로 보여 준다. */
 const toScore = (correct?: number | null, total?: number) =>
@@ -23,11 +29,15 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
   const gradientId = useId();
 
   // 미응시 차시는 점이 없다. 0점으로 그리면 거짓말이 된다.
-  const points = scores.map((score) => ({
-    label: `${score.lessonNumber}차시`,
-    me: toScore(score.correctCount, score.questionCount),
-    average: toScore(score.classAverageCorrect, score.questionCount),
-  }));
+  // 공개 전 점수는 서버가 숫자를 보내더라도 그리지 않는다.
+  const points = scores.map((score) => {
+    const hidden = isScoreHidden(score);
+    return {
+      label: `${score.lessonNumber}차시`,
+      me: hidden ? null : toScore(score.correctCount, score.questionCount),
+      average: hidden ? null : toScore(score.classAverageCorrect, score.questionCount),
+    };
+  });
 
   const n = points.length;
   if (n === 0) return null;
@@ -36,6 +46,11 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
     PAD.left + (W - PAD.left - PAD.right) * (n > 1 ? i / (n - 1) : 0.5);
   const y = (value: number) =>
     PAD.top + (H - PAD.top - PAD.bottom) * (1 - value / 100);
+
+  // 차시가 많으면 일정한 간격으로만 적는다. 첫 차시와 마지막 차시는 늘 적는다.
+  const labelStep = Math.ceil((n - 1) / (MAX_LABELS - 1));
+  const hasLabel = (i: number) =>
+    i === n - 1 || (i % labelStep === 0 && n - 1 - i >= labelStep);
 
   // 미응시한 차시는 점이 없다. 그 구간을 이어 그리면 풀지 않은 차시에 점수가
   // 있는 것처럼 보인다. 끊어서 여러 조각으로 그린다.
@@ -66,6 +81,11 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
     -1,
   );
   const last = lastIndex >= 0 ? points[lastIndex] : undefined;
+  // 양 끝 차시에서 말풍선이 카드 밖으로 나가거나 왼쪽 눈금을 가리지 않게 한다.
+  const calloutX = Math.min(
+    Math.max(x(lastIndex) - CALLOUT_W / 2, PAD.left),
+    W - CALLOUT_W,
+  );
 
   return (
     <div className="grid gap-3">
@@ -175,33 +195,36 @@ export function ScoreChart({ scores }: { scores: StudentReportResponseScore[] })
                 strokeWidth="2.5"
               />
             ) : null}
-            <text
-              x={x(i)}
-              y={H - 8}
-              textAnchor="middle"
-              fill="var(--muted-foreground)"
-              fontSize="12"
-            >
-              {point.label}
-            </text>
+            {hasLabel(i) ? (
+              <text
+                x={x(i)}
+                y={H - 8}
+                textAnchor="middle"
+                fill="var(--muted-foreground)"
+                fontSize="12"
+              >
+                {point.label}
+              </text>
+            ) : null}
           </g>
         ))}
 
         {last?.me != null ? (
-          <g transform={`translate(${x(lastIndex) - 34},${y(last.me) - 46})`}>
-            <rect width="68" height="36" rx="8" fill="var(--primary)" />
+          // 점수를 따라 내려가면 반 평균 점과 앞 차시 점을 덮는다. 늘 100점 줄 위에 둔다.
+          <g transform={`translate(${calloutX},${y(100) - 46})`}>
+            <rect width={CALLOUT_W} height="38" rx="8" fill="var(--primary)" />
             <text
               x="34"
               y="14"
               textAnchor="middle"
               fill="var(--primary-foreground)"
-              fontSize="10"
+              fontSize="12"
             >
               {last.label}
             </text>
             <text
               x="34"
-              y="29"
+              y="31"
               textAnchor="middle"
               fill="var(--primary-foreground)"
               fontSize="13"

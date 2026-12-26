@@ -4,7 +4,7 @@
 // 회원가입과 "가입 정보만 따로 저장"하는 화면이 같은 입력을 쓴다.
 
 import { AppField, AppInput } from "@/components/app-field";
-import { AppSelect } from "@/components/app-select";
+import { StudentSelect } from "@/components/student/student-select";
 import { Callout } from "@/components/surface";
 import {
   STUDENT_CLASS_NUMBER_MAX,
@@ -50,7 +50,7 @@ export function StudentNumberFields({
     <div className="grid gap-5">
       <div className="grid grid-cols-3 gap-2">
         <AppField label="학년" htmlFor="grade">
-          <AppSelect
+          <StudentSelect
             id="grade"
             items={numberItems(maxGrade, "학년")}
             value={value.grade}
@@ -59,7 +59,7 @@ export function StudentNumberFields({
           />
         </AppField>
         <AppField label="반" htmlFor="class">
-          <AppSelect
+          <StudentSelect
             id="class"
             items={CLASS_ITEMS}
             value={value.classNumber}
@@ -68,7 +68,7 @@ export function StudentNumberFields({
           />
         </AppField>
         <AppField label="번호" htmlFor="seat">
-          <AppSelect
+          <StudentSelect
             id="seat"
             items={SEAT_ITEMS}
             value={value.seatNumber}

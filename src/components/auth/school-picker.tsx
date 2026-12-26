@@ -20,6 +20,7 @@ import { TextButton } from "@/components/text-action";
 import { registerSchool, useFindSchools } from "@/api/generated";
 import type { SchoolResponseSearchResult } from "@/api/generated/model";
 import { ApiError } from "@/lib/api-fetcher";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 import { cn } from "cn";
 
 const MIN_KEYWORD = 2;
@@ -62,6 +63,9 @@ export function SchoolPicker({
   // 고른 학교가 있으면 그것을 보여 준다. 다른 학교를 찾겠다고 눌렀을 때만 검색을 다시 연다.
   // (기억해 둔 학교처럼 value가 나중에 채워져도 카드로 보이게 상태로 들고 있지 않는다.)
   const [searching, setSearching] = useState(false);
+
+  // 다른 학교를 찾다 떠나면 고른 학교가 보이는 처음 모습으로 되돌린다.
+  useResetOnLeave(() => setSearching(false));
 
   if (value && !searching) {
     return (
@@ -115,6 +119,12 @@ function SchoolSearch({
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // 떠난 화면은 숨은 채 상태가 남는다. 적다 만 검색어를 다음 사람에게 남기지 않게 숨을 때 지운다.
+  const shown = useResetOnLeave(() => {
+    setTyped("");
+    setError(null);
+  });
+
   const pick = async (school: SchoolResponseSearchResult) => {
     const key = keyOf(school);
     setError(null);
@@ -130,8 +140,10 @@ function SchoolSearch({
         officeCode: school.officeCode ?? "",
         schoolCode: school.schoolCode ?? "",
       });
-      onPick(toPicked({ ...school, ...data }, data.id!));
+      // 떠났거나 찾기를 취소한 뒤에 온 응답은 학교를 바꾸지 않는다.
+      if (shown.current) onPick(toPicked({ ...school, ...data }, data.id!));
     } catch (caught) {
+      if (!shown.current) return;
       setError(
         caught instanceof ApiError
           ? caught.status === 404

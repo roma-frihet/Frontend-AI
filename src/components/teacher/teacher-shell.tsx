@@ -12,7 +12,6 @@ import { FileText, LayoutGrid, LogOut, UserRound } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { TextButton } from "@/components/text-action";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { useFindMyPage } from "@/api/generated";
 import { cn } from "cn";
 
@@ -106,17 +105,14 @@ export function TeacherShell({
 
       <main className="min-w-0 px-4 pt-6 pb-10 lg:px-10 lg:pt-8">
         <div className="mx-auto grid max-w-page gap-6">
-          <header className="flex flex-wrap items-end justify-between gap-4">
+          <header className="flex min-h-11 flex-wrap items-end justify-between gap-4">
             <div className="grid min-w-0 gap-1.5">
               <h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>
               {description ? (
                 <div className="text-muted-foreground">{description}</div>
               ) : null}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {actions}
-              <ThemeToggle />
-            </div>
+            {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
           </header>
           {children}
         </div>
