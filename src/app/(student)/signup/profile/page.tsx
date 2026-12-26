@@ -95,6 +95,7 @@ export default function StudentProfilePage() {
     <AuthShell
       badge="학생"
       title="이름을 알려 주세요"
+      greeting="만나서 반가워요!"
       description="선생님이 알아볼 수 있게 실명으로 적어 주세요."
     >
       {loading ? (

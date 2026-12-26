@@ -117,6 +117,7 @@ export default function StudentLoginPage() {
     <AuthShell
       badge="학생"
       title="로그인"
+      greeting="다시 만나서 반가워요!"
     >
       <form className="grid gap-5" onSubmit={onSubmit} noValidate>
         <AppField label="학교">

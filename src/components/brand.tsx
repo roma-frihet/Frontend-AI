@@ -51,7 +51,7 @@ export function Brand({
   );
 
   const classes = cn(
-    "inline-flex items-center gap-2.5 text-lg font-extrabold text-foreground",
+    "inline-flex items-center gap-2.5 text-lg font-extrabold text-foreground storybook:font-display storybook:text-2xl",
     className,
   );
 

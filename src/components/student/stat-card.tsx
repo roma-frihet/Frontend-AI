@@ -25,7 +25,7 @@ export function StatCard({
       <div
         className={cn(
           "flex items-center gap-2.5 font-bold",
-          tone === "primary" ? "text-primary" : "text-accent-deep",
+          tone === "primary" ? "text-primary-deep" : "text-accent-deep",
         )}
       >
         {icon}
@@ -42,7 +42,7 @@ export function StatCard({
       </div>
 
       {typeof ratio === "number" ? (
-        <div className="h-2.5 overflow-hidden rounded-full bg-secondary">
+        <div className="h-4 overflow-hidden rounded-full border-2 border-border bg-secondary">
           <span
             className={cn(
               "block h-full rounded-full",

@@ -26,9 +26,9 @@ export const panelClass = ({
   interactive = false,
 }: { size?: PanelSize; interactive?: boolean } = {}) =>
   cn(
-    "grid gap-4 rounded-lg border border-border bg-card text-card-foreground shadow-card",
+    "grid gap-4 rounded-lg border border-border bg-card text-card-foreground shadow-card storybook:border-3",
     PANEL_PADDING[size],
-    interactive && "text-left transition-colors hover:border-primary",
+    interactive && "text-left transition-colors hover:border-primary storybook:transition-transform storybook:hover:-translate-y-1 storybook:hover:border-border",
   );
 
 type PanelProps = React.ComponentProps<"div"> & {
@@ -59,7 +59,7 @@ export function Callout({
 }: React.ComponentProps<"div"> & { tone?: keyof typeof CALLOUT_TONE }) {
   return (
     <div
-      className={cn("grid gap-1 rounded-md px-4 py-3", CALLOUT_TONE[tone], className)}
+      className={cn("grid gap-1 rounded-md px-4 py-3 storybook:border-2 storybook:border-border", CALLOUT_TONE[tone], className)}
       {...props}
     />
   );

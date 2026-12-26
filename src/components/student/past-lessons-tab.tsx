@@ -36,7 +36,7 @@ export function PastLessonsTab({ classroomId }: { classroomId: number }) {
   if (lessons.isPending) {
     return (
       // 차시 목록 한 줄(번호와 제목, 오른쪽 "결과 보기")과 같은 자리
-      <LoadingSkeleton className="grid gap-2">
+      <LoadingSkeleton className="grid gap-4">
         {[0, 1, 2].map((i) => (
           <Panel key={i} className="flex items-center justify-between">
             <span className="grid gap-1.5">
@@ -61,7 +61,7 @@ export function PastLessonsTab({ classroomId }: { classroomId: number }) {
   }
 
   return (
-    <ul className="m-0 grid list-none gap-2 p-0">
+    <ul className="m-0 grid list-none gap-4 p-0">
       {finished.map((lesson) => (
         <li key={lesson.lessonNumber}>
           <button
@@ -162,12 +162,12 @@ function LessonResult({
                         <li
                           key={option.id}
                           className={cn(
-                            "flex items-center justify-between gap-3 rounded-md border px-4 py-2.5",
+                            "flex items-center justify-between gap-3 rounded-md border-2 px-4 py-2.5",
                             answer
                               ? "border-success bg-success-soft font-bold text-success"
                               : mine
                                 ? "border-destructive bg-destructive-soft text-destructive"
-                                : "border-border",
+                                : "border-muted",
                           )}
                         >
                           {option.content}

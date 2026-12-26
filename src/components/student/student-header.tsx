@@ -10,7 +10,6 @@ import { Brand } from "@/components/brand";
 import { SkeletonBlock } from "@/components/states";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { IconButton } from "@/components/text-action";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { useFindMyStudentProfile } from "@/api/generated";
 import { cn } from "cn";
 
@@ -22,7 +21,7 @@ export function StudentHeader({ children }: { children?: React.ReactNode }) {
   const onMyPage = pathname === "/mypage";
 
   return (
-    <header className="border-b border-border bg-card">
+    <header className="border-b-3 border-border bg-card">
       <div className="mx-auto flex w-full max-w-(--container-page) flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-4">
         <Brand badge="학생" href="/" />
         <div className="flex flex-wrap items-center gap-1 sm:gap-2">
@@ -57,7 +56,6 @@ export function StudentHeader({ children }: { children?: React.ReactNode }) {
           >
             <LogOut className="size-4.5" aria-hidden />
           </IconButton>
-          <ThemeToggle />
         </div>
       </div>
     </header>

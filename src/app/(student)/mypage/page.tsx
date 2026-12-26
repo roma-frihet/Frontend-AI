@@ -11,6 +11,7 @@ import { BookOpen, KeyRound, LogOut, UserRound } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { BackLink } from "@/components/back-link";
 import { EmptyState, LOADING_TEXT, LoadError, SkeletonBlock } from "@/components/states";
+import { Mascot } from "@/components/student/mascot";
 import { NewPasswordForm } from "@/components/student/new-password-form";
 import { StudentHeader } from "@/components/student/student-header";
 import { Callout, Panel } from "@/components/surface";
@@ -48,7 +49,7 @@ export default function StudentMyPage() {
     <div className="flex flex-1 flex-col">
       <StudentHeader />
 
-      <main className="mx-auto grid w-full max-w-(--container-page) gap-gap px-4 py-6">
+      <main className="relative mx-auto grid w-full max-w-(--container-page) gap-gap px-4 py-6">
         {/* 내 정보와 참여한 수업이 각자 알리면 로딩 안내가 둘이 되므로 화면에서 하나로만 알린다. */}
         {mine.isPending || classrooms.isPending ? (
           <div role="status" aria-label={LOADING_TEXT} className="sr-only" />
@@ -60,6 +61,7 @@ export default function StudentMyPage() {
           <h1 className="text-2xl font-extrabold">마이페이지</h1>
         </div>
 
+        <Mascot className="absolute top-32 right-28 hidden w-72 lg:block" />
         <div className="grid max-w-lg gap-gap">
           <Panel>
             <div className="flex items-center gap-2.5">
@@ -80,7 +82,7 @@ export default function StudentMyPage() {
 
           <Panel>
             <div className="flex items-center gap-2.5">
-              <BookOpen className="size-5 text-primary" aria-hidden />
+              <BookOpen className="size-5 text-primary-deep" aria-hidden />
               <h2 className="text-lg font-bold">참여한 수업</h2>
             </div>
             {classrooms.isPending ? (
@@ -99,7 +101,7 @@ export default function StudentMyPage() {
                 {memberships.map((membership) => (
                   <li
                     key={membership.id}
-                    className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-border px-4 py-3"
+                    className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border-2 border-border bg-secondary px-4 py-3"
                   >
                     <span className="font-bold">
                       {membership.grade}학년 {membership.subjectName} {membership.classNo}반

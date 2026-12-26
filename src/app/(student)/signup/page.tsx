@@ -140,6 +140,7 @@ export default function StudentSignupPage() {
     <AuthShell
       badge="학생"
       title="학생 회원가입"
+      greeting="만나서 반가워요!"
       description="학교와 학번만 있으면 가입할 수 있어요."
     >
       <Stepper steps={STEPS} current={step} />

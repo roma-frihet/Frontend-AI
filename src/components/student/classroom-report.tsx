@@ -26,6 +26,7 @@ import {
   AppTabsTrigger,
 } from "@/components/app-tabs";
 import { BackLink } from "@/components/back-link";
+import { Mascot, MascotBubble } from "@/components/student/mascot";
 import { StudentHeader } from "@/components/student/student-header";
 import { PastLessonsTab } from "@/components/student/past-lessons-tab";
 import { ScoreChart } from "@/components/student/score-chart";
@@ -157,7 +158,7 @@ function ReportContent({ data, classroomId }: { data: ReportData | undefined; cl
         <Panel className="content-between gap-3">
           <div className="flex items-center gap-2.5 font-bold">
             <KeyRound
-              className="size-5.5 text-primary"
+              className="size-5.5 text-primary-deep"
               aria-hidden
             />
             <span>지금 열린 문제</span>
@@ -203,7 +204,7 @@ function ReportContent({ data, classroomId }: { data: ReportData | undefined; cl
         <Panel>
           <div className="grid gap-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <TrendingUp className="size-5 text-primary" aria-hidden />
+              <TrendingUp className="size-5 text-primary-deep" aria-hidden />
               <h2 className="text-lg font-bold">나의 변화</h2>
             </div>
             <p className="text-muted-foreground">
@@ -379,6 +380,11 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
                 // 제목 줄(text-2xl의 줄 높이 h-8)을 그대로 비워 두어 제목이 와도 아래가 밀리지 않는다.
                 <SkeletonBlock className="h-8 w-48" />
               )}
+              {/* 좁은 화면에서는 기록이 먼저 보이게 봄이를 뺀다. */}
+              <div className="mr-6 -mb-gap hidden items-center gap-4 md:flex">
+                {tab === "wrong" ? <MascotBubble>다시 보면 알 수 있어요!</MascotBubble> : null}
+                <Mascot className="w-28" />
+              </div>
             </div>
 
             <AppTabs value={tab} onValueChange={changeTab} className="min-w-0 gap-gap">

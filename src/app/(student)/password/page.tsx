@@ -17,6 +17,7 @@ export default function ChangePasswordPage() {
     <AuthShell
       badge="학생"
       title="새 비밀번호를 정해 주세요"
+      greeting="다시 만나서 반가워요!"
       description="안전을 위해 새 비밀번호를 정해 주세요."
     >
       <NewPasswordForm submitLabel="비밀번호 바꾸고 시작하기" onDone={() => router.replace("/")} />
