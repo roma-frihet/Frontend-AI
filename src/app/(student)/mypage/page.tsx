@@ -4,18 +4,19 @@
 //
 // 학교·학번·이름은 학생이 고칠 수 없다(학번은 로그인 계정 자체다). 잘못됐으면 선생님께 말하게 한다.
 
-import { useState } from "react";
-import { BookOpen, KeyRound, LogOut, UserRound } from "lucide-react";
+import { useId, useState } from "react";
 
-import { AppButton } from "@/components/app-button";
-import { BackLink } from "@/components/back-link";
-import { LoadError, LoadingState, EmptyState } from "@/components/states";
+import { EmptyState, LoadError, LoadingState } from "@/components/states";
+import { useMascot } from "@/components/student/mascot-context";
 import { NewPasswordForm } from "@/components/student/new-password-form";
+import { StudentButton } from "@/components/student/student-button";
+import { StudentCard, StudentCardTitle } from "@/components/student/student-card";
 import { StudentScreen } from "@/components/student/student-screen";
 import { useStudentReady } from "@/components/student/use-student-ready";
-import { Callout, Panel } from "@/components/surface";
+import { Callout } from "@/components/surface";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { useFindMyClassrooms, useFindMyStudentProfile } from "@/api/generated";
+import { cn } from "cn";
 
 export default function StudentMyPage() {
   const ready = useStudentReady();
@@ -28,142 +29,145 @@ export default function StudentMyPage() {
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState(false);
   const { signOut, signingOut } = useSignOut("/login");
+  const mascot = useMascot();
+  const profileTitleId = useId();
+  const classroomsTitleId = useId();
+  const passwordTitleId = useId();
 
   if (!ready) return null;
 
   return (
     <StudentScreen tab="my">
-      <div className="grid gap-1">
-        <BackLink href="/" className="-ml-0.5">
-          홈
-        </BackLink>
-        <h1 className="text-2xl font-extrabold">마이페이지</h1>
-      </div>
+      <h1 className="sr-only">마이페이지</h1>
 
-      <div className="grid max-w-lg gap-gap">
-        <Panel>
-          <div className="flex items-center gap-2.5">
-            <UserRound className="size-5 text-accent-deep" aria-hidden />
-            <h2 className="text-lg font-bold">내 정보</h2>
-          </div>
-          {mine.isPending ? (
-            <LoadingState />
-          ) : mine.isError ? (
-            <LoadError error={mine.error} onRetry={() => void mine.refetch()} />
-          ) : (
-            <>
-              <dl className="m-0 grid gap-3">
-                <Row label="학교" value={profile?.schoolName} />
-                <Row
-                  label="학번"
-                  value={
-                    profile
-                      ? `${profile.studentNumber} (${profile.grade}학년 ${profile.classNumber}반 ${profile.seatNumber}번)`
-                      : null
-                  }
-                />
-                <Row label="이름" value={profile?.name} />
-              </dl>
-              <p className="text-sm text-muted-foreground">
-                학교나 학번, 이름이 잘못됐으면 선생님께 말해 주세요.
-              </p>
-            </>
-          )}
-        </Panel>
+      <StudentCard as="section" pad="lg" aria-labelledby={profileTitleId}>
+        <StudentCardTitle id={profileTitleId} icon="👤" className="mb-3">
+          내 정보
+        </StudentCardTitle>
+        {mine.isPending ? (
+          <LoadingState className="st-text-14 text-st-ink-muted" />
+        ) : mine.isError ? (
+          <LoadError error={mine.error} onRetry={() => void mine.refetch()} />
+        ) : (
+          <>
+            <dl className="st-text-14 space-y-2.5">
+              <Row label="학교" value={profile?.schoolName} />
+              <Row
+                label="학번"
+                value={
+                  profile
+                    ? `${profile.studentNumber} (${profile.grade}학년 ${profile.classNumber}반 ${profile.seatNumber}번)`
+                    : null
+                }
+              />
+              <Row label="이름" value={profile?.name} />
+            </dl>
+            <p className="st-text-12 mt-3 border-t border-st-divider pt-2.5 text-st-ink-muted">
+              학교나 학번, 이름이 잘못됐으면 선생님께 말씀해 주세요.
+            </p>
+          </>
+        )}
+      </StudentCard>
 
-        <Panel>
-          <div className="flex items-center gap-2.5">
-            <BookOpen className="size-5 text-primary" aria-hidden />
-            <h2 className="text-lg font-bold">참여한 수업</h2>
-          </div>
-          {classrooms.isPending ? (
-            <LoadingState />
-          ) : classrooms.isError ? (
-            <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
-          ) : memberships.length === 0 ? (
-            <EmptyState action={{ href: "/", label: "수업 참여하러 가기" }}>
-              선생님께 받은 수업 코드를 넣으면 여기에 수업이 생겨요.
-            </EmptyState>
-          ) : (
-            <ul className="m-0 grid list-none gap-2 p-0">
-              {memberships.map((membership) => (
-                <li
-                  key={membership.id}
-                  className="flex flex-wrap items-baseline justify-between gap-2 rounded-md border border-border px-4 py-3"
-                >
-                  <span className="font-bold">
-                    {membership.grade}학년 {membership.subjectName} {membership.classNo}반
-                  </span>
-                  {membership.joinedAt ? (
-                    <span className="text-sm text-muted-foreground">
-                      {new Date(membership.joinedAt).toLocaleDateString("ko-KR", {
-                        year: "numeric",
-                        month: "long",
-                        day: "numeric",
-                      })}
-                      에 참여
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-
-        <Panel>
-          <div className="flex items-center gap-2.5">
-            <KeyRound className="size-5 text-accent-deep" aria-hidden />
-            <h2 className="text-lg font-bold">비밀번호</h2>
-          </div>
-          {changing ? (
-            <NewPasswordForm
-              submitLabel="비밀번호 바꾸기"
-              onCancel={() => setChanging(false)}
-              onDone={() => {
-                setChanging(false);
-                setChanged(true);
-              }}
-            />
-          ) : (
-            <>
-              {changed ? (
-                <Callout tone="success" role="status">
-                  <p>비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 써 주세요.</p>
-                </Callout>
-              ) : null}
-              <AppButton
-                variant="outline"
-                className="w-fit"
-                onClick={() => {
-                  setChanged(false);
-                  setChanging(true);
-                }}
+      <StudentCard as="section" className="st-text-14" aria-labelledby={classroomsTitleId}>
+        <StudentCardTitle id={classroomsTitleId} icon="📖" size={16} className="mb-2.5">
+          참여한 수업
+        </StudentCardTitle>
+        {classrooms.isPending ? (
+          <LoadingState className="st-text-14 text-st-ink-muted" />
+        ) : classrooms.isError ? (
+          <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
+        ) : memberships.length === 0 ? (
+          <EmptyState action={{ href: "/", label: "수업 참여하러 가기" }}>
+            선생님께 받은 수업 코드를 넣으면 여기에 수업이 생겨요.
+          </EmptyState>
+        ) : (
+          <ul className="space-y-2">
+            {memberships.map((membership, index) => (
+              <li
+                key={membership.id}
+                className={cn(
+                  "flex items-center justify-between gap-2 rounded-st-field border px-3 py-2.5",
+                  index % 2 === 0
+                    ? "border-st-row-blue-line bg-st-row-blue"
+                    : "border-st-row-green-line bg-st-row-green",
+                )}
               >
-                비밀번호 바꾸기
-              </AppButton>
-            </>
-          )}
-        </Panel>
+                <span className="st-text-14 min-w-0 font-bold text-st-ink">
+                  {membership.grade}학년 {membership.subjectName} {membership.classNo}반
+                </span>
+                {membership.joinedAt ? (
+                  <span className="st-text-11-5 whitespace-nowrap text-st-ink-muted">
+                    {new Date(membership.joinedAt).toLocaleDateString("ko-KR", {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </StudentCard>
 
-        <AppButton
-          variant="outline"
-          className="w-fit"
+      <StudentCard as="section" aria-labelledby={passwordTitleId}>
+        <StudentCardTitle id={passwordTitleId} icon="🔒" size={16} className="mb-2.5">
+          비밀번호
+        </StudentCardTitle>
+        {changing ? (
+          <NewPasswordForm
+            submitLabel="비밀번호 바꾸기"
+            onCancel={() => setChanging(false)}
+            onDone={() => {
+              setChanging(false);
+              setChanged(true);
+            }}
+          />
+        ) : (
+          <div className="grid gap-2.5">
+            {changed ? (
+              <Callout tone="success" role="status" className="st-text-14">
+                <p>비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 써 주세요.</p>
+              </Callout>
+            ) : null}
+            <StudentButton
+              tone="plain"
+              className="w-fit"
+              onClick={() => {
+                setChanged(false);
+                setChanging(true);
+              }}
+            >
+              비밀번호 바꾸기
+            </StudentButton>
+          </div>
+        )}
+      </StudentCard>
+
+      <StudentCard>
+        <StudentButton
+          tone="plain"
+          className="block w-full"
           disabled={signingOut}
-          onClick={() => void signOut()}
+          onClick={() => {
+            // 학교 태블릿을 여러 학생이 쓴다. 다음 학생에게 꾸민 모습을 남기지 않는다.
+            mascot.reset();
+            void signOut();
+          }}
         >
-          <LogOut className="size-4" aria-hidden />
           로그아웃
-        </AppButton>
-      </div>
+        </StudentButton>
+      </StudentCard>
     </StudentScreen>
   );
 }
 
 function Row({ label, value }: { label: string; value?: string | null }) {
   return (
-    <div className="grid gap-0.5">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="m-0 font-bold">{value ?? "–"}</dd>
+    <div>
+      <dt className="st-text-11-5 font-semibold text-st-ink-muted">{label}</dt>
+      <dd className="font-extrabold text-st-ink">{value ?? "–"}</dd>
     </div>
   );
 }

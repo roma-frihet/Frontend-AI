@@ -18,10 +18,8 @@ const PROFILE = {
   },
 };
 
-const signIn = async (page: Page) => {
-  await page.goto("/login");
-  // 로그인 화면의 학교는 드롭다운이 아니라 학교 검색으로 고른다.
-  await pickSchool(page);
+/** 학교를 뺀 나머지를 채우고 로그인한다. 다시 로그인할 때는 지난번 학교가 이미 골라져 있다. */
+const submitLogin = async (page: Page) => {
   for (const [id, label] of [
     ["grade", "3학년"],
     ["class", "5반"],
@@ -30,10 +28,21 @@ const signIn = async (page: Page) => {
     await page.locator(`#${id}`).click();
     await page.getByRole("option", { name: label, exact: true }).click();
   }
-  await page.getByLabel("비밀번호").fill("test1234");
+  // 숨은 마이페이지의 비밀번호 카드와 이름이 겹치지 않게 입력 칸만 찾는다.
+  await page.getByRole("textbox", { name: "비밀번호" }).fill("test1234");
   await page.getByRole("button", { name: "로그인" }).click();
   await page.waitForURL("/");
 };
+
+const signIn = async (page: Page) => {
+  await page.goto("/login");
+  // 로그인 화면의 학교는 드롭다운이 아니라 학교 검색으로 고른다.
+  await pickSchool(page);
+  await submitLogin(page);
+};
+
+const menu = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "학생 메뉴" }).getByRole("link", { name, exact: true });
 
 const stubs = {
   ...SCHOOL_STUBS,
@@ -54,12 +63,27 @@ test("위쪽 이름을 누르면 마이페이지에서 내 정보와 참여한 �
   const main = page.locator("main:visible");
   await expect(main.getByText("다원중학교")).toBeVisible();
   await expect(main.getByText("30512 (3학년 5반 12번)")).toBeVisible();
-  await expect(main.getByText("학교나 학번, 이름이 잘못됐으면 선생님께 말해 주세요.")).toBeVisible();
+  await expect(main.getByText("학교나 학번, 이름이 잘못됐으면 선생님께 말씀해 주세요.")).toBeVisible();
   await expect(main.getByText("3학년 과학 5반")).toBeVisible();
 
-  // 맨 위 뒤로가기로 홈에 돌아간다.
-  await main.getByRole("link", { name: "홈" }).click();
+  // 하단 탭의 홈으로 돌아간다.
+  await menu(page, "홈").click();
   await expect(page).toHaveURL("/");
+});
+
+test("참여한 수업이 참여한 날짜와 함께 보인다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    ...stubs,
+    "/api/v1/classroom-memberships": [{ ...MEMBERSHIPS[0], joinedAt: "2026-03-04T09:00:00+09:00" }],
+  });
+  await signIn(page);
+  await menu(page, "마이").click();
+
+  const row = page.getByRole("region", { name: "참여한 수업" }).getByRole("listitem");
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText("3학년 과학 5반", { exact: true })).toBeVisible();
+  await expect(row.getByText("2026년 3월 4일", { exact: true })).toBeVisible();
 });
 
 test("마이페이지에서 비밀번호를 바꾼다", async ({ page }) => {
@@ -93,4 +117,24 @@ test("마이페이지에서 로그아웃하면 학생 로그인으로 가고, �
   await expect(page).toHaveURL("/login");
   await page.goto("/");
   await expect(page).toHaveURL("/login");
+});
+
+test("로그아웃하면 꾸민 마스코트가 처음 모습으로 돌아간다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, stubs);
+  await signIn(page);
+
+  // 새로고침하면 어차피 처음 모습이 되므로 화면 안에서만 옮긴다.
+  const body = page.getByTestId("mascot-body").filter({ visible: true }).first();
+  await menu(page, "상점").click();
+  await page.getByRole("button", { name: "민트" }).click();
+  await expect(body).toHaveCSS("fill", "rgb(185, 234, 213)");
+
+  await menu(page, "마이").click();
+  await page.getByRole("button", { name: "로그아웃" }).click();
+  await expect(page).toHaveURL("/login");
+  await submitLogin(page);
+
+  await expect(page.getByRole("heading", { level: 1, name: /김하늘 학생!/ })).toBeVisible();
+  await expect(body).toHaveCSS("fill", "rgb(255, 217, 66)");
 });

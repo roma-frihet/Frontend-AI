@@ -94,6 +94,7 @@ for (const [name, path] of [
   ["수업", "/classrooms"],
   ["반 화면", "/classrooms/2"],
   ["상점", "/shop"],
+  ["마이페이지", "/mypage"],
   ["가입 정보", "/signup/profile"],
   ["비밀번호 변경", "/password"],
   ["문제 풀기", "/lessons/2/1"],

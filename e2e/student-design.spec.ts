@@ -137,6 +137,9 @@ const HOME_SCENES: [string, string, string | RegExp, Record<string, unknown>][] 
   ],
 ];
 
+/** 디자인 원본에서 잰 마이 카드 높이 — 내 정보, 참여한 수업(두 줄) */
+const MY_CARD_HEIGHTS = [247.25, 158];
+
 /** 디자인 원본에서 잰 상점 카드 높이 — 미리보기, 색상, 장신구 */
 const SHOP_CARD_HEIGHTS = [220.75, 135, 118.5];
 
@@ -685,6 +688,76 @@ for (const size of [
       await expect(page.getByTestId("mascot-ribbon")).toBeVisible();
       await expect(page.getByText("장신구를 미리 착용해 봤어요!")).toHaveCSS("opacity", "1");
       await shoot(page, testInfo, "shop-dressed");
+    });
+
+    test("마이", async ({ page }, testInfo) => {
+      await open(page, "/mypage", {
+        ...STUBS,
+        "/api/v1/classroom-memberships": [
+          CLASSROOM,
+          { ...CLASSROOM, id: 2, classroomId: 7, subjectName: "수학", classNo: 2 },
+        ],
+      });
+      const main = page.locator("main:visible");
+      await expect(main.getByText("다원중학교")).toBeVisible();
+      await expect(main.getByText("3학년 수학 2반")).toBeVisible();
+
+      // 디자인 원본에서 잰 값. 내 정보와 참여한 수업 뒤에 비밀번호와 로그아웃 카드가 이어진다.
+      const cards = main.locator(".shadow-st-card");
+      await expect(cards).toHaveCount(4);
+      const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await cards.nth(i).boundingBox())!));
+      expect(boxes[0].y).toBe(60);
+      for (const [index, height] of MY_CARD_HEIGHTS.entries()) {
+        expect(boxes[index].height).toBeCloseTo(height, 0);
+      }
+      for (const [index, box] of boxes.entries()) {
+        expect([box.x, box.width]).toEqual([8, size.width - 16]);
+        if (index > 0) {
+          const above = boxes[index - 1];
+          expect(box.y - above.y - above.height).toBeCloseTo(10, 1);
+        }
+      }
+
+      await expect(main.getByRole("heading", { name: "내 정보" })).toHaveCSS("font-size", "17px");
+      await expect(main.getByRole("heading", { name: "참여한 수업" })).toHaveCSS("font-size", "16px");
+      await expect(main.getByText("학교", { exact: true })).toHaveCSS("font-size", "11.5px");
+      await expect(main.getByText("다원중학교")).toHaveCSS("font-size", "14px");
+      await expect(main.getByText("다원중학교")).toHaveCSS("font-weight", "800");
+      await expect(main.getByText(/선생님께 말씀해 주세요/)).toHaveCSS("font-size", "12px");
+
+      const rows = main.getByRole("listitem");
+      for (const [index, background, line] of [
+        [0, "rgb(245, 248, 255)", "rgb(226, 235, 250)"],
+        [1, "rgb(242, 249, 238)", "rgb(223, 240, 214)"],
+      ] as const) {
+        expect((await rows.nth(index).boundingBox())!.height).toBe(43);
+        await expect(rows.nth(index)).toHaveCSS("background-color", background);
+        await expect(rows.nth(index)).toHaveCSS("border-top-color", line);
+        await expect(rows.nth(index)).toHaveCSS("border-radius", "12px");
+      }
+
+      const change = main.getByRole("button", { name: "비밀번호 바꾸기" });
+      const signOut = main.getByRole("button", { name: "로그아웃" });
+      await expectPlainButton(change);
+      await expectPlainButton(signOut);
+      // 카드 안 가로 전체: 화면 너비에서 카드 바깥 8px, 테두리 1px, 안쪽 16px씩을 뺀 값
+      expect((await signOut.boundingBox())!.width).toBe(size.width - 50);
+      await shoot(page, testInfo, "my");
+
+      await change.click();
+      await page.getByLabel("새 비밀번호", { exact: true }).fill("test1234");
+      await page.getByLabel("새 비밀번호 확인").fill("test1234");
+      await expectField(page.locator("#password:visible"));
+      await expectPlainButton(main.getByRole("button", { name: "취소" }));
+      await expectGreenButton(change, 44, "12px");
+      await shoot(page, testInfo, "my-password-open");
+    });
+
+    test("마이: 참여한 수업이 없을 때", async ({ page }, testInfo) => {
+      await open(page, "/mypage", { ...STUBS, "/api/v1/classroom-memberships": [] });
+      await expect(page.getByRole("link", { name: "수업 참여하러 가기" })).toBeVisible();
+      await expect(page.locator("main:visible").getByText("다원중학교")).toBeVisible();
+      await shoot(page, testInfo, "my-no-class");
     });
 
     test("토스트가 하단 탭 위에 검은 알약으로 뜬다", async ({ page }, testInfo) => {
