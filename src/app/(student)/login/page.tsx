@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 
 import { AppField, AppInput } from "@/components/app-field";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
+import { useMascot } from "@/components/student/mascot-context";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
 import { StudentSelect } from "@/components/student/student-select";
@@ -39,6 +40,7 @@ const SEAT_ITEMS = numberItems(STUDENT_SEAT_NUMBER_MAX, "번");
 
 export default function StudentLoginPage() {
   const router = useRouter();
+  const { reset: resetMascot } = useMascot();
   const [school, setSchool] = useState<PickedSchool | null>(null);
   const [grade, setGrade] = useState("");
   const [classNumber, setClassNumber] = useState("");
@@ -87,6 +89,8 @@ export default function StudentLoginPage() {
         return;
       }
 
+      // 세션이 끊겨 로그아웃 없이 온 경우에도 앞 학생이 꾸민 모습을 남기지 않는다.
+      resetMascot();
       rememberLastSchool(school!);
 
       // 가입이 2단계라, 계정만 있고 가입 정보가 없는 상태가 있을 수 있다.

@@ -384,3 +384,27 @@ test("넓은 화면에서도 수업 목록과 반 화면의 카드가 겹치거�
     animations: "disabled",
   });
 });
+
+test("초록 버튼은 키보드로 옮겨 왔을 때만 초점 테두리가 보인다", async ({ page }, testInfo) => {
+  await openAsStudent(page, "/");
+  const join = page.getByRole("button", { name: "참여하기" });
+  await page.getByLabel("수업 코드").focus();
+  await page.keyboard.press("Tab");
+  await expect(join).toBeFocused();
+
+  await expect(join).toHaveCSS("outline-style", "solid");
+  await expect(join).toHaveCSS("outline-width", "2px");
+  await expect(join).toHaveCSS("outline-color", "rgb(99, 179, 46)");
+  // 버튼 아래 3px 그림자와 겹치지 않게 그만큼 띄운다.
+  await expect(join).toHaveCSS("outline-offset", "3px");
+  await expect(join).toHaveCSS("box-shadow", "rgb(75, 141, 33) 0px 3px 0px 0px");
+  await page.screenshot({
+    path: testInfo.outputPath("evidence-focus-button.png"),
+    animations: "disabled",
+  });
+
+  await join.blur();
+  await join.click();
+  await expect(join).toBeFocused();
+  await expect(join).toHaveCSS("outline-style", "none");
+});

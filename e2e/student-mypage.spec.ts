@@ -18,16 +18,21 @@ const PROFILE = {
   },
 };
 
-/** 학교를 뺀 나머지를 채우고 로그인한다. 다시 로그인할 때는 지난번 학교가 이미 골라져 있다. */
-const submitLogin = async (page: Page) => {
+/** 앞 화면이 숨은 채 남아 같은 칸이 둘일 수 있어 보이는 칸만 고른다. */
+const pickNumber = async (page: Page) => {
   for (const [id, label] of [
     ["grade", "3학년"],
     ["class", "5반"],
     ["seat", "12번"],
   ]) {
-    await page.locator(`#${id}`).click();
+    await page.locator(`#${id}:visible`).click();
     await page.getByRole("option", { name: label, exact: true }).click();
   }
+};
+
+/** 학교를 뺀 나머지를 채우고 로그인한다. 다시 로그인할 때는 지난번 학교가 이미 골라져 있다. */
+const submitLogin = async (page: Page) => {
+  await pickNumber(page);
   // 숨은 마이페이지의 비밀번호 카드와 이름이 겹치지 않게 입력 칸만 찾는다.
   await page.getByRole("textbox", { name: "비밀번호" }).fill("test1234");
   await page.getByRole("button", { name: "로그인" }).click();
@@ -138,3 +143,40 @@ test("로그아웃하면 꾸민 마스코트가 처음 모습으로 돌아간다
   await expect(page.getByRole("heading", { level: 1, name: /김하늘 학생!/ })).toBeVisible();
   await expect(body).toHaveCSS("fill", "rgb(255, 217, 66)");
 });
+
+for (const how of ["로그인", "가입"] as const) {
+  test(`세션이 끊긴 뒤 다른 학생이 ${how}해도 앞 학생이 꾸민 마스코트가 남지 않는다`, async ({ page }) => {
+    await mockSupabaseAuth(page);
+    await mockApi(page, { ...stubs, "POST /api/v1/student-profiles": {} });
+    await signIn(page);
+
+    const body = page.getByTestId("mascot-body").filter({ visible: true }).first();
+    await menu(page, "상점").click();
+    await page.getByRole("button", { name: "민트" }).click();
+    await expect(body).toHaveCSS("fill", "rgb(185, 234, 213)");
+
+    // 로그아웃을 누르지 않고 세션만 사라진다. 새로고침 없이 로그인으로 밀려난다.
+    await page.context().clearCookies();
+    await menu(page, "마이").click();
+    await expect(page).toHaveURL("/login");
+
+    if (how === "로그인") {
+      await submitLogin(page);
+    } else {
+      await page.getByRole("link", { name: "회원가입" }).click();
+      await pickSchool(page);
+      await page.getByRole("button", { name: "다음" }).click();
+      await pickNumber(page);
+      await page.getByRole("textbox", { name: "이름" }).fill("김하늘");
+      await page.getByRole("button", { name: "다음" }).click();
+      // 숨은 로그인 화면에도 같은 id의 칸이 있어 보이는 칸만 고른다.
+      await page.locator("#password:visible").fill("test1234");
+      await page.locator("#password-again:visible").fill("test1234");
+      await page.getByRole("button", { name: "가입하기" }).click();
+      await page.waitForURL("/");
+    }
+
+    await expect(page.getByRole("heading", { level: 1, name: /김하늘 학생!/ })).toBeVisible();
+    await expect(body).toHaveCSS("fill", "rgb(255, 217, 66)");
+  });
+}

@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { AppField, AppInput } from "@/components/app-field";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { Stepper } from "@/components/auth/stepper";
+import { useMascot } from "@/components/student/mascot-context";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
 import { TextLink } from "@/components/text-action";
@@ -53,6 +54,7 @@ const signUpMessage = (code?: string): string => {
 
 export default function StudentSignupPage() {
   const router = useRouter();
+  const { reset: resetMascot } = useMascot();
 
   const [step, setStep] = useState(1);
   const [school, setSchool] = useState<PickedSchool | null>(null);
@@ -93,6 +95,8 @@ export default function StudentSignupPage() {
       return;
     }
 
+    // 가입하면 바로 로그인된다. 앞 학생이 꾸민 모습을 남기지 않는다.
+    resetMascot();
     // 다음 로그인에서 미리 골라 주고, 여기서 끊겨 가입 정보 화면으로 가더라도 학교 이름을 보여 주려고 지금 기억한다.
     rememberLastSchool(school);
 

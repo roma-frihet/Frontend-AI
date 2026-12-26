@@ -369,6 +369,11 @@
     transform: translateY(2px);
     box-shadow: 0 1px 0 #4b8d21;
   }
+  /* 아래 3px 그림자와 겹치지 않게 그만큼 띄운다. */
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
 }
 
 /* 하단 탭 아래 여백 */
