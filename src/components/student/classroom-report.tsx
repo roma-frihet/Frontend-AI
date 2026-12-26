@@ -38,7 +38,12 @@ import { WrongQuestionsTab } from "@/components/student/wrong-questions-tab";
 import { LoadError, LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { TextLink } from "@/components/text-action";
-import { useFindMyClassrooms, useFindMyReport, type findMyReportResponse } from "@/api/generated";
+import {
+  useFindMyClassrooms,
+  useFindMyReport,
+  useFindMyWrongQuestions,
+  type findMyReportResponse,
+} from "@/api/generated";
 import { cn } from "cn";
 import { ApiError } from "@/lib/api-fetcher";
 import { schoolYearLabel } from "@/lib/course-label";
@@ -225,11 +230,9 @@ function ReportContent({ data, classroomId }: { data: ReportData | undefined; cl
           {data?.scores?.length ? (
             <ScoreChart scores={data.scores} />
           ) : (
-            <MascotNote pose="water">
-              <p className="text-muted-foreground">
-                두 번 이상 풀면 그래프로 볼 수 있어요.
-              </p>
-            </MascotNote>
+            <p className="text-muted-foreground">
+              두 번 이상 풀면 그래프로 볼 수 있어요.
+            </p>
           )}
         </Panel>
 
@@ -348,6 +351,11 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
   });
   const data = report.data?.data;
 
+  // 틀린 문제가 있을 때만 봄이가 말을 건넨다. 탭과 같은 응답을 나눠 쓴다.
+  const wrong = useFindMyWrongQuestions(classroomId ?? 0, {
+    query: { enabled: ready && classroomId != null && tab === "wrong" },
+  });
+
   // 리포트가 먼저 와야 첫 화면이 빨라지므로 그 뒤에 다른 탭 데이터를 받는다.
   useClassroomTabPrefetch(classroomId, report.isSuccess);
 
@@ -391,7 +399,7 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
             {/* 홈의 수업 카드와 같은 과목 색. 탭마다 봄이가 하는 일이 달라진다. */}
             <Panel
               className={cn(
-                "flex h-28 items-center justify-between gap-4 overflow-hidden py-0 shadow-none sm:h-40 sm:py-0",
+                "flex min-h-28 items-center justify-between gap-4 overflow-hidden py-0 shadow-none sm:min-h-40 sm:py-0",
                 data ? subjectTone(data.subjectName) : undefined,
               )}
             >
@@ -402,7 +410,7 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
                 <SkeletonBlock className="h-8 w-48" />
               )}
               <div className="flex shrink-0 items-center gap-4 self-end sm:mr-6">
-                {tab === "wrong" ? (
+                {tab === "wrong" && wrong.data?.data.length ? (
                   <MascotBubble className="hidden md:block">다시 보면 알 수 있어요!</MascotBubble>
                 ) : null}
                 {/* 자세마다 비율이 달라 높이로 맞춘다. 탭을 옮겨도 머리 높이가 그대로다. */}

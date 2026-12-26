@@ -215,11 +215,14 @@ export function SolveLesson({
                     className={cn(
                       "flex w-full items-center gap-3 rounded-md border-2 border-border px-4 py-3 text-left transition-colors",
                       optionId === option.id
-                        ? "bg-primary-soft font-bold"
+                        ? "bg-primary-soft font-bold ring-2 ring-border"
                         : "bg-card hover:bg-secondary",
                     )}
                   >
-                    <span className="inline-grid size-6 shrink-0 place-items-center rounded-full border-2 border-current bg-card text-sm tabular-nums">
+                    <span className={cn(
+                        "inline-grid size-6 shrink-0 place-items-center rounded-full border-2 border-current text-sm tabular-nums",
+                        optionId === option.id ? "bg-foreground text-background" : "bg-card",
+                      )}>
                       {index + 1}
                     </span>
                     {option.content}

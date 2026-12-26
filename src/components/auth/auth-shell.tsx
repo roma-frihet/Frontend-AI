@@ -38,7 +38,8 @@ export function AuthShell({
           // 카드 위에 올라앉는다. 처음에 카드 뒤에서 올라오도록 카드를 나중에 그린다.
           <div className="absolute right-4 bottom-full -mb-1 flex items-center gap-4 motion-safe:animate-in motion-safe:duration-500 motion-safe:slide-in-from-bottom-10 sm:right-10">
             <MascotBubble>{greeting}</MascotBubble>
-            <Mascot pose={pose} className="w-32 sm:w-36" />
+            {/* 자세마다 비율이 달라 높이로 맞춘다 */}
+            <Mascot pose={pose} className="h-28 w-auto sm:h-40" />
           </div>
         ) : null}
         <Panel size="lg" className="relative gap-6">

@@ -99,6 +99,9 @@ const STUDENT_STUBS = {
 };
 
 for (const [name, path] of [
+  ["로그인", "/login"],
+  ["가입", "/signup"],
+  ["마이페이지", "/mypage"],
   ["홈", "/"],
   ["반 화면", "/classrooms/2"],
   ["가입 정보", "/signup/profile"],
@@ -116,6 +119,17 @@ for (const [name, path] of [
     await expectNoOverflow(page, `학생 ${name}`);
   });
 }
+
+test("수업이 없는 학생 홈이 좁은 화면에서 넘치지 않는다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, { ...STUDENT_STUBS, "/api/v1/classroom-memberships": [] });
+  await signInCookie(page);
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "수업 참여하기" })).toBeVisible();
+
+  await expectNoOverflow(page, "학생 홈(수업 없음)");
+});
 
 test("학생 홈이 카드가 여러 개여도 좁은 화면에서 넘치지 않는다", async ({ page }) => {
   await mockSupabaseAuth(page);

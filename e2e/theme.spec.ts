@@ -48,3 +48,20 @@ test("교사 화면은 학생 화면의 그림책 테마를 쓰지 않는다", a
   await expect(page.locator("[data-storybook]")).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveCSS("background-color", "rgb(255, 246, 220)");
 });
+
+test("학생 로그인에 들렀다 돌아와도 교사 화면에 그림책 테마가 남지 않는다", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/teacher/login");
+  await page.getByRole("link", { name: "학생 로그인" }).click();
+  await expect(page).toHaveURL("/login");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 246, 220)");
+
+  await page.goBack();
+  await expect(page).toHaveURL("/teacher/login");
+  await expect(page.locator("body")).not.toHaveCSS("background-color", "rgb(255, 246, 220)");
+
+  // 다시 학생 화면으로 가면 테마도 다시 켜진다.
+  await page.goForward();
+  await expect(page).toHaveURL("/login");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 246, 220)");
+});

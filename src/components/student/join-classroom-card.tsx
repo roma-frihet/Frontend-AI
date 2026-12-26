@@ -56,11 +56,11 @@ export function JoinClassroomCard({
   };
 
   return (
-    <Panel className={welcome ? "relative overflow-hidden md:min-h-72 md:content-center" : undefined}>
+    <Panel className={welcome ? "relative overflow-hidden lg:min-h-72 lg:content-center" : undefined}>
       {welcome ? (
-        <div className="flex items-center gap-4 justify-self-center md:absolute md:right-12 md:bottom-4">
+        <div className="flex items-center gap-4 justify-self-center lg:absolute lg:right-12 lg:bottom-4">
           <MascotBubble>수업 코드를 넣어 주세요!</MascotBubble>
-          <Mascot pose="key" className="w-24 md:w-56" />
+          <Mascot pose="key" className="w-24 lg:w-56" />
         </div>
       ) : null}
       <span className="inline-grid size-12 place-items-center rounded-full border-2 border-border bg-primary-soft text-primary-deep">

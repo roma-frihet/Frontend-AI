@@ -9,7 +9,7 @@ import { cn } from "cn";
 
 // 학생 화면(그림책 테마)의 버튼. 두꺼운 아랫면이 있어 누르면 내려앉는다.
 const STORYBOOK_BUTTON =
-  "storybook:h-12 storybook:border-2 storybook:border-border storybook:font-display storybook:text-lg storybook:shadow-button storybook:active:translate-y-1 storybook:active:shadow-none";
+  "storybook:h-12 storybook:border-2 storybook:border-border storybook:font-display storybook:text-lg storybook:shadow-button storybook:focus-visible:border-ring storybook:focus-visible:ring-ring storybook:active:translate-y-1 storybook:active:shadow-none";
 
 type AppButtonProps = React.ComponentProps<typeof Button> & {
   /** 가로 전체를 채운다 (목업의 .btn.block) */

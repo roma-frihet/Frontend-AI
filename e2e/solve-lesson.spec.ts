@@ -328,3 +328,17 @@ test("제출한 뒤 봄이는 맞고 틀림을 드러내지 않고 냈다는 말
   await expect(page.getByText("잘 냈어요!")).toBeVisible();
   await expect(page.locator(BOMI)).toHaveAttribute("src", /bomi-paper/);
 });
+
+test("시간이 끝나 넘어갔거나 다 풀었을 때도 봄이가 결과를 드러내지 않는다", async ({ page }) => {
+  const last = { questionIndex: 0, result: null, byTimeout: true };
+  const { state } = await mockAttempt(page, { phase: "READY", total: 2, nextIndex: 1, nextTimeLimitSec: 30, last });
+
+  await page.goto("/lessons/2/1");
+  await expect(page.getByText("준비됐나요?")).toBeVisible();
+  await expect(page.getByText("잘 냈어요!")).toHaveCount(0);
+
+  state.current = { phase: "DONE", total: 2, nextIndex: 2, correctCount: null, last };
+  await page.reload();
+  await expect(page.getByText("끝까지 풀었어요!")).toBeVisible();
+  await expect(page.locator(BOMI)).toHaveAttribute("src", /bomi-stretch/);
+});
