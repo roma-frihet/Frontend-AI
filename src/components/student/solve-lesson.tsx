@@ -13,17 +13,18 @@
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 
-import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
-import { Brand } from "@/components/brand";
 import { AnswerResult } from "@/components/student/answer-result";
 import { QuestionTimer } from "@/components/student/question-timer";
+import { QuizSheet } from "@/components/student/quiz-sheet";
+import { StudentButton } from "@/components/student/student-button";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
-import { LoadingState } from "@/components/states";
-import { Panel } from "@/components/surface";
+import { ErrorText, LoadingState } from "@/components/states";
 import {
+  getFindMyClassroomsQueryKey,
+  getFindMyReportQueryKey,
   saveAttemptDraft,
   startAttemptQuestion,
   submitAttemptAnswer,
@@ -41,6 +42,7 @@ export function SolveLesson({
 }) {
   const { classroomId, lessonNumber } = use(params);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   const roomId = Number(classroomId);
   const lesson = Number(lessonNumber);
@@ -67,6 +69,22 @@ export function SolveLesson({
     setOptionId(current?.draftOptionId ?? null);
     setText(current?.draftText ?? "");
   }, [questionIndex, current?.draftOptionId, current?.draftText]);
+
+  // 홈과 반 화면이 푼 뒤에도 "문제 풀기"라고 하지 않게 한다. 다 풀면 미리 다시 받아 두고,
+  // 도중에 나가면 돌아간 화면이 다시 받게 한다. 뒤로 가기로 나가는 경우까지 정리 함수가 맡는다.
+  const done = state?.phase === "DONE";
+  useEffect(() => {
+    const refresh = (refetchType: "active" | "all") => {
+      for (const queryKey of [getFindMyReportQueryKey(roomId), getFindMyClassroomsQueryKey()]) {
+        void queryClient.invalidateQueries({ queryKey, refetchType });
+      }
+    };
+    if (done) {
+      refresh("all");
+      return;
+    }
+    return () => refresh("active");
+  }, [queryClient, roomId, done]);
 
   const run = async (task: () => Promise<unknown>) => {
     setBusy(true);
@@ -105,185 +123,173 @@ export function SolveLesson({
     void attempt.refetch();
   }, [attempt]);
 
+  const leave = () => router.replace(`/classrooms/${roomId}`);
+
   if (attempt.isPending) {
-    return <Shell classroomId={roomId}><LoadingState /></Shell>;
+    return (
+      <QuizSheet title={`${lesson}차시`} onClose={leave}>
+        <LoadingState className="st-text-14 text-st-ink-muted" />
+      </QuizSheet>
+    );
   }
 
   if (attempt.isError || !state) {
     return (
-      <Shell classroomId={roomId}>
-        <Panel>
-          <p>지금은 풀 수 없어요. 선생님이 문제를 열면 다시 들어와 주세요.</p>
-          <AppButton onClick={() => router.replace(`/classrooms/${roomId}`)}>
-            반으로 돌아가기
-          </AppButton>
-        </Panel>
-      </Shell>
+      <QuizSheet title={`${lesson}차시`} onClose={leave}>
+        <p className="st-text-14 text-st-ink-muted">
+          지금은 풀 수 없어요. 선생님이 문제를 열면 다시 들어와 주세요.
+        </p>
+        <StudentButton size="submit" className="mt-4" onClick={leave}>
+          반으로 돌아가기
+        </StudentButton>
+      </QuizSheet>
     );
   }
 
   const answered =
     question?.type === "MULTIPLE_CHOICE" ? optionId != null : text.trim().length > 0;
 
+  const label = `${lesson}차시 · ${Math.min((state.nextIndex ?? 0) + 1, state.total ?? 0)} / ${state.total}문제`;
+  const title =
+    state.phase === "READY"
+      ? `${(state.nextIndex ?? 0) + 1}번 문제`
+      : state.phase === "DONE"
+        ? "이 차시를 다 풀었어요"
+        : question?.content;
+
   return (
-    <Shell classroomId={roomId}>
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-xl font-extrabold">{lesson}차시</h1>
-        <p className="text-sm font-bold text-muted-foreground tabular-nums">
-          {Math.min((state.nextIndex ?? 0) + 1, state.total ?? 0)} / {state.total}문제
-        </p>
+    <QuizSheet label={label} title={title} onClose={leave}>
+      <div className="flex flex-col gap-3">
+        {/* 제출 직후 결과. 다음 문제를 시작하기 전까지 보여 준다. */}
+        {state.phase !== "IN_QUESTION" && state.last ? (
+          <AnswerResult
+            last={state.last}
+            // 다 푼 화면의 안내가 정답까지 함께 알려 준다.
+            showRevealNotice={!(state.phase === "DONE" && state.correctCount == null)}
+          />
+        ) : null}
+
+        {state.phase === "READY" ? (
+          <p className="st-text-14 text-st-ink-muted">
+            {state.nextTimeLimitSec
+              ? `준비되면 시작을 눌러 주세요. 제한 시간은 ${state.nextTimeLimitSec}초예요.`
+              : "준비되면 시작을 눌러 주세요."}
+          </p>
+        ) : null}
+
+        {state.phase === "IN_QUESTION" && question && current ? (
+          <>
+            <QuestionTimer
+              key={current.questionIndex}
+              remainingMillis={current.remainingMillis ?? 0}
+              totalSec={question.timeLimitSec ?? 0}
+              onExpire={onExpire}
+            />
+
+            {question.imageUrl ? (
+              <QuestionImage src={question.imageUrl} alt="문제 사진" onBroken={refreshImage} />
+            ) : null}
+
+            {question.type === "MULTIPLE_CHOICE" ? (
+              <ul className="grid gap-2">
+                {question.options?.map((option, index) => (
+                  <li key={option.id}>
+                    <button
+                      type="button"
+                      aria-pressed={optionId === option.id}
+                      onClick={() => {
+                        setOptionId(option.id ?? null);
+                        saveDraft({ optionId: option.id });
+                      }}
+                      className={cn(
+                        "st-text-14-5 flex w-full items-center gap-2.5 rounded-st-option border-2 px-3.5 py-3 text-left font-bold text-st-ink transition",
+                        optionId === option.id
+                          ? "border-st-sprout bg-st-sprout-light"
+                          : "border-st-choice-line bg-white",
+                      )}
+                    >
+                      <span className="st-text-12 flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-st-choice-number">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 wrap-break-word">{option.content}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <AppInput
+                // 16px보다 작으면 아이폰이 누를 때 화면을 확대한다. 이 화면은 확대를 막지 않는다.
+                className="st-text-16!"
+                aria-label="답"
+                placeholder="답을 입력하세요"
+                value={text}
+                onChange={(event) => {
+                  setText(event.target.value);
+                  saveDraft({ text: event.target.value });
+                }}
+              />
+            )}
+          </>
+        ) : null}
+
+        {state.phase === "DONE" ? (
+          state.correctCount == null ? (
+            <p className="st-text-14 text-st-ink-muted">
+              정답과 맞힌 개수는 수업이 끝나면 공개돼요
+            </p>
+          ) : (
+            <p className="flex items-baseline gap-1.5">
+              <b className="st-text-20 font-extrabold tabular-nums text-st-sprout-deep">
+                {state.correctCount}
+              </b>
+              <span className="st-text-14 text-st-ink-muted">/ {state.total}문제 맞혔어요</span>
+            </p>
+          )
+        ) : null}
       </div>
 
-      {/* 제출 직후 결과. 다음 문제를 시작하기 전까지 보여 준다. */}
-      {state.phase !== "IN_QUESTION" && state.last ? (
-        <AnswerResult
-          last={state.last}
-          // 다 푼 화면의 안내 상자가 정답까지 함께 알려 준다.
-          showRevealNotice={!(state.phase === "DONE" && state.correctCount == null)}
-        />
-      ) : null}
-
       {state.phase === "READY" ? (
-        <Panel>
-          <div className="grid gap-1">
-            <h2 className="text-lg font-bold">
-              {(state.nextIndex ?? 0) + 1}번 문제
-            </h2>
-            <p className="text-muted-foreground">
-              {state.nextTimeLimitSec
-                ? `준비되면 시작을 눌러 주세요. 제한 시간은 ${state.nextTimeLimitSec}초예요.`
-                : "준비되면 시작을 눌러 주세요."}
-            </p>
-          </div>
-          <AppButton
-            block
-            disabled={busy}
-            onClick={() =>
-              run(() => startAttemptQuestion(roomId, lesson, state.nextIndex ?? 0))
-            }
-          >
-            {busy ? "여는 중…" : "시작"}
-          </AppButton>
-        </Panel>
+        <StudentButton
+          size="submit"
+          className="mt-4"
+          disabled={busy}
+          onClick={() => run(() => startAttemptQuestion(roomId, lesson, state.nextIndex ?? 0))}
+        >
+          {busy ? "여는 중…" : "시작"}
+        </StudentButton>
       ) : null}
 
       {state.phase === "IN_QUESTION" && question && current ? (
-        <Panel className="gap-5">
-          <QuestionTimer
-            key={current.questionIndex}
-            remainingMillis={current.remainingMillis ?? 0}
-            totalSec={question.timeLimitSec ?? 0}
-            onExpire={onExpire}
-          />
-
-          <p className="text-lg font-bold whitespace-pre-wrap">{question.content}</p>
-
-          {question.imageUrl ? (
-            <QuestionImage src={question.imageUrl} alt="문제 사진" onBroken={refreshImage} />
-          ) : null}
-
-          {question.type === "MULTIPLE_CHOICE" ? (
-            <ul className="m-0 grid list-none gap-2 p-0">
-              {question.options?.map((option, index) => (
-                <li key={option.id}>
-                  <button
-                    type="button"
-                    aria-pressed={optionId === option.id}
-                    onClick={() => {
-                      setOptionId(option.id ?? null);
-                      saveDraft({ optionId: option.id });
-                    }}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-md border px-4 py-3 text-left transition-colors",
-                      optionId === option.id
-                        ? "border-primary bg-primary-soft font-bold text-primary-deep"
-                        : "border-border hover:border-muted-foreground",
-                    )}
-                  >
-                    <span className="inline-grid size-6 shrink-0 place-items-center rounded-full border border-current text-sm tabular-nums">
-                      {index + 1}
-                    </span>
-                    {option.content}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <AppInput
-              aria-label="답"
-              placeholder="답을 입력하세요"
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value);
-                saveDraft({ text: event.target.value });
-              }}
-            />
-          )}
-
-          <AppButton
-            block
-            disabled={!answered || busy}
-            onClick={() => {
-              // 늦게 도착한 임시 저장이 제출 뒤에 가면 서버가 409로 거절한다. 제출 전에 지운다.
-              if (draftTimer.current) clearTimeout(draftTimer.current);
-              void run(() =>
-                submitAttemptAnswer(roomId, lesson, current.questionIndex ?? 0, {
-                  optionId: question.type === "MULTIPLE_CHOICE" ? optionId : null,
-                  text: question.type === "SHORT_ANSWER" ? text.trim() : null,
-                }),
-              );
-            }}
-          >
-            {busy ? "내는 중…" : "제출"}
-          </AppButton>
-        </Panel>
+        <StudentButton
+          size="submit"
+          className="mt-4"
+          disabled={!answered || busy}
+          onClick={() => {
+            // 늦게 도착한 임시 저장이 제출 뒤에 가면 서버가 409로 거절한다. 제출 전에 지운다.
+            if (draftTimer.current) clearTimeout(draftTimer.current);
+            void run(() =>
+              submitAttemptAnswer(roomId, lesson, current.questionIndex ?? 0, {
+                optionId: question.type === "MULTIPLE_CHOICE" ? optionId : null,
+                text: question.type === "SHORT_ANSWER" ? text.trim() : null,
+              }),
+            );
+          }}
+        >
+          {busy ? "내는 중…" : "제출"}
+        </StudentButton>
       ) : null}
 
       {state.phase === "DONE" ? (
-        <Panel>
-          <h2 className="text-lg font-bold">이 차시를 다 풀었어요</h2>
-          {state.correctCount == null ? (
-            <p className="text-muted-foreground">정답과 맞힌 개수는 수업이 끝나면 공개돼요</p>
-          ) : (
-            <p className="flex items-baseline gap-1.5">
-              <b className="text-3xl font-extrabold tabular-nums text-primary-deep">
-                {state.correctCount}
-              </b>
-              <span className="text-muted-foreground">/ {state.total}문제 맞혔어요</span>
-            </p>
-          )}
-          <AppButton block onClick={() => router.replace(`/classrooms/${roomId}`)}>
-            반으로 돌아가기
-          </AppButton>
-        </Panel>
+        <StudentButton size="submit" className="mt-4" onClick={leave}>
+          반으로 돌아가기
+        </StudentButton>
       ) : null}
 
       {error ? (
-        <p role="alert" className="text-sm font-medium text-destructive">
-          {error}
-        </p>
-      ) : null}
-    </Shell>
-  );
-}
-
-function Shell({ classroomId, children }: { classroomId: number; children: React.ReactNode }) {
-  const router = useRouter();
-
-  return (
-    <div data-student-no-nav className="relative z-10 flex min-h-0 flex-1 flex-col">
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex w-full max-w-(--container-page) items-center justify-between gap-4 px-4 py-4">
-          <Brand badge="학생" href="/" />
-          <AppButton variant="outline" onClick={() => router.replace(`/classrooms/${classroomId}`)}>
-            <ArrowLeft className="size-4" aria-hidden />
-            나가기
-          </AppButton>
+        <div className="mt-3">
+          <ErrorText error={error} />
         </div>
-      </header>
-      <main className="st-scroll min-h-0 flex-1">
-        <div className="grid gap-gap px-4 py-6">{children}</div>
-      </main>
-    </div>
+      ) : null}
+    </QuizSheet>
   );
 }

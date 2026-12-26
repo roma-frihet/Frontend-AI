@@ -198,6 +198,115 @@ const LESSON_RESULT = {
   ],
 };
 
+/** 풀이 시트에 넣을 디자인 원본의 문제 */
+const QUESTION = {
+  id: 61,
+  type: "MULTIPLE_CHOICE",
+  content: "광합성이 일어나는 곳은?",
+  imageUrl: null,
+  timeLimitSec: 30,
+  options: ["엽록체", "미토콘드리아", "핵", "세포막"].map((content, index) => ({
+    id: index + 1,
+    displayOrder: index,
+    content,
+    imageUrl: null,
+  })),
+};
+
+const LEAF_PHOTO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1200" width="900" height="1200">
+  <rect width="900" height="1200" fill="#dcebd2"/>
+  <path d="M450 120C760 340 760 760 450 1000C140 760 140 340 450 120Z" fill="#5f9e3a"/>
+  <path d="M450 150V1120M450 420L620 320M450 420L280 320M450 620L660 500M450 620L240 500M450 800L610 700M450 800L290 700" stroke="#3f7425" stroke-width="14" fill="none"/>
+</svg>`;
+
+const ANSWERED = { questionIndex: 0, byTimeout: false, selectedOptionId: 2 };
+
+/** 디자인 원본에서 잰 보기 하나의 높이 */
+const QUIZ_OPTION_HEIGHT = 52;
+
+/** 디자인 원본에 없는 풀이 시트의 다른 단계 — 이름, 파일 이름, 보여야 할 문구, 응시 상태 */
+const QUIZ_SCENES: [string, string, string, object][] = [
+  ["시작 전", "quiz-ready", "1번 문제", { phase: "READY", nextTimeLimitSec: 30 }],
+  [
+    "제출 뒤 공개 전",
+    "quiz-submitted",
+    "제출했어요",
+    { phase: "READY", nextIndex: 1, nextTimeLimitSec: 30, last: ANSWERED },
+  ],
+  [
+    "정답 공개, 맞음",
+    "quiz-right",
+    "정답이에요",
+    {
+      phase: "READY",
+      nextIndex: 1,
+      nextTimeLimitSec: 30,
+      last: { ...ANSWERED, result: "RIGHT", correctAnswer: "엽록체", explanation: "엽록체의 엽록소가 빛을 받아들여요." },
+    },
+  ],
+  [
+    "정답 공개, 틀림",
+    "quiz-wrong",
+    "오답이에요",
+    {
+      phase: "READY",
+      nextIndex: 1,
+      nextTimeLimitSec: 30,
+      last: { ...ANSWERED, result: "WRONG", correctAnswer: "엽록체", explanation: "엽록체의 엽록소가 빛을 받아들여요." },
+    },
+  ],
+  [
+    "시간 끝",
+    "quiz-timeout",
+    "시간이 끝났어요",
+    {
+      phase: "READY",
+      nextIndex: 1,
+      nextTimeLimitSec: 30,
+      last: { ...ANSWERED, byTimeout: true, result: "NONE", correctAnswer: "엽록체" },
+    },
+  ],
+  [
+    "다 풂, 공개 전",
+    "quiz-done",
+    "정답과 맞힌 개수는 수업이 끝나면 공개돼요",
+    { phase: "DONE", nextIndex: 5, last: { ...ANSWERED, questionIndex: 4 } },
+  ],
+  [
+    "다 풂, 공개됨",
+    "quiz-done-score",
+    "/ 5문제 맞혔어요",
+    {
+      phase: "DONE",
+      nextIndex: 5,
+      correctCount: 4,
+      last: { ...ANSWERED, questionIndex: 4, result: "RIGHT", explanation: "산소를 쓰고 이산화탄소를 내보내요." },
+    },
+  ],
+];
+
+const openQuiz = async (page: Page, attempt: object, question: object = {}) => {
+  await page.route("https://images.test/**", (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: LEAF_PHOTO }),
+  );
+  await open(page, "/lessons/2/6", {
+    ...STUBS,
+    "/api/v1/classrooms/2/lessons/6/attempt": {
+      total: 5,
+      nextIndex: 0,
+      current: {
+        questionIndex: 0,
+        question: { ...QUESTION, ...question },
+        remainingMillis: 30_000,
+        draftOptionId: null,
+        draftText: null,
+      },
+      ...attempt,
+    },
+  });
+  await expect(page.locator("main:visible").getByRole("heading", { level: 1 })).toBeVisible();
+};
+
 const open = async (page: Page, path: string, stubs: Record<string, unknown> = STUBS) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockSupabaseAuth(page);
@@ -759,6 +868,99 @@ for (const size of [
       await expect(page.locator("main:visible").getByText("다원중학교")).toBeVisible();
       await shoot(page, testInfo, "my-no-class");
     });
+
+    test("풀이: 객관식", async ({ page }, testInfo) => {
+      await openQuiz(page, { phase: "IN_QUESTION" });
+      const sheet = page.locator("main:visible");
+      await expect(sheet).toHaveCSS("border-radius", "24px");
+      await expect(sheet).toHaveCSS("background-color", "rgb(251, 247, 238)");
+      await expect(sheet).toHaveCSS("border-top-color", "rgb(239, 230, 213)");
+      const box = (await sheet.boundingBox())!;
+      expect([box.x, box.width]).toEqual([8, size.width - 16]);
+      expect(box.y + box.height).toBeCloseTo(size.height - 8, 0);
+
+      const chip = sheet.getByText("6차시 · 1 / 5문제");
+      await expect(chip).toHaveCSS("font-size", "11px");
+      await expect(chip).toHaveCSS("color", "rgb(75, 141, 33)");
+      await expect(chip).toHaveCSS("background-color", "rgb(234, 246, 225)");
+      const title = sheet.getByRole("heading", { level: 1, name: "광합성이 일어나는 곳은?" });
+      await expect(title).toHaveCSS("font-size", "17px");
+      await expect(title).toHaveCSS("font-weight", "800");
+      const close = sheet.getByRole("button", { name: "나가기" });
+      const closeBox = (await close.boundingBox())!;
+      expect([closeBox.width, closeBox.height]).toEqual([32, 32]);
+      await expect(close).toHaveCSS("border-top-color", "rgb(229, 220, 201)");
+
+      // 디자인 원본에서 잰 값. 보기 52px 안팎, 사이 8px, 마지막 보기와 제출 사이 16px.
+      const options = sheet.getByRole("listitem").getByRole("button");
+      await expect(options).toHaveCount(4);
+      const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await options.nth(i).boundingBox())!));
+      for (const [index, option] of boxes.entries()) {
+        expect(option.height).toBeCloseTo(QUIZ_OPTION_HEIGHT, 0);
+        if (index > 0) {
+          expect(option.y - boxes[index - 1].y - boxes[index - 1].height).toBeCloseTo(8, 1);
+        }
+      }
+      const first = options.first();
+      await expect(first).toHaveCSS("border-radius", "14px");
+      await expect(first).toHaveCSS("border-top-width", "2px");
+      await expect(first).toHaveCSS("border-top-color", "rgb(231, 222, 201)");
+      await expect(first).toHaveCSS("background-color", "rgb(255, 255, 255)");
+      await expect(first).toHaveCSS("font-size", "14.5px");
+      await expect(first.getByText("1", { exact: true })).toHaveCSS("font-size", "12px");
+
+      const submit = sheet.getByRole("button", { name: "제출" });
+      const submitBox = (await submit.boundingBox())!;
+      expect(submitBox.y - boxes[3].y - boxes[3].height).toBeCloseTo(16, 1);
+      await expectGreenButton(submit, 48, "14px");
+      await expect(submit).toHaveCSS("font-size", "15.5px");
+      await shoot(page, testInfo, "quiz");
+
+      await first.click();
+      await expect(first).toHaveCSS("border-top-color", "rgb(99, 179, 46)");
+      await expect(first).toHaveCSS("background-color", "rgb(234, 246, 225)");
+      await expect(submit).toBeEnabled();
+      await shoot(page, testInfo, "quiz-selected");
+    });
+
+    test("풀이: 주관식", async ({ page }, testInfo) => {
+      await openQuiz(
+        page,
+        { phase: "IN_QUESTION", nextIndex: 1 },
+        { type: "SHORT_ANSWER", content: "광합성에 필요한 기체는?", options: [] },
+      );
+      const answer = page.getByLabel("답", { exact: true });
+      await expectField(answer);
+      // 16px보다 작으면 아이폰이 누를 때 화면을 확대한다.
+      await expect(answer).toHaveCSS("font-size", "16px");
+      await answer.fill("이산화탄소");
+      await shoot(page, testInfo, "quiz-short");
+    });
+
+    test("풀이: 사진 문제", async ({ page }, testInfo) => {
+      await openQuiz(
+        page,
+        { phase: "IN_QUESTION" },
+        {
+          content: "사진 속 잎에서 광합성이 일어나는 곳은?",
+          imageUrl: "https://images.test/leaf.svg",
+        },
+      );
+      await expect(page.getByRole("img", { name: "문제 사진" })).toHaveCSS("opacity", "1");
+      const box = (await page.locator("main:visible").boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(8);
+      expect(box.y + box.height).toBeCloseTo(size.height - 8, 0);
+      await shoot(page, testInfo, "quiz-photo");
+    });
+
+    for (const [name, scene, text, attempt] of QUIZ_SCENES) {
+      test(`풀이: ${name}`, async ({ page }, testInfo) => {
+        await openQuiz(page, { current: null, ...attempt });
+        await expect(page.locator("main:visible")).toContainText(text);
+        await expect(page.locator("main:visible")).toHaveCSS("border-radius", "24px");
+        await shoot(page, testInfo, scene);
+      });
+    }
 
     test("토스트가 하단 탭 위에 검은 알약으로 뜬다", async ({ page }, testInfo) => {
       await open(page, "/");

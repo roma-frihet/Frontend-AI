@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { fakeAccessToken } from "./fixtures";
+import { MEMBERSHIPS, REPORT, fakeAccessToken, mockApi, mockSupabaseAuth, signInCookie } from "./fixtures";
 
 // 문제 풀기는 서버의 응시 상태(phase)를 따라간다.
 // 여기서는 그 상태를 테스트가 직접 쥐고 화면이 제대로 따라오는지만 본다.
@@ -298,4 +298,194 @@ test("지금은 풀 수 없으면 반으로 돌아가기가 그 반의 반 화�
   await page.getByRole("button", { name: "반으로 돌아가기" }).click();
 
   await expect(page).toHaveURL(/\/classrooms\/2$/);
+});
+
+/** 풀고 있는 문제 하나. question으로 문제를 바꾼다. */
+const inQuestion = (question: object = {}) => ({
+  phase: "IN_QUESTION",
+  total: 5,
+  nextIndex: 0,
+  current: {
+    questionIndex: 0,
+    question: { ...QUESTION, ...question },
+    remainingMillis: 30_000,
+    draftOptionId: null,
+    draftText: null,
+  },
+});
+
+test("주관식도 같은 시트에서 답을 적고 제출한다", async ({ page }) => {
+  await mockAttempt(
+    page,
+    inQuestion({ type: "SHORT_ANSWER", content: "광합성에 필요한 기체는?", options: [] }),
+  );
+  const submits: unknown[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/submit")) submits.push(request.postDataJSON());
+  });
+
+  await page.goto("/lessons/2/6");
+
+  const sheet = page.getByRole("main");
+  await expect(sheet.getByRole("heading", { level: 1 })).toHaveText("광합성에 필요한 기체는?");
+  await expect(sheet.getByText("6차시 · 1 / 5문제")).toBeVisible();
+  const submit = sheet.getByRole("button", { name: "제출" });
+  await expect(submit).toBeDisabled();
+
+  await sheet.getByLabel("답", { exact: true }).fill(" 이산화탄소 ");
+  await submit.click();
+  await expect.poll(() => submits).toEqual([{ optionId: null, text: "이산화탄소" }]);
+});
+
+test("사진이 있는 긴 문제도 시트 안에서 스크롤해 제출할 수 있다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { calls } = await mockAttempt(
+    page,
+    inQuestion({
+      content: "사진 속 식물에서 광합성이 가장 활발한 곳을 찾아 보세요. ".repeat(6),
+      imageUrl: "https://images.test/leaf.svg",
+      options: ["엽록체", "미토콘드리아", "핵", "세포막"].map((content, index) => ({
+        id: 102 + index,
+        displayOrder: index,
+        content: `${content}에서 일어나요. `.repeat(4),
+      })),
+    }),
+  );
+  await page.route("https://images.test/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1200"><rect width="900" height="1200" fill="green"/></svg>',
+    }),
+  );
+  await page.goto("/lessons/2/6");
+
+  const sheet = page.getByRole("main");
+  await expect(sheet.getByRole("img", { name: "문제 사진" })).toHaveCSS("opacity", "1");
+  const box = (await sheet.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(8);
+  expect(box.y + box.height).toBeLessThanOrEqual(836);
+  const { content, height } = await sheet.evaluate((el) => ({
+    content: el.scrollHeight,
+    height: el.clientHeight,
+  }));
+  expect(content).toBeGreaterThan(height);
+
+  await sheet.getByRole("button", { name: /세포막/ }).click();
+  await sheet.getByRole("button", { name: "제출" }).click();
+  await expect.poll(() => calls.some((call) => call.includes("submit"))).toBe(true);
+});
+
+test("공개 전에는 정답이라는 말도 포인트도 보이지 않는다", async ({ page }) => {
+  const last = { questionIndex: 0, byTimeout: false, selectedOptionId: 102 };
+  const { state } = await mockAttempt(page, { phase: "READY", total: 2, nextIndex: 1, last });
+  await page.goto("/lessons/2/1");
+  await expect(page.getByText("제출했어요")).toBeVisible();
+  await expect(page.getByText(/정답이에요|오답이에요|\+10P/)).toHaveCount(0);
+
+  state.current = { phase: "DONE", total: 2, nextIndex: 2, last };
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "이 차시를 다 풀었어요" })).toBeVisible();
+  await expect(page.getByText(/정답이에요|오답이에요|\+10P/)).toHaveCount(0);
+
+  // 공개된 뒤에도 포인트는 주지 않는다.
+  state.current = { phase: "DONE", total: 2, nextIndex: 2, correctCount: 2, last: { ...last, result: "RIGHT" } };
+  await page.reload();
+  await expect(page.getByText("정답이에요")).toBeVisible();
+  await expect(page.getByText(/\+10P/)).toHaveCount(0);
+});
+
+test("풀이 화면은 두 손가락으로 확대할 수 있고 다른 학생 화면은 그대로다", async ({ page }) => {
+  await mockAttempt(page, { phase: "READY", total: 2, nextIndex: 0, nextTimeLimitSec: 30 });
+  const viewport = page.locator('meta[name="viewport"]');
+
+  await page.goto("/login");
+  await expect(viewport).toHaveAttribute("content", /maximum-scale=1/);
+  await page.goto("/lessons/2/1");
+  await expect(page.getByRole("button", { name: "시작" })).toBeVisible();
+  await expect(viewport).toHaveCount(1);
+  await expect(viewport).toHaveAttribute("content", "width=device-width, initial-scale=1");
+});
+
+/** 6차시가 열린 반. 응시 상태를 따라 리포트의 phase가 바뀐다. 제출하면 다 푼 것이 된다. */
+const openLessonApp = async (page: Page) => {
+  const phase = { current: "READY" };
+  await mockSupabaseAuth(page);
+  await mockApi(page, {
+    "/api/v1/student-profiles/me": { profile: { name: "김하늘", mustChangePassword: false } },
+    "/api/v1/classroom-memberships": [{ ...MEMBERSHIPS[0], openLessonNumber: 6 }],
+    "/api/v1/classrooms/2/lessons": [{ lessonNumber: 6, title: "식물의 호흡", status: "OPEN" }],
+  });
+  const reply = (route: Route, body: unknown) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+  await page.route("**/api/v1/classrooms/2/report", (route) =>
+    reply(route, {
+      ...REPORT,
+      openLesson: { lessonNumber: 6, title: "식물의 호흡", questionCount: 1, phase: phase.current, nextIndex: 0 },
+    }),
+  );
+  await page.route("**/api/v1/classrooms/2/lessons/6/attempt**", (route) =>
+    reply(
+      route,
+      phase.current === "READY"
+        ? { phase: "READY", total: 1, nextIndex: 0, nextTimeLimitSec: 30 }
+        : phase.current === "IN_QUESTION"
+          ? { ...inQuestion(), total: 1 }
+          : { phase: "DONE", total: 1, nextIndex: 1, last: { questionIndex: 0, byTimeout: false } },
+    ),
+  );
+  await page.route("**/attempt/questions/0/*", (route) => {
+    const path = route.request().url();
+    if (path.endsWith("/start")) phase.current = "IN_QUESTION";
+    if (path.endsWith("/submit")) phase.current = "DONE";
+    return reply(route, {});
+  });
+  await signInCookie(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "문제 풀기" }).click();
+  await expect(page).toHaveURL("/lessons/2/6");
+};
+
+test("다 풀고 돌아오면 반 화면과 홈에 문제 풀기가 남지 않는다", async ({ page }) => {
+  const reads = { report: 0, "classroom-memberships": 0 };
+  page.on("request", (request) => {
+    const name = request.url().split("/").pop()!;
+    if (name in reads) reads[name as keyof typeof reads] += 1;
+  });
+  await openLessonApp(page);
+  const before = { ...reads };
+  await page.getByRole("button", { name: "시작" }).click();
+  await page.getByRole("button", { name: "엽록체" }).click();
+  // 푸는 동안에는 다시 읽지 않고, 다 풀었을 때 한 번만 읽는다.
+  expect(reads).toEqual(before);
+  await page.getByRole("button", { name: "제출" }).click();
+  await expect(page.getByRole("heading", { name: "이 차시를 다 풀었어요" })).toBeVisible();
+  const once = { report: before.report + 1, "classroom-memberships": before["classroom-memberships"] + 1 };
+  await expect.poll(() => reads).toEqual(once);
+  await page.getByRole("button", { name: "반으로 돌아가기" }).click();
+
+  await expect(page).toHaveURL("/classrooms/2");
+  await expect(page.getByText("다 풀었어요.").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /문제 풀기|이어서 풀기/ })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "홈", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText("다 풀었어요.").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /문제 풀기|이어서 풀기/ })).toHaveCount(0);
+  expect(reads).toEqual(once);
+});
+
+test("풀다가 나가거나 뒤로 가면 이어서 풀기로 바뀐다", async ({ page }) => {
+  await openLessonApp(page);
+  await page.getByRole("button", { name: "시작" }).click();
+  await expect(page.getByRole("button", { name: "제출" })).toBeVisible();
+
+  // 브라우저의 뒤로 가기
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
+
+  await page.getByRole("button", { name: "이어서 풀기" }).click();
+  await page.getByRole("button", { name: "나가기" }).click();
+  await expect(page).toHaveURL("/classrooms/2");
+  await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
 });

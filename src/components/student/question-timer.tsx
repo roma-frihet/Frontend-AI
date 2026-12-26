@@ -47,24 +47,24 @@ export function QuestionTimer({
   const hurry = seconds <= HURRY_SEC;
 
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between">
-        <span className="text-sm font-bold text-muted-foreground">남은 시간</span>
+        <span className="st-text-12-5 font-bold text-st-ink-muted">남은 시간</span>
         <span
           aria-live="polite"
           className={cn(
-            "text-xl font-extrabold tabular-nums",
-            hurry ? "text-destructive" : "text-foreground",
+            "st-text-15 font-extrabold tabular-nums",
+            hurry ? "text-destructive" : "text-st-ink",
           )}
         >
           {seconds}초
         </span>
       </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-secondary">
+      <div className="h-2.5 overflow-hidden rounded-full bg-st-track">
         <span
           className={cn(
             "block h-full rounded-full transition-[width] duration-200 ease-linear",
-            hurry ? "bg-destructive" : "bg-primary",
+            hurry ? "bg-destructive" : "bg-st-sprout",
           )}
           style={{ width: `${Math.min(Math.max(ratio, 0), 1) * 100}%` }}
         />
