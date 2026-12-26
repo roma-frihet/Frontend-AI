@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   MEMBERSHIPS,
+  MULTI_YEAR_MEMBERSHIPS,
   REPORT,
   SCHOOL_STUBS,
   mockApi,
@@ -206,9 +207,16 @@ test("알림을 누르면 열린 차시를 토스트로 알려 준다", async ({
   await expect(page.getByRole("link", { name: /3학년 과학 5반/ })).toBeVisible();
   await page.getByRole("button", { name: "알림" }).click();
 
-  const toast = page.getByRole("status").filter({ hasText: "🔔 6차시 새 문제가 열렸어요!" });
+  const toast = column(page).locator("> [role=status]");
+  await expect(toast).toHaveText("🔔 6차시 새 문제가 열렸어요!");
   await expect(toast).toHaveCSS("opacity", "1");
   await expect(toast).toHaveCSS("opacity", "0", { timeout: 4000 });
+  // 지난 문구가 남으면 화면 읽기 프로그램이 다시 읽고, 같은 문구를 새로 띄워도 알리지 않는다.
+  await expect(toast).toHaveText("");
+
+  await page.getByRole("button", { name: "알림" }).click();
+  await expect(toast).toHaveText("🔔 6차시 새 문제가 열렸어요!");
+  await expect(toast).toHaveCSS("opacity", "1");
 });
 
 test("열린 차시가 없으면 새 알림이 없다고 알려 준다", async ({ page }) => {
@@ -304,4 +312,73 @@ test("긴 문제도 풀이 화면 안에서 끝까지 내려 볼 수 있다", as
   // 배경 그림에 덮이지 않고 눌린다.
   await page.getByRole("button", { name: "보기" }).click();
   await expect(submit).toBeEnabled();
+});
+
+/** 본문 밖으로 나가거나 글자가 잘린 요소, 서로 겹친 카드를 모은다. */
+const layoutProblems = (page: Page) =>
+  page.locator("main:visible").evaluate((main) => {
+    const name = (el: Element) => `${el.tagName.toLowerCase()} "${el.textContent!.slice(0, 20)}"`;
+    const area = main.getBoundingClientRect();
+    const outside = [...main.querySelectorAll<HTMLElement>("*")]
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.width > 0 && (box.left < area.left - 1 || box.right > area.right + 1);
+      })
+      .map((el) => `밖: ${name(el)}`);
+    const cut = [...main.querySelectorAll<HTMLElement>("h1, h2, p, button, a, li, td, th")]
+      .filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)
+      .map((el) => `잘림: ${name(el)}`);
+    const cards = [...main.querySelectorAll(".shadow-card, .shadow-st-card")];
+    const overlapped = cards.flatMap((a, i) =>
+      cards.slice(i + 1).flatMap((b) => {
+        const [x, y] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+        const apart =
+          x.right <= y.left || y.right <= x.left || x.bottom <= y.top || y.bottom <= x.top;
+        return apart ? [] : [`겹침: ${name(a)} / ${name(b)}`];
+      }),
+    );
+    return { cards: cards.length > 0, problems: [...outside, ...cut, ...overlapped] };
+  });
+
+test("넓은 화면에서도 수업 목록과 반 화면의 카드가 겹치거나 잘리지 않는다", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openAsStudent(page, "/classrooms", {
+    ...STUBS,
+    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
+    "/api/v1/classrooms/2/report/wrong-questions": [
+      {
+        lessonNumber: 1,
+        lessonTitle: "광합성",
+        questionIndex: 1,
+        questionId: 103,
+        content: "광합성에 필요한 기체는?",
+        result: "WRONG",
+        correctAnswer: "이산화탄소",
+        explanation: "이산화탄소입니다.",
+      },
+    ],
+    "/api/v1/classrooms/2/lessons": [{ lessonNumber: 1, title: "광합성", status: "FINISHED" }],
+  });
+  await expect(page.getByRole("heading", { name: "2025학년도" })).toBeVisible();
+  expect(await layoutProblems(page), "수업 목록").toEqual({ cards: true, problems: [] });
+
+  await page.getByRole("link", { name: /3학년 과학/ }).click();
+  await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
+  for (const [tab, content] of [
+    ["학습 리포트", "나의 변화"],
+    ["차시별 기록", "내 정답"],
+    ["지난 차시", "결과 보기"],
+    ["틀린 문제", "이산화탄소입니다."],
+  ]) {
+    await page.getByRole("tab", { name: tab }).click();
+    await expect(page.getByRole("tabpanel").getByText(content, { exact: tab !== "차시별 기록" }).first()).toBeVisible();
+    expect(await layoutProblems(page), tab).toEqual({ cards: true, problems: [] });
+  }
+  await page.getByRole("tab", { name: "학습 리포트" }).click();
+  await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
+  await page.screenshot({
+    path: testInfo.outputPath("evidence-02-넓은-화면의-반-화면.png"),
+    animations: "disabled",
+  });
 });

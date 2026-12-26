@@ -7,7 +7,7 @@
 
 import { ResultBadge } from "@/components/student/result-badge";
 import { LoadingState } from "@/components/states";
-import { Panel } from "@/components/surface";
+import { StudentCard } from "@/components/student/student-card";
 import { LessonName } from "@/components/lesson-name";
 import { useFindMyWrongQuestions } from "@/api/generated";
 
@@ -16,26 +16,30 @@ export function WrongQuestionsTab({ classroomId }: { classroomId: number }) {
   const questions = wrong.data?.data ?? [];
 
   if (wrong.isPending) {
-    return <LoadingState />;
+    return (
+      <StudentCard>
+        <LoadingState className="st-text-14 text-st-ink-muted" />
+      </StudentCard>
+    );
   }
 
   if (questions.length === 0) {
     return (
-      <Panel>
-        <p className="text-muted-foreground">
+      <StudentCard>
+        <p className="st-text-12-5 text-st-ink-muted">
           아직 틀린 문제가 없어요. 수업이 끝나면 틀린 문제가 여기에 모여요.
         </p>
-      </Panel>
+      </StudentCard>
     );
   }
 
   return (
-    <ul className="m-0 grid list-none gap-gap p-0">
+    <ul className="grid gap-2.5">
       {questions.map((question) => (
         <li key={`${question.lessonNumber}-${question.questionIndex}`}>
-          <Panel>
+          <StudentCard className="st-text-14 grid gap-2.5 text-st-ink">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-sm font-bold text-muted-foreground">
+              <span className="st-text-12-5 font-bold text-st-ink-muted">
                 <LessonName number={question.lessonNumber} title={question.lessonTitle} />
               </span>
               <ResultBadge result={question.result} />
@@ -47,18 +51,18 @@ export function WrongQuestionsTab({ classroomId }: { classroomId: number }) {
 
             {question.correctAnswer ? (
               <div className="grid gap-1">
-                <span className="text-sm font-bold text-muted-foreground">정답</span>
-                <p className="font-bold text-success">{question.correctAnswer}</p>
+                <span className="st-text-12-5 font-bold text-st-ink-muted">정답</span>
+                <p className="font-bold text-st-sprout-deep">{question.correctAnswer}</p>
               </div>
             ) : null}
 
             {question.explanation ? (
               <div className="grid gap-1">
-                <span className="text-sm font-bold text-muted-foreground">해설</span>
+                <span className="st-text-12-5 font-bold text-st-ink-muted">해설</span>
                 <p className="whitespace-pre-wrap">{question.explanation}</p>
               </div>
             ) : null}
-          </Panel>
+          </StudentCard>
         </li>
       ))}
     </ul>

@@ -7,6 +7,8 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { cn } from "cn";
 
 const VISIBLE_MS = 2200;
+/** 사라지는 전환(duration-150)이 끝나고도 남는 시간 */
+const FADE_MS = 200;
 
 const ToastContext = createContext<(message: string) => void>(() => {});
 
@@ -19,9 +21,12 @@ export function StudentToastProvider({ children }: { children: React.ReactNode }
   const show = useCallback((message: string) => setToast({ message, visible: true }), []);
 
   useEffect(() => {
-    if (!toast.visible) return;
-    // 사라지는 동안에도 글자가 보여야 하므로 문구는 남긴다.
-    const timer = setTimeout(() => setToast({ ...toast, visible: false }), VISIBLE_MS);
+    if (!toast.message) return;
+    // 사라지는 동안에는 글자가 보여야 하므로 문구를 남기고, 다 사라지면 비운다.
+    // 남겨 두면 화면 읽기 프로그램이 지난 알림을 읽고, 같은 문구를 다시 띄워도 알리지 않는다.
+    const timer = toast.visible
+      ? setTimeout(() => setToast({ ...toast, visible: false }), VISIBLE_MS)
+      : setTimeout(() => setToast({ message: "", visible: false }), FADE_MS);
     return () => clearTimeout(timer);
   }, [toast]);
 

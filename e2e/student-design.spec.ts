@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 
 import {
   MEMBERSHIPS,
+  MULTI_YEAR_MEMBERSHIPS,
   SCHOOL_STUBS,
   mockApi,
   mockSupabaseAuth,
@@ -89,6 +90,61 @@ const STUBS = {
     title,
     status: index === 5 ? "OPEN" : "FINISHED",
   })),
+};
+
+const WRONG_QUESTIONS = [
+  {
+    lessonNumber: 4,
+    lessonTitle: "잎의 구조",
+    questionIndex: 2,
+    questionId: 43,
+    content: "잎에서 기체가 드나드는 곳은?",
+    result: "WRONG",
+    correctAnswer: "기공",
+    explanation: "공변세포 두 개가 기공을 여닫아요.",
+  },
+  {
+    lessonNumber: 3,
+    lessonTitle: "증산 작용",
+    questionIndex: 0,
+    questionId: 31,
+    content: "증산 작용이 가장 활발한 때는?",
+    result: "NONE",
+    correctAnswer: "햇빛이 강한 낮",
+    explanation: null,
+  },
+];
+
+const LESSON_RESULT = {
+  lessonNumber: 5,
+  title: "광합성과 산물",
+  correctCount: 1,
+  questionCount: 2,
+  questions: [
+    {
+      questionId: 51,
+      content: "광합성이 일어나는 곳은?",
+      result: "WRONG",
+      selectedOptionId: 2,
+      correctOptionId: 1,
+      correctAnswer: "엽록체",
+      options: [
+        { id: 1, displayOrder: 0, content: "엽록체" },
+        { id: 2, displayOrder: 1, content: "핵" },
+        { id: 3, displayOrder: 2, content: "액포" },
+      ],
+      explanation: "엽록체의 엽록소가 빛을 받아들여요.",
+    },
+    {
+      questionId: 52,
+      content: "광합성에 필요한 기체는?",
+      result: "RIGHT",
+      answerText: "이산화탄소",
+      correctAnswer: "이산화탄소",
+      options: [],
+      explanation: null,
+    },
+  ],
 };
 
 const open = async (page: Page, path: string, stubs: Record<string, unknown> = STUBS) => {
@@ -231,6 +287,8 @@ for (const size of [
       await page.getByLabel("비밀번호", { exact: true }).fill("test1234");
       await page.getByLabel("비밀번호 확인").fill("test1234");
       await expectField(page.locator("#password"));
+      // "다음"을 누른 자리에 마우스가 남아 있으면 hover 색으로 보인다.
+      await page.mouse.move(0, 0);
       await expectGreenButton(page.getByRole("button", { name: "가입하기" }), 44, "12px");
       await shoot(page, testInfo, "signup-3");
     });
@@ -256,6 +314,99 @@ for (const size of [
         "14px",
       );
       await shoot(page, testInfo, "password");
+    });
+
+    test("수업", async ({ page }, testInfo) => {
+      await open(page, "/classrooms");
+      await expect(page.getByText("총 6차시 중 5차시 완료 · 평균 정답률 68%")).toBeVisible();
+
+      // 디자인 원본에서 잰 값. 내 학급 카드는 헤더 아래 8px, 카드 사이 10px, 좌우 8px.
+      const cards = page.locator("main:visible .shadow-st-card");
+      const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+      expect([first.x, first.width]).toEqual([8, size.width - 16]);
+      expect(first.y).toBe(60);
+      expect(second.y - first.y - first.height).toBeCloseTo(10, 1);
+      await expect(cards.nth(0)).toHaveCSS("border-radius", "20px");
+      await expect(cards.nth(0)).toHaveCSS("padding", "16px");
+      await expect(cards.nth(1)).toHaveCSS("padding", "14px 16px");
+
+      const chip = page.getByText("내 학급");
+      await expect(chip).toHaveCSS("font-size", "11px");
+      await expect(chip).toHaveCSS("color", "rgb(99, 179, 46)");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "18px");
+      await expect(page.getByText(/^총 6차시/)).toHaveCSS("font-size", "12.5px");
+
+      const list = page.getByRole("region", { name: "차시별 기록" });
+      await expect(list.getByRole("heading")).toHaveCSS("font-size", "16px");
+      await expect(list.getByText("5차시 · 광합성과 산물")).toHaveCSS("font-size", "14px");
+      await expect(list.getByText("5차시 · 광합성과 산물")).toHaveCSS("font-weight", "600");
+      await expect(list.getByText("6차시 · 식물의 호흡")).toHaveCSS("font-weight", "700");
+      await expect(list.getByText("5 / 5")).toHaveCSS("font-size", "12px");
+      await expect(list.getByText("진행 중")).toHaveCSS("background-color", "rgb(99, 179, 46)");
+      // 줄 높이: 위아래 10px + 칩 22px, 둘째 줄부터 위 선 1px
+      expect((await list.getByRole("listitem").nth(1).boundingBox())!.height).toBe(43);
+
+      await shoot(page, testInfo, "class");
+    });
+
+    test("반 화면 탭 네 개", async ({ page }, testInfo) => {
+      await open(page, "/classrooms/2", {
+        ...STUBS,
+        "/api/v1/classrooms/2/report/wrong-questions": WRONG_QUESTIONS,
+        "/api/v1/classrooms/2/lessons/5/result": LESSON_RESULT,
+      });
+      const solve = page.getByRole("button", { name: "문제 풀기" });
+      await expect(solve).toBeVisible();
+      await expectGreenButton(solve, 46, "13px");
+      const active = page.getByRole("tab", { name: "학습 리포트" });
+      expect((await active.boundingBox())!.height).toBe(40);
+      await expect(active).toHaveCSS("font-size", "12.5px");
+      await expect(active).toHaveCSS("color", "rgb(99, 179, 46)");
+      await expect(page.getByRole("tab", { name: "지난 차시" })).toHaveCSS("color", "rgb(141, 132, 119)");
+      const track = page.getByTestId("recent-score-bar");
+      expect((await track.boundingBox())!.height).toBe(10);
+      const heading = page.getByRole("heading", { name: "지금 열린 문제" });
+      await expect(heading).toHaveCSS("font-size", "17px");
+
+      await heading.evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await shoot(page, testInfo, "class-tab-report");
+
+      for (const [tab, text, name] of [
+        ["차시별 기록", "내 정답과 반 평균", "scores"],
+        ["지난 차시", "결과 보기", "past"],
+        ["틀린 문제", "해설", "wrong"],
+      ]) {
+        await page.getByRole("tab", { name: tab }).click();
+        await expect(page.getByRole("tabpanel").getByText(text).first()).toBeVisible();
+        await page.getByRole("tablist").evaluate((el) => el.scrollIntoView({ block: "start" }));
+        await shoot(page, testInfo, `class-tab-${name}`);
+      }
+
+      await page.getByRole("tab", { name: "지난 차시" }).click();
+      await page.getByRole("button", { name: /5차시/ }).click();
+      const option = page.getByRole("listitem").filter({ hasText: /^엽록체$/ });
+      await expect(option).toHaveCSS("border-top-width", "2px");
+      await expect(option).toHaveCSS("border-radius", "14px");
+      await expect(option).toHaveCSS("border-top-color", "rgb(99, 179, 46)");
+      await expect(option).toHaveCSS("background-color", "rgb(234, 246, 225)");
+      await expect(page.getByText("내가 고른 답")).toBeVisible();
+      await page.getByRole("tablist").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await shoot(page, testInfo, "class-tab-past-result");
+    });
+
+    test("수업 목록", async ({ page }, testInfo) => {
+      await open(page, "/classrooms", {
+        ...STUBS,
+        "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
+      });
+      await expect(page.getByRole("heading", { name: "내 수업" })).toHaveCSS("font-size", "19px");
+      await expect(page.getByRole("heading", { name: "2026학년도" })).toHaveCSS("font-size", "17px");
+      const cards = page.locator("main:visible .shadow-st-card");
+      await expect(cards).toHaveCount(3);
+      const [first, second] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
+      expect(second.y - first.y - first.height).toBeCloseTo(10, 1);
+      await expect(cards.first().getByText("3학년 과학")).toHaveCSS("font-size", "18px");
+      await shoot(page, testInfo, "class-list");
     });
 
     test("토스트가 하단 탭 위에 검은 알약으로 뜬다", async ({ page }, testInfo) => {

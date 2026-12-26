@@ -91,6 +91,7 @@ const STUDENT_STUBS = {
 
 for (const [name, path] of [
   ["홈", "/"],
+  ["수업", "/classrooms"],
   ["반 화면", "/classrooms/2"],
   ["가입 정보", "/signup/profile"],
   ["비밀번호 변경", "/password"],
@@ -108,15 +109,15 @@ for (const [name, path] of [
   });
 }
 
-test("학생 홈이 카드가 여러 개여도 좁은 화면에서 넘치지 않는다", async ({ page }) => {
+test("수업 탭이 카드가 여러 개여도 좁은 화면에서 넘치지 않는다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, { ...STUDENT_STUBS, "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS });
   await signInCookie(page);
 
-  await page.goto("/");
+  await page.goto("/classrooms");
   await expect(page.getByRole("heading", { name: "2025학년도" })).toBeVisible();
 
-  await expectStudentNoOverflow(page, "학생 홈(카드 여러 개)");
+  await expectStudentNoOverflow(page, "학생 수업(카드 여러 개)");
 });
 
 for (const [name, path] of [
