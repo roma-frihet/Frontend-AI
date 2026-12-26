@@ -271,7 +271,7 @@ function Shell({ classroomId, children }: { classroomId: number; children: React
   const router = useRouter();
 
   return (
-    <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+    <div data-student-no-nav className="relative z-10 flex min-h-0 flex-1 flex-col">
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex w-full max-w-(--container-page) items-center justify-between gap-4 px-4 py-4">
           <Brand badge="학생" href="/" />

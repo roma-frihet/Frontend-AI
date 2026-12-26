@@ -11,10 +11,10 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { LoadingState } from "@/components/states";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
+import { StudentButton } from "@/components/student/student-button";
 import { Callout } from "@/components/surface";
 import { createStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
@@ -131,9 +131,9 @@ export default function StudentProfilePage() {
             </p>
           ) : null}
 
-          <AppButton type="submit" block disabled={!name.trim() || submitting}>
+          <StudentButton type="submit" size="submit" disabled={!name.trim() || submitting}>
             {submitting ? "저장하는 중…" : "저장하고 시작하기"}
-          </AppButton>
+          </StudentButton>
         </form>
       )}
     </StudentAuthShell>

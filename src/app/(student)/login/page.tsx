@@ -9,11 +9,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
-import { AppSelect } from "@/components/app-select";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
+import { StudentButton } from "@/components/student/student-button";
+import { StudentSelect } from "@/components/student/student-select";
 import { TextLink } from "@/components/text-action";
 import { findMyStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
@@ -129,7 +129,7 @@ export default function StudentLoginPage() {
 
         <div className="grid grid-cols-3 gap-2">
           <AppField label="학년" htmlFor="grade">
-            <AppSelect
+            <StudentSelect
               id="grade"
               items={numberItems(maxGrade, "학년")}
               value={grade}
@@ -138,7 +138,7 @@ export default function StudentLoginPage() {
             />
           </AppField>
           <AppField label="반" htmlFor="class">
-            <AppSelect
+            <StudentSelect
               id="class"
               items={CLASS_ITEMS}
               value={classNumber}
@@ -147,7 +147,7 @@ export default function StudentLoginPage() {
             />
           </AppField>
           <AppField label="번호" htmlFor="seat">
-            <AppSelect
+            <StudentSelect
               id="seat"
               items={SEAT_ITEMS}
               value={seatNumber}
@@ -173,9 +173,9 @@ export default function StudentLoginPage() {
           </p>
         ) : null}
 
-        <AppButton type="submit" block disabled={!canSubmit}>
+        <StudentButton type="submit" size="submit" disabled={!canSubmit}>
           {submitting ? "로그인하는 중…" : "로그인"}
-        </AppButton>
+        </StudentButton>
 
         <p className="text-center text-sm text-muted-foreground">
           비밀번호를 잊어버렸나요? 선생님께 말씀해 주세요.

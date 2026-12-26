@@ -141,11 +141,19 @@ test("학생 선택 목록은 학생 모양이고 교사 선택 목록은 그대
   // 학생 화면을 거친 뒤에도 교사 선택 목록이 그대로인지 본다.
   await page.goto("/login");
   await expect(column(page)).toBeVisible();
+
+  const popup = page.locator("[data-slot=select-content]:visible");
+  await page.locator("#grade").click();
+  await expect(popup).toHaveClass(/student-app/);
+  await expect(popup).toHaveCSS("font-family", /pretendard/i);
+  await expect(popup).toHaveCSS("color", "rgb(45, 38, 30)");
+  await page.keyboard.press("Escape");
+  await expect(popup).toHaveCount(0);
+
   await pushInApp(page, "/teacher");
   await page.getByRole("button", { name: "반 만들기" }).first().click();
   await page.getByRole("dialog").getByRole("combobox", { name: "학년", exact: true }).click();
 
-  const popup = page.locator("[data-slot=select-content]:visible");
   await expect(popup).toHaveCSS("font-family", /noto/i);
   await expect(popup).not.toHaveClass(/student-app/);
 });
@@ -228,6 +236,42 @@ test("동작 줄이기를 켜면 배경이 움직이지 않는다", async ({ pag
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await animations()).toEqual(Array(8).fill("none"));
+});
+
+/** 배경 그림의 아래쪽 끝이 화면 바닥에서 얼마나 떠 있는지(px). */
+const groundGaps = (page: Page) =>
+  page.getByTestId("student-background").evaluate((background) => {
+    const floor = background.getBoundingClientRect().bottom;
+    const gap = (name: string) =>
+      Math.round(
+        floor - background.querySelector(`img[src*="${name}"]`)!.getBoundingClientRect().bottom,
+      );
+    return [gap("hill-left"), gap("hill-right"), gap("sprout"), gap("leaf")];
+  });
+
+// 디자인 원본의 값. 언덕은 하단 탭 높이(68px)만큼 떠 있다.
+const GROUND_WITH_NAV = [68, 68, 78, 120];
+const GROUND_WITHOUT_NAV = [0, 0, 10, 52];
+
+test("하단 탭이 없는 화면에서는 배경 언덕이 바닥에 닿는다", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openAsStudent(page, "/");
+  await expect(nav(page)).toBeVisible();
+  expect(await groundGaps(page)).toEqual(GROUND_WITH_NAV);
+
+  for (const path of ["/login", "/signup", "/signup/profile", "/password", "/lessons/2/1"]) {
+    await page.goto(path);
+    await expect(page.locator("main:visible")).toBeVisible();
+    expect(await groundGaps(page), path).toEqual(GROUND_WITHOUT_NAV);
+  }
+
+  // 앞 화면이 숨은 채 DOM에 남아도 지금 보이는 화면을 따른다.
+  await pushInApp(page, "/mypage");
+  await expect(nav(page)).toBeVisible();
+  await expect.poll(() => groundGaps(page)).toEqual(GROUND_WITH_NAV);
+  await pushInApp(page, "/password");
+  await expect(page.getByRole("heading", { name: "새 비밀번호를 정해 주세요" })).toBeVisible();
+  await expect.poll(() => groundGaps(page)).toEqual(GROUND_WITHOUT_NAV);
 });
 
 test("긴 문제도 풀이 화면 안에서 끝까지 내려 볼 수 있다", async ({ page }) => {

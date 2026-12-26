@@ -5,9 +5,9 @@
 
 import { useState } from "react";
 
-import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { ErrorText } from "@/components/states";
+import { StudentButton } from "@/components/student/student-button";
 import { changeMyPassword } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
 import { MIN_PASSWORD_LENGTH } from "@/lib/student-login";
@@ -77,17 +77,17 @@ export function NewPasswordForm({
 
       <div className={onCancel ? "flex justify-end gap-2" : "grid"}>
         {onCancel ? (
-          <AppButton type="button" variant="outline" onClick={onCancel}>
+          <StudentButton tone="plain" onClick={onCancel}>
             취소
-          </AppButton>
+          </StudentButton>
         ) : null}
-        <AppButton
+        <StudentButton
           type="submit"
-          block={!onCancel}
+          size={onCancel ? "inline" : "submit"}
           disabled={password.length < MIN_PASSWORD_LENGTH || submitting}
         >
           {submitting ? "바꾸는 중…" : submitLabel}
-        </AppButton>
+        </StudentButton>
       </div>
     </form>
   );

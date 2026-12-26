@@ -1,8 +1,15 @@
 // 새 학생 디자인과 나란히 놓고 볼 스크린샷. 자료는 디자인 원본의 내용과 같게 맞춘다.
 
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 
-import { MEMBERSHIPS, SCHOOL_STUBS, mockApi, mockSupabaseAuth, signInCookie } from "./fixtures";
+import {
+  MEMBERSHIPS,
+  SCHOOL_STUBS,
+  mockApi,
+  mockSupabaseAuth,
+  pickSchool,
+  signInCookie,
+} from "./fixtures";
 
 const LESSON_TITLES = [
   "세포의 구조",
@@ -102,6 +109,45 @@ const shoot = async (page: Page, testInfo: TestInfo, name: string) => {
   });
 };
 
+const pickNumber = async (page: Page) => {
+  for (const [id, label] of [
+    ["grade", "3학년"],
+    ["class", "5반"],
+    ["seat", "12번"],
+  ]) {
+    await page.locator(`#${id}`).click();
+    await page.getByRole("option", { name: label, exact: true }).click();
+  }
+  await expect(page.locator("[data-slot=select-content]:visible")).toHaveCount(0);
+};
+
+const expectCard = async (page: Page) => {
+  const card = page.locator("main:visible > div").first();
+  await expect(card).toHaveCSS("border-radius", "20px");
+  await expect(card).toHaveCSS("border-top-color", "rgb(239, 230, 213)");
+};
+
+/** 입력 칸과 선택 칸은 같은 치수다. */
+const expectField = async (field: Locator) => {
+  expect((await field.boundingBox())!.height).toBe(44);
+  await expect(field).toHaveCSS("border-radius", "12px");
+  await expect(field).toHaveCSS("background-color", "rgb(255, 253, 249)");
+};
+
+const expectGreenButton = async (button: Locator, height: number, radius: string) => {
+  expect((await button.boundingBox())!.height).toBe(height);
+  await expect(button).toHaveCSS("border-radius", radius);
+  await expect(button).toHaveCSS("background-color", "rgb(99, 179, 46)");
+  await expect(button).toHaveCSS("box-shadow", /rgb\(75, 141, 33\) 0px 3px 0px/);
+};
+
+const expectPlainButton = async (button: Locator) => {
+  expect((await button.boundingBox())!.height).toBe(44);
+  await expect(button).toHaveCSS("border-radius", "12px");
+  await expect(button).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(button).toHaveCSS("border-top-color", "rgb(229, 220, 201)");
+};
+
 for (const size of [
   { width: 390, height: 844 },
   { width: 393, height: 852 },
@@ -138,6 +184,78 @@ for (const size of [
       await expect(page.getByRole("heading", { level: 1, name: "로그인" })).toBeVisible();
       expect((await page.locator("header:visible").boundingBox())!.height).toBe(52);
       await shoot(page, testInfo, "login");
+    });
+
+    test("로그인: 카드, 입력 칸, 선택 칸, 초록 버튼", async ({ page }, testInfo) => {
+      await open(page, "/login");
+      await expectCard(page);
+      for (const id of ["grade", "class", "seat", "password"]) {
+        await expectField(page.locator(`#${id}`));
+      }
+      await expectField(page.getByRole("searchbox", { name: "학교 검색" }));
+
+      await pickSchool(page);
+      await pickNumber(page);
+      await page.getByLabel("비밀번호").fill("test1234");
+      const submit = page.getByRole("button", { name: "로그인" });
+      await expect(submit).toBeEnabled();
+      await expectGreenButton(submit, 48, "14px");
+      await expect(submit).toHaveCSS("font-size", "15.5px");
+      await shoot(page, testInfo, "login-filled");
+
+      await page.locator("#grade").click();
+      await expect(page.getByRole("option", { name: "3학년", exact: true })).toBeVisible();
+      await shoot(page, testInfo, "login-select");
+    });
+
+    test("가입 1~3단계", async ({ page }, testInfo) => {
+      await open(page, "/signup");
+      await expectCard(page);
+      await pickSchool(page);
+      const next = page.getByRole("button", { name: "다음" });
+      await expect(next).toBeEnabled();
+      await expectGreenButton(next, 44, "12px");
+      await expect(next).toHaveCSS("font-size", "14.5px");
+      await shoot(page, testInfo, "signup-1");
+
+      await next.click();
+      await pickNumber(page);
+      await page.getByLabel("이름").fill("김하늘");
+      for (const id of ["grade", "class", "seat", "name"]) {
+        await expectField(page.locator(`#${id}`));
+      }
+      await expectPlainButton(page.getByRole("button", { name: "이전" }));
+      await shoot(page, testInfo, "signup-2");
+
+      await next.click();
+      await page.getByLabel("비밀번호", { exact: true }).fill("test1234");
+      await page.getByLabel("비밀번호 확인").fill("test1234");
+      await expectField(page.locator("#password"));
+      await expectGreenButton(page.getByRole("button", { name: "가입하기" }), 44, "12px");
+      await shoot(page, testInfo, "signup-3");
+    });
+
+    test("가입 정보", async ({ page }, testInfo) => {
+      await open(page, "/signup/profile");
+      await page.getByLabel("이름").fill("김하늘");
+      await expectCard(page);
+      await expectField(page.locator("#name"));
+      await expectGreenButton(page.getByRole("button", { name: "저장하고 시작하기" }), 48, "14px");
+      await shoot(page, testInfo, "signup-profile");
+    });
+
+    test("새 비밀번호", async ({ page }, testInfo) => {
+      await open(page, "/password");
+      await page.getByLabel("새 비밀번호", { exact: true }).fill("test1234");
+      await page.getByLabel("새 비밀번호 확인").fill("test1234");
+      await expectCard(page);
+      await expectField(page.locator("#password"));
+      await expectGreenButton(
+        page.getByRole("button", { name: "비밀번호 바꾸고 시작하기" }),
+        48,
+        "14px",
+      );
+      await shoot(page, testInfo, "password");
     });
 
     test("토스트가 하단 탭 위에 검은 알약으로 뜬다", async ({ page }, testInfo) => {

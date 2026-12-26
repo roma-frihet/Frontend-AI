@@ -9,11 +9,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { Stepper } from "@/components/auth/stepper";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
+import { StudentButton } from "@/components/student/student-button";
 import { TextLink } from "@/components/text-action";
 import { Callout } from "@/components/surface";
 import {
@@ -204,20 +204,19 @@ export default function StudentSignupPage() {
 
         <div className="flex flex-wrap justify-end gap-2.5">
           {step > 1 ? (
-            <AppButton
-              type="button"
-              variant="outline"
+            <StudentButton
+              tone="plain"
               onClick={() => {
                 setError(null);
                 setStep(step - 1);
               }}
             >
               이전
-            </AppButton>
+            </StudentButton>
           ) : null}
-          <AppButton type="submit" disabled={!canGoNext}>
+          <StudentButton type="submit" disabled={!canGoNext}>
             {step < 3 ? "다음" : submitting ? "가입하는 중…" : "가입하기"}
-          </AppButton>
+          </StudentButton>
         </div>
       </form>
 
