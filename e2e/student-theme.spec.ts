@@ -1,0 +1,263 @@
+// 학생 화면만의 테마와 껍데기(헤더, 하단 탭, 토스트, 배경).
+// 학생 토큰과 글꼴은 학생 화면 안에서만 바뀌어야 한다. 교사 화면으로 새면 안 된다.
+
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  MEMBERSHIPS,
+  REPORT,
+  SCHOOL_STUBS,
+  mockApi,
+  mockSupabaseAuth,
+  signInAsTeacher,
+  signInCookie,
+  teacherStubs,
+} from "./fixtures";
+
+const STUBS = {
+  ...SCHOOL_STUBS,
+  "/api/v1/student-profiles/me": {
+    profile: {
+      schoolId: 1,
+      schoolName: "다원중학교",
+      grade: 3,
+      classNumber: 5,
+      seatNumber: 12,
+      studentNumber: "30512",
+      name: "김하늘",
+      mustChangePassword: false,
+    },
+  },
+  "/api/v1/classroom-memberships": MEMBERSHIPS,
+  "/api/v1/classrooms/2/report": REPORT,
+  "/api/v1/classrooms/2/lessons/1/attempt": {
+    phase: "READY",
+    total: 2,
+    nextIndex: 0,
+    nextTimeLimitSec: 30,
+  },
+};
+
+const openAsStudent = async (page: Page, path: string, stubs: Record<string, unknown> = STUBS) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, stubs);
+  await signInCookie(page);
+  await page.goto(path);
+};
+
+/** 새로고침하지 않고 화면 안에서 옮긴다. 앞 화면이 숨은 채 DOM에 남는다. */
+const pushInApp = (page: Page, path: string) =>
+  page.evaluate(
+    (to) =>
+      (window as unknown as { next: { router: { push(p: string): void } } }).next.router.push(to),
+    path,
+  );
+
+const column = (page: Page) => page.getByTestId("student-column");
+const nav = (page: Page) => page.getByRole("navigation", { name: "학생 메뉴" });
+
+test("학생 화면은 Pretendard와 크림색 바탕을 쓴다", async ({ page }) => {
+  await mockApi(page, SCHOOL_STUBS);
+  await page.goto("/login");
+
+  await expect(column(page)).toHaveCSS("background-color", "rgb(251, 247, 238)");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-family", /pretendard/i);
+});
+
+test("기기가 다크여도 학생 화면은 라이트이고 테마 버튼이 없다", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await mockApi(page, SCHOOL_STUBS);
+  await page.goto("/login");
+
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(column(page)).toHaveCSS("background-color", "rgb(251, 247, 238)");
+  await expect(page.getByRole("searchbox", { name: "학교 검색" })).toHaveCSS(
+    "background-color",
+    "rgb(255, 253, 249)",
+  );
+  await expect(page.getByRole("button", { name: "화면 테마" })).toHaveCount(0);
+});
+
+test("넓은 화면에서는 393px 열이 가운데에 온다", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockApi(page, SCHOOL_STUBS);
+  await page.goto("/login");
+
+  const box = (await column(page).boundingBox())!;
+  expect(box.width).toBe(393);
+  expect(Math.abs(box.x - (1280 - box.x - box.width))).toBeLessThanOrEqual(1);
+  await expect(column(page).locator("..")).toHaveCSS("background-color", "rgb(237, 230, 214)");
+});
+
+/** 보이는 본문이 실제로 어떻게 그려졌는지. 토큰이 새면 글꼴, 색, 곡률, 높이 중 하나는 달라진다. */
+const look = (page: Page) =>
+  page.evaluate(() => {
+    const main = [...document.querySelectorAll("main")].find((el) => el.offsetParent !== null)!;
+    const pick = (el: Element) => {
+      const s = getComputedStyle(el);
+      return [
+        s.fontFamily,
+        s.fontSize,
+        s.color,
+        s.backgroundColor,
+        s.borderRadius,
+        s.borderColor,
+        s.height,
+      ];
+    };
+    return {
+      root: ["--primary", "--radius", "--background"].map((key) =>
+        getComputedStyle(document.documentElement).getPropertyValue(key),
+      ),
+      body: pick(document.body),
+      parts: [...main.querySelectorAll("h1, input, button, a")].map(pick),
+    };
+  });
+
+test("학생 화면을 거쳐 교사 로그인으로 가도 교사 모양이 그대로다", async ({ page }, testInfo) => {
+  await mockApi(page, SCHOOL_STUBS);
+
+  await page.goto("/teacher/login");
+  await expect(page.getByLabel("이메일")).toBeVisible();
+  const direct = await look(page);
+
+  await page.goto("/login");
+  await expect(page.getByRole("heading", { level: 1, name: "로그인" })).toBeVisible();
+  await pushInApp(page, "/teacher/login");
+  await expect(page).toHaveURL("/teacher/login");
+  await expect(page.getByLabel("이메일")).toBeVisible();
+
+  expect(await look(page)).toEqual(direct);
+  await page.screenshot({
+    path: testInfo.outputPath("evidence-01-학생-화면을-거친-교사-로그인.png"),
+  });
+});
+
+test("학생 선택 목록은 학생 모양이고 교사 선택 목록은 그대로다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherStubs(SCHOOL_STUBS));
+  await signInAsTeacher(page);
+
+  // 학생 화면을 거친 뒤에도 교사 선택 목록이 그대로인지 본다.
+  await page.goto("/login");
+  await expect(column(page)).toBeVisible();
+  await pushInApp(page, "/teacher");
+  await page.getByRole("button", { name: "반 만들기" }).first().click();
+  await page.getByRole("dialog").getByRole("combobox", { name: "학년", exact: true }).click();
+
+  const popup = page.locator("[data-slot=select-content]:visible");
+  await expect(popup).toHaveCSS("font-family", /noto/i);
+  await expect(popup).not.toHaveClass(/student-app/);
+});
+
+test("하단 탭 네 개가 정한 경로를 가리키고 지금 탭을 알린다", async ({ page }) => {
+  await openAsStudent(page, "/");
+
+  for (const [name, href] of [
+    ["홈", "/"],
+    ["수업", "/classrooms"],
+    ["상점", "/shop"],
+    ["마이", "/mypage"],
+  ]) {
+    await expect(nav(page).getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+  }
+  const current = nav(page).locator("[aria-current=page]");
+  await expect(current).toHaveCount(1);
+  await expect(current).toHaveText("홈");
+  await expect(current).toHaveCSS("color", "rgb(99, 179, 46)");
+
+  await nav(page).getByRole("link", { name: "마이", exact: true }).click();
+  await expect(page).toHaveURL("/mypage");
+  await expect(nav(page).locator("[aria-current=page]")).toHaveText("마이");
+});
+
+test("로그인, 가입, 비밀번호, 문제 풀이에는 하단 탭이 없다", async ({ page }) => {
+  await openAsStudent(page, "/login");
+  await expect(page.getByRole("heading", { level: 1, name: "로그인" })).toBeVisible();
+  await expect(nav(page)).toHaveCount(0);
+
+  await page.goto("/signup");
+  await expect(page.getByRole("heading", { level: 1, name: "학생 회원가입" })).toBeVisible();
+  await expect(nav(page)).toHaveCount(0);
+
+  await page.goto("/password");
+  await expect(page.getByRole("heading", { level: 1, name: "새 비밀번호를 정해 주세요" })).toBeVisible();
+  await expect(nav(page)).toHaveCount(0);
+
+  await page.goto("/lessons/2/1");
+  await expect(page.getByRole("button", { name: "시작" })).toBeVisible();
+  await expect(nav(page)).toHaveCount(0);
+});
+
+test("알림을 누르면 열린 차시를 토스트로 알려 준다", async ({ page }) => {
+  await openAsStudent(page, "/", {
+    ...STUBS,
+    "/api/v1/classroom-memberships": [{ ...MEMBERSHIPS[0], openLessonNumber: 6 }],
+  });
+  // 반 목록을 다 받은 뒤에 눌러야 한다.
+  await expect(page.getByRole("link", { name: /3학년 과학 5반/ })).toBeVisible();
+  await page.getByRole("button", { name: "알림" }).click();
+
+  const toast = page.getByRole("status").filter({ hasText: "🔔 6차시 새 문제가 열렸어요!" });
+  await expect(toast).toHaveCSS("opacity", "1");
+  await expect(toast).toHaveCSS("opacity", "0", { timeout: 4000 });
+});
+
+test("열린 차시가 없으면 새 알림이 없다고 알려 준다", async ({ page }) => {
+  await openAsStudent(page, "/");
+  await expect(page.getByRole("link", { name: /3학년 과학 5반/ })).toBeVisible();
+  await page.getByRole("button", { name: "알림" }).click();
+
+  await expect(page.getByRole("status").filter({ hasText: "새 알림이 없어요." })).toHaveCSS(
+    "opacity",
+    "1",
+  );
+});
+
+test("동작 줄이기를 켜면 배경이 움직이지 않는다", async ({ page }) => {
+  const animations = () =>
+    page
+      .getByTestId("student-background")
+      .locator("img")
+      .evaluateAll((images) => images.map((image) => getComputedStyle(image).animationName));
+
+  await mockApi(page, SCHOOL_STUBS);
+  await page.goto("/login");
+  // 언덕 둘을 뺀 여섯 개가 움직인다.
+  expect((await animations()).filter((name) => name !== "none")).toHaveLength(6);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await animations()).toEqual(Array(8).fill("none"));
+});
+
+test("긴 문제도 풀이 화면 안에서 끝까지 내려 볼 수 있다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await openAsStudent(page, "/lessons/2/1", {
+    ...STUBS,
+    "/api/v1/classrooms/2/lessons/1/attempt": {
+      phase: "IN_QUESTION",
+      total: 2,
+      nextIndex: 0,
+      current: {
+        questionIndex: 0,
+        remainingMillis: 30_000,
+        draftOptionId: null,
+        draftText: null,
+        question: {
+          id: 1,
+          type: "MULTIPLE_CHOICE",
+          content: "긴 문제 ".repeat(200),
+          timeLimitSec: 30,
+          options: [{ id: 1, displayOrder: 0, content: "보기" }],
+        },
+      },
+    },
+  });
+
+  const submit = page.getByRole("button", { name: "제출" });
+  await submit.scrollIntoViewIfNeeded();
+  await expect(submit).toBeInViewport();
+  // 배경 그림에 덮이지 않고 눌린다.
+  await page.getByRole("button", { name: "보기" }).click();
+  await expect(submit).toBeEnabled();
+});

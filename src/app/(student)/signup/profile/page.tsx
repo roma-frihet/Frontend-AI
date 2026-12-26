@@ -13,8 +13,8 @@ import { useRouter } from "next/navigation";
 
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
-import { AuthShell } from "@/components/auth/auth-shell";
 import { LoadingState } from "@/components/states";
+import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { Callout } from "@/components/surface";
 import { createStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
@@ -92,8 +92,7 @@ export default function StudentProfilePage() {
   };
 
   return (
-    <AuthShell
-      badge="학생"
+    <StudentAuthShell
       title="이름을 알려 주세요"
       description="선생님이 알아볼 수 있게 실명으로 적어 주세요."
     >
@@ -137,6 +136,6 @@ export default function StudentProfilePage() {
           </AppButton>
         </form>
       )}
-    </AuthShell>
+    </StudentAuthShell>
   );
 }

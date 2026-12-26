@@ -11,9 +11,9 @@ import { useRouter } from "next/navigation";
 
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
-import { AuthShell } from "@/components/auth/auth-shell";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { Stepper } from "@/components/auth/stepper";
+import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { TextLink } from "@/components/text-action";
 import { Callout } from "@/components/surface";
 import {
@@ -137,8 +137,7 @@ export default function StudentSignupPage() {
   };
 
   return (
-    <AuthShell
-      badge="학생"
+    <StudentAuthShell
       title="학생 회원가입"
       description="학교와 학번만 있으면 가입할 수 있어요."
     >
@@ -228,6 +227,6 @@ export default function StudentSignupPage() {
           로그인
         </TextLink>
       </p>
-    </AuthShell>
+    </StudentAuthShell>
   );
 }

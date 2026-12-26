@@ -2,7 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* 학생 화면은 라이트 고정이라 dark: 변형이 먹지 않게 뺀다. :where()라 교사 화면의 우선순위는 그대로다. */
+@custom-variant dark (&:is(.dark *):not(:where(.student-app, .student-app *)));
 
 @theme inline {
   --color-background: var(--background);
@@ -59,6 +60,165 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* 학생 화면 전용 토큰. 원본은 새 학생 디자인이고, 학생 화면에서만 쓴다. */
+@theme {
+  --color-st-outside: #ede6d6;
+  --color-st-cream: #fbf7ee;
+  --color-st-sprout: #63b32e;
+  --color-st-sprout-deep: #4b8d21;
+  --color-st-sprout-light: #eaf6e1;
+  --color-st-selected: #f3fbef;
+  --color-st-butter: #fff3c4;
+  --color-st-butter-line: #f5e096;
+  --color-st-point: #5b7d20;
+  --color-st-ink: #2d261e;
+  --color-st-ink-soft: #4a4136;
+  --color-st-ink-muted: #6f6558;
+  --color-st-bubble: #3f352a;
+  --color-st-bubble-line: #eae0cc;
+  --color-st-brand: #5a3e24;
+  --color-st-icon: #786552;
+  --color-st-nav-off: #8d8477;
+  --color-st-nav-line: #ece2d0;
+  --color-st-line: #efe6d5;
+  --color-st-divider: #f0e9dc;
+  --color-st-field: #fffdf9;
+  --color-st-field-line: #ded5c3;
+  --color-st-placeholder: #a89f91;
+  --color-st-track: #e9e4d8;
+  --color-st-blue: #2f6fca;
+  --color-st-blue-badge: #dcebff;
+  --color-st-blue-soft: #edf3fc;
+  --color-st-row-blue: #f5f8ff;
+  --color-st-row-blue-line: #e2ebfa;
+  --color-st-row-green: #f2f9ee;
+  --color-st-row-green-line: #dff0d6;
+  --color-st-option-line: #eae1cf;
+  --color-st-choice-line: #e7dec9;
+  --color-st-choice-number: #c8bea9;
+  --color-st-close-line: #e5dcc9;
+
+  /* 마스코트 */
+  --color-st-body-basic: #ffd942;
+  --color-st-body-mint: #b9ead5;
+  --color-st-body-peach: #ffb79c;
+  --color-st-body-sky: #aee0ff;
+  --color-st-stem: #5ea62b;
+  --color-st-leaf: #8ed059;
+  --color-st-flower: #ff8fa3;
+  --color-st-pollen: #ffe07d;
+  --color-st-pupil: #4b3420;
+  --color-st-cheek: #ff9e6d;
+  --color-st-mouth: #7d2e2e;
+  --color-st-tongue: #ff8a8a;
+  --color-st-glasses: #8c5832;
+  --color-st-lens: #e8f6ff;
+  --color-st-knot: #ffd166;
+
+  /* 글자 크기. 이름은 px이다. 쓸 때는 st-text-14 */
+  --st-text-11: 0.6875rem;
+  --st-text-11-5: 0.71875rem;
+  --st-text-12: 0.75rem;
+  --st-text-12-5: 0.78125rem;
+  --st-text-13: 0.8125rem;
+  --st-text-14: 0.875rem;
+  --st-text-14-5: 0.90625rem;
+  --st-text-15: 0.9375rem;
+  --st-text-15-5: 0.96875rem;
+  --st-text-16: 1rem;
+  --st-text-17: 1.0625rem;
+  --st-text-18: 1.125rem;
+  --st-text-19: 1.1875rem;
+  --st-text-20: 1.25rem;
+  --leading-st-title: 1.32;
+
+  --radius-st-card: 1.25rem; /* 20px */
+  --radius-st-field: 0.75rem; /* 12px */
+  --radius-st-button: 0.8125rem; /* 13px */
+  --radius-st-option: 0.875rem; /* 14px */
+  --radius-st-sheet: 1.5rem; /* 24px */
+
+  --shadow-st-card: 0 4px 14px rgb(107 87 56 / 0.08), 0 1px 2px rgb(107 87 56 / 0.04);
+  --shadow-st-selected: 0 0 0 2px rgb(99 179 46 / 0.2);
+  --blur-st-sheet: 2px;
+  --spacing-st-col: 24.5625rem; /* 393px */
+
+  --animate-st-float: st-float 6s ease-in-out infinite;
+  --animate-st-cloud: st-cloud 10s ease-in-out infinite;
+  --animate-st-leaf: st-leaf 5s ease-in-out infinite;
+  --animate-st-flutter: st-flutter 4.2s ease-in-out infinite;
+  --animate-st-wave: st-wave 2.4s ease-in-out infinite;
+  --animate-st-pop: st-pop 0.22s ease-out forwards;
+}
+
+@keyframes st-float {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-7px) translateX(4px) rotate(2deg);
+  }
+}
+
+@keyframes st-cloud {
+  0%, 100% {
+    transform: translateX(0px);
+  }
+  50% {
+    transform: translateX(10px);
+  }
+}
+
+@keyframes st-leaf {
+  0%, 100% {
+    transform: rotate(-6deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(8deg) translateY(-4px);
+  }
+}
+
+@keyframes st-flutter {
+  0%, 100% {
+    transform: translateY(0px) scaleX(1);
+  }
+  25% {
+    transform: translateY(-5px) scaleX(0.92);
+  }
+  50% {
+    transform: translateY(-8px) scaleX(1);
+  }
+  75% {
+    transform: translateY(-3px) scaleX(0.94);
+  }
+}
+
+@keyframes st-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-14deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+  75% {
+    transform: rotate(-10deg);
+  }
+}
+
+@keyframes st-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 /* 색·간격·radius는 디자인 목업(교사_학생 사이트.html)에서 그대로 가져왔다.
@@ -179,4 +339,98 @@
   html {
     @apply font-sans;
   }
+}
+
+@utility st-text-* {
+  font-size: --value(--st-text-*);
+}
+
+/* 스크롤 막대를 숨긴 스크롤 영역 */
+@utility st-scroll {
+  overflow-y: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* 누르면 내려앉는 초록 버튼 */
+@utility st-btn {
+  background-color: #63b32e;
+  box-shadow: 0 3px 0 #4b8d21;
+  transition:
+    transform 0.1s ease,
+    background-color 0.15s ease,
+    box-shadow 0.1s ease;
+  &:hover {
+    background-color: #59a328;
+  }
+  &:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 #4b8d21;
+  }
+}
+
+/* 하단 탭 아래 여백 */
+@utility st-safe-bottom {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+/* 학생 화면 스코프. 이 클래스가 붙은 요소 안에서만 토큰이 바뀐다. 기기가 다크여도 라이트로 보인다. */
+.student-app {
+  color-scheme: light;
+  --font-sans: var(--font-pretendard), -apple-system, BlinkMacSystemFont, sans-serif;
+  --background: #fbf7ee;
+  --foreground: #2d261e;
+  --card: #ffffff;
+  --card-foreground: #2d261e;
+  --popover: #ffffff;
+  --popover-foreground: #2d261e;
+  --primary: #63b32e;
+  --primary-foreground: #ffffff;
+  --primary-deep: #4b8d21;
+  --primary-soft: #eaf6e1;
+  --secondary: #e9e4d8;
+  --secondary-foreground: #2d261e;
+  --muted: #e9e4d8;
+  --muted-foreground: #6f6558;
+  --accent: #eaf6e1;
+  --accent-foreground: #4b8d21;
+  --accent-deep: #2f6fca;
+  --accent-strong: #2f6fca;
+  --success: #4b8d21;
+  --success-soft: #eaf6e1;
+  --warning: #f5e096;
+  --warning-soft: #fff3c4;
+  --destructive: oklch(56% 0.19 25);
+  --destructive-soft: oklch(96.5% 0.025 25);
+  --border: #efe6d5;
+  --input: #ded5c3;
+  --ring: #63b32e;
+  --image-backdrop: #ffffff;
+  --radius: 0.9375rem; /* rounded-md가 입력 칸 곡률 12px이 된다 */
+  --shadow-card: 0 4px 14px rgb(107 87 56 / 0.08), 0 1px 2px rgb(107 87 56 / 0.04);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: auto; /* <html>의 antialiased를 되돌린다. 디자인의 글자 굵기와 같아진다 */
+  color: var(--foreground);
+}
+
+.student-app button:not(:disabled) {
+  cursor: pointer;
+}
+
+/* 입력 칸과 선택 칸 */
+.student-app :is([data-slot="input"], [data-slot="select-trigger"]) {
+  background-color: #fffdf9;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.student-app [data-slot="input"]::placeholder {
+  color: #a89f91;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.student-app :is([data-slot="input"], [data-slot="select-trigger"]):focus-visible {
+  border-color: #63b32e;
+  box-shadow: 0 0 0 2px rgb(99 179 46 / 0.2);
 }

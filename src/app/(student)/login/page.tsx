@@ -11,9 +11,9 @@ import { useRouter } from "next/navigation";
 
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
-import { AuthShell } from "@/components/auth/auth-shell";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { AppSelect } from "@/components/app-select";
+import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { TextLink } from "@/components/text-action";
 import { findMyStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
@@ -114,10 +114,7 @@ export default function StudentLoginPage() {
   };
 
   return (
-    <AuthShell
-      badge="학생"
-      title="로그인"
-    >
+    <StudentAuthShell title="로그인">
       <form className="grid gap-5" onSubmit={onSubmit} noValidate>
         <AppField label="학교">
           <SchoolPicker
@@ -191,6 +188,6 @@ export default function StudentLoginPage() {
           회원가입
         </TextLink>
       </p>
-    </AuthShell>
+    </StudentAuthShell>
   );
 }

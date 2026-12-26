@@ -23,7 +23,6 @@ import { QuestionTimer } from "@/components/student/question-timer";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { LoadingState } from "@/components/states";
 import { Panel } from "@/components/surface";
-import { ThemeToggle } from "@/components/theme-toggle";
 import {
   saveAttemptDraft,
   startAttemptQuestion,
@@ -272,20 +271,19 @@ function Shell({ classroomId, children }: { classroomId: number; children: React
   const router = useRouter();
 
   return (
-    <div className="flex flex-1 flex-col">
+    <div className="relative z-10 flex min-h-0 flex-1 flex-col">
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex w-full max-w-(--container-page) items-center justify-between gap-4 px-4 py-4">
           <Brand badge="학생" href="/" />
-          <div className="flex items-center gap-2">
-            <AppButton variant="outline" onClick={() => router.replace(`/classrooms/${classroomId}`)}>
-              <ArrowLeft className="size-4" aria-hidden />
-              나가기
-            </AppButton>
-            <ThemeToggle />
-          </div>
+          <AppButton variant="outline" onClick={() => router.replace(`/classrooms/${classroomId}`)}>
+            <ArrowLeft className="size-4" aria-hidden />
+            나가기
+          </AppButton>
         </div>
       </header>
-      <main className="mx-auto grid w-full max-w-3xl gap-gap px-4 py-6">{children}</main>
+      <main className="st-scroll min-h-0 flex-1">
+        <div className="grid gap-gap px-4 py-6">{children}</div>
+      </main>
     </div>
   );
 }

@@ -1,5 +1,5 @@
-// 학생 화면 위쪽에서 마이페이지와 로그아웃으로 간다.
-// 마이페이지에서는 내 정보와 참여한 수업을 보고, 비밀번호를 바꾼다. 학교·학번·이름은 고칠 수 없다.
+// 학생 화면 위쪽에서 마이페이지로 간다.
+// 마이페이지에서는 내 정보와 참여한 수업을 보고, 비밀번호를 바꾸고, 로그아웃한다. 학교·학번·이름은 고칠 수 없다.
 
 import { expect, test, type Page } from "@playwright/test";
 
@@ -83,10 +83,11 @@ test("마이페이지에서 비밀번호를 바꾼다", async ({ page }) => {
   await expect(page.getByText("비밀번호를 바꿨어요.", { exact: false })).toBeVisible();
 });
 
-test("위쪽 로그아웃을 누르면 학생 로그인으로 가고, 홈에 다시 들어가도 로그인으로 보낸다", async ({ page }) => {
+test("마이페이지에서 로그아웃하면 학생 로그인으로 가고, 홈에 다시 들어가도 로그인으로 보낸다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, stubs);
   await signIn(page);
+  await page.goto("/mypage");
 
   await page.getByRole("button", { name: "로그아웃" }).click();
   await expect(page).toHaveURL("/login");
