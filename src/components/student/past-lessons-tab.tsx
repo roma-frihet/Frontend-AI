@@ -83,7 +83,7 @@ export function PastLessonsTab({ classroomId }: { classroomId: number }) {
   );
 }
 
-function LessonResult({
+export function LessonResult({
   classroomId,
   lessonNumber,
   onBack,
