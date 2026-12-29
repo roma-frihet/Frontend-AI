@@ -607,20 +607,19 @@ for (const size of [
       await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "18px");
       await expect(page.getByText(/^총 6차시/)).toHaveCSS("font-size", "12.5px");
 
+      // 차시별 기록은 탭 이름과 같아 카드 제목을 따로 두지 않는다.
       const list = page.getByRole("region", { name: "차시별 기록" });
-      await expect(list.getByRole("heading")).toHaveCSS("font-size", "16px");
+      await expect(list.getByRole("heading")).toHaveCount(0);
       await expect(list.getByText("5차시 · 광합성과 산물")).toHaveCSS("font-size", "14px");
       await expect(list.getByText("5차시 · 광합성과 산물")).toHaveCSS("font-weight", "600");
-      await expect(list.getByText("6차시 · 식물의 호흡")).toHaveCSS("font-weight", "700");
       await expect(list.getByText("5 / 5")).toHaveCSS("font-size", "12px");
-      await expect(list.getByText("진행 중")).toHaveCSS("background-color", "rgb(99, 179, 46)");
-      // 줄 높이: 위아래 10px + 칩 22px, 둘째 줄부터 위 선 1px
-      expect((await list.getByRole("listitem").nth(1).boundingBox())!.height).toBe(43);
+      // 손가락으로 누르기 좋게 줄마다 48px 이상
+      expect((await list.getByRole("listitem").nth(1).boundingBox())!.height).toBeGreaterThanOrEqual(48);
 
       await shoot(page, testInfo, "class");
     });
 
-    test("반 화면 탭 네 개", async ({ page }, testInfo) => {
+    test("반 화면 탭 세 개", async ({ page }, testInfo) => {
       await open(page, "/classrooms/2", {
         ...STUBS,
         "/api/v1/classrooms/2/report/wrong-questions": WRONG_QUESTIONS,
@@ -629,22 +628,22 @@ for (const size of [
       const solve = page.getByRole("button", { name: "문제 풀기" });
       await expect(solve).toBeVisible();
       await expectGreenButton(solve, 46, "13px");
-      const active = page.getByRole("tab", { name: "학습 리포트" });
-      expect((await active.boundingBox())!.height).toBe(40);
-      await expect(active).toHaveCSS("font-size", "12.5px");
-      await expect(active).toHaveCSS("color", "rgb(99, 179, 46)");
-      await expect(page.getByRole("tab", { name: "지난 차시" })).toHaveCSS("color", "rgb(141, 132, 119)");
-      const track = page.getByTestId("recent-score-bar");
-      expect((await track.boundingBox())!.height).toBe(10);
+      // 같은 너비의 칸에 초록 글자와 밑줄(인스타그램 프로필 탭처럼)
+      const active = page.getByRole("tab", { name: "차시별 기록" });
+      expect((await active.boundingBox())!.height).toBe(44);
+      await expect(active).toHaveCSS("font-size", "14px");
+      await expect(active).toHaveCSS("color", "rgb(75, 141, 33)");
+      const growth = page.getByRole("tab", { name: "성적 변화" });
+      await expect(growth).toHaveCSS("color", "rgb(141, 132, 119)");
+      expect((await growth.boundingBox())!.width).toBeCloseTo((await active.boundingBox())!.width, 0);
       const heading = page.getByRole("heading", { name: "지금 열린 문제" });
       await expect(heading).toHaveCSS("font-size", "17px");
 
       await heading.evaluate((el) => el.scrollIntoView({ block: "start" }));
-      await shoot(page, testInfo, "class-tab-report");
+      await shoot(page, testInfo, "class-tab-lessons");
 
       for (const [tab, text, name] of [
-        ["차시별 기록", "내 정답과 반 평균", "scores"],
-        ["지난 차시", "결과 보기", "past"],
+        ["성적 변화", "반 평균을 함께 비교해요", "growth"],
         ["틀린 문제", "해설", "wrong"],
       ]) {
         await page.getByRole("tab", { name: tab }).click();
@@ -653,7 +652,7 @@ for (const size of [
         await shoot(page, testInfo, `class-tab-${name}`);
       }
 
-      await page.getByRole("tab", { name: "지난 차시" }).click();
+      await page.getByRole("tab", { name: "차시별 기록" }).click();
       await page.getByRole("button", { name: /5차시/ }).click();
       const option = page.getByRole("listitem").filter({ hasText: /^엽록체정답$/ });
       await expect(option).toHaveCSS("border-top-width", "2px");
@@ -674,9 +673,9 @@ for (const size of [
         isScoreVisible: true,
       }));
       const chart = page.getByRole("img", { name: "차시별 내 점수와 반 평균 꺾은선 그래프" });
-      const heading = page.getByRole("heading", { name: "나의 변화" });
+      const heading = chart;
 
-      await open(page, "/classrooms/2");
+      await open(page, "/classrooms/2?tab=growth");
       const few = await expectReadableChart(chart);
       for (const label of ["1차시", "2차시", "3차시", "4차시", "5차시", "6차시"]) {
         expect(few).toContain(label);
@@ -709,7 +708,7 @@ for (const size of [
           classAverageCorrect: index === count - 1 ? 3 : 5,
           isScoreVisible: true,
         }));
-        await open(page, "/classrooms/2", {
+        await open(page, "/classrooms/2?tab=growth", {
           ...STUBS,
           [REPORT_PATH]: { ...STUBS[REPORT_PATH], openLesson: null, scores },
         });
@@ -734,9 +733,7 @@ for (const size of [
         );
         expect(covered).toEqual([]);
 
-        await page
-          .getByRole("heading", { name: "나의 변화" })
-          .evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await chart.evaluate((el) => el.scrollIntoView({ block: "center" }));
         await shoot(page, testInfo, `chart-callout-${count}`);
       });
     }

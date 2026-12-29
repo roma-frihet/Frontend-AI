@@ -366,19 +366,18 @@ test("넓은 화면에서도 수업 목록과 반 화면의 카드가 겹치거�
   await page.getByRole("link", { name: /3학년 과학/ }).click();
   await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
   for (const [tab, content] of [
-    ["학습 리포트", "나의 변화"],
-    ["차시별 기록", "내 정답"],
-    ["지난 차시", "결과 보기"],
+    ["차시별 기록", "1차시 · 광합성"],
+    ["성적 변화", "차시별 점수 추이와 반 평균을 함께 비교해요."],
     ["틀린 문제", "이산화탄소입니다."],
   ]) {
     await page.getByRole("tab", { name: tab }).click();
-    await expect(page.getByRole("tabpanel").getByText(content, { exact: tab !== "차시별 기록" }).first()).toBeVisible();
+    await expect(page.getByRole("tabpanel").getByText(content, { exact: true }).first()).toBeVisible();
     expect(await layoutProblems(page), tab).toEqual({ cards: true, problems: [] });
   }
-  await page.getByRole("tab", { name: "학습 리포트" }).click();
+  await page.getByRole("tab", { name: "차시별 기록" }).click();
   await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
   // 누른 뒤 마우스가 그대로 있어도 지금 탭은 초록이다.
-  await expect(page.getByRole("tab", { name: "학습 리포트" })).toHaveCSS("color", "rgb(99, 179, 46)");
+  await expect(page.getByRole("tab", { name: "차시별 기록" })).toHaveCSS("color", "rgb(75, 141, 33)");
   await page.screenshot({
     path: testInfo.outputPath("evidence-02-넓은-화면의-반-화면.png"),
     animations: "disabled",
