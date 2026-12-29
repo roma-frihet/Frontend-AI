@@ -2,11 +2,13 @@
 
 // 학생 홈. 역할 선택 화면 없이 `/`가 곧 학생의 홈이다.
 //
-// 인사말, 수업 참여하기, 지금 열린 문제, 새로 공개된 결과만 둔다. 반 목록은 수업 탭에 있다.
-// 새로 공개된 결과는 확인하기 전까지만 보인다.
+// 학생이 앱을 여는 가장 큰 이유인 "지금 열린 문제"를 인사 바로 아래에 둔다.
+// 새로 공개된 결과는 확인하기 전까지만 보인다. 반이 있으면 수업 참여는 맨 위의 얇은 카드 한 줄이고, 누르면 가운데에 코드 입력 창이 뜬다.
+// 반이 하나도 없으면 할 일이 수업 참여뿐이라 그 카드만 크게 둔다. 반 목록은 수업 탭에 있다.
 
 import { GreetingCard } from "@/components/student/greeting-card";
 import { JoinClassroomCard } from "@/components/student/join-classroom-card";
+import { JoinClassroomDialog } from "@/components/student/join-classroom-dialog";
 import { NewResultCard } from "@/components/student/new-result-card";
 import { OpenLessonCard } from "@/components/student/open-lesson-card";
 import { isScoreHidden } from "@/components/student/score-label";
@@ -30,16 +32,20 @@ export default function StudentHomePage() {
 
   if (!ready) return null;
 
+  const noClassroom = classrooms.isSuccess && memberships.length === 0;
   const newResult = pickNewResult(reports, seen);
 
   return (
     <StudentScreen tab="home">
+      {/* 반 목록을 못 받았을 때도 참여는 할 수 있어야 한다. */}
+      {memberships.length > 0 || classrooms.isLoadingError ? <JoinClassroomDialog /> : null}
       <GreetingCard />
-      <JoinClassroomCard />
       {classrooms.isLoadingError ? (
         <StudentCard>
           <LoadError error={classrooms.error} onRetry={() => void classrooms.refetch()} />
         </StudentCard>
+      ) : noClassroom ? (
+        <JoinClassroomCard />
       ) : (
         <>
           <OpenLessonCard
