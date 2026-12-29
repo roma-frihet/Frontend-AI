@@ -122,6 +122,7 @@ export * from './studentAnswerResponseLessonStatus';
 export * from './studentAnswerResponseOption';
 export * from './studentPasswordRequestChange';
 export * from './studentProfileRequestCreate';
+export * from './studentProfileRequestUpdate';
 export * from './studentProfileResponseMine';
 export * from './studentProfileResponseResult';
 export * from './studentReportResponseOpenLesson';
