@@ -178,6 +178,18 @@ export const fillStudentLogin = async (page: Page, loginId = "kim_01", password 
   await page.getByRole("button", { name: "로그인" }).click();
 };
 
+/** 학생 가입 1단계에 아이디와 비밀번호를 적는다. 숨은 로그인 화면에도 같은 id의 칸이 있어 보이는 칸만 고른다. */
+export const fillSignupAccount = async (
+  page: Page,
+  loginId = "kim_01",
+  password = "test1234",
+  passwordAgain = password,
+) => {
+  await page.locator("#login-id:visible").fill(loginId);
+  await page.locator("#password:visible").fill(password);
+  await page.locator("#password-again:visible").fill(passwordAgain);
+};
+
 export const MEMBERSHIPS = [
   {
     id: 1,

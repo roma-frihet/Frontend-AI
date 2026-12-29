@@ -5,6 +5,7 @@ import {
   REPORT,
   SCHOOL_STUBS,
   STUDENT_PROFILE,
+  fillSignupAccount,
   fillStudentLogin,
   mockApi,
   mockBannedSignIn,
@@ -94,29 +95,30 @@ test("아이디나 비밀번호가 틀리면 안내가 뜬다", async ({ page })
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("비밀번호가 6자 미만이면 가입할 수 없다", async ({ page }) => {
+test("아이디 규칙을 어기거나 비밀번호가 6자 미만이면 다음으로 갈 수 없다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, SCHOOL_STUBS);
 
   await page.goto("/signup");
 
-  await pickSchool(page);
-  await page.getByRole("button", { name: "다음" }).click();
-
-  await pickOption(page, "grade", "3학년");
-  await pickOption(page, "class", "5반");
-  await pickOption(page, "seat", "12번");
-  await page.getByLabel("이름").fill("김하늘");
-  await page.getByRole("button", { name: "다음" }).click();
-
-  const submit = page.getByRole("button", { name: "가입하기" });
+  const next = page.getByRole("button", { name: "다음" });
+  await expect(next).toBeDisabled();
 
   // 서버와 Supabase가 모두 6자를 최소로 본다. 화면도 같아야 한다.
-  await page.getByLabel("비밀번호", { exact: true }).fill("12345");
-  await expect(submit).toBeDisabled();
+  await fillSignupAccount(page, "kim_01", "12345");
+  await expect(next).toBeDisabled();
 
-  await page.getByLabel("비밀번호", { exact: true }).fill("123456");
-  await expect(submit).toBeEnabled();
+  for (const bad of ["ab", "1kim", "kim-01", "kim 01", "한글아이디"]) {
+    await fillSignupAccount(page, bad, "123456");
+    await expect(next).toBeDisabled();
+  }
+
+  await fillSignupAccount(page, "kim_01", "123456");
+  await expect(next).toBeEnabled();
+
+  // 대문자는 소문자로 맞춰 받아 준다.
+  await fillSignupAccount(page, "Kim_01", "123456");
+  await expect(next).toBeEnabled();
 });
 
 const PROFILE_STUBS = {
@@ -140,39 +142,50 @@ const collectWrites = (page: import("@playwright/test").Page) => {
   return writes;
 };
 
-test("가입하기를 누르면 계정과 가입 정보를 만들고 홈으로 간다", async ({ page }) => {
-  const authRequests = await mockSupabaseAuth(page);
-  await mockApi(page, PROFILE_STUBS);
-  const writes = collectWrites(page);
+/** 1단계(아이디와 비밀번호)를 채우고 학교 단계로 간다. */
+const goToSchoolStep = async (page: import("@playwright/test").Page) => {
   await page.goto("/signup");
-
-  await pickSchool(page);
+  await fillSignupAccount(page);
   await page.getByRole("button", { name: "다음" }).click();
+};
+
+const pickNumbers = async (page: import("@playwright/test").Page) => {
   await pickOption(page, "grade", "3학년");
   await pickOption(page, "class", "5반");
   await pickOption(page, "seat", "12번");
-  await page.getByLabel("이름").fill(" 김하늘 ");
-  await page.getByRole("button", { name: "다음" }).click();
+};
 
-  const submit = page.getByRole("button", { name: "가입하기" });
-  await page.getByLabel("비밀번호", { exact: true }).fill("test1234");
-  await page.getByLabel("비밀번호 확인").fill("test9999");
-  await submit.click();
+test("아이디, 학교, 학번과 이름 순서로 가입하면 계정과 가입 정보를 만들고 홈으로 간다", async ({ page }) => {
+  const authRequests = await mockSupabaseAuth(page);
+  await mockApi(page, { ...PROFILE_STUBS, "/api/v1/student-profiles/me": STUDENT_PROFILE });
+  const writes = collectWrites(page);
+  await page.goto("/signup");
+
+  await fillSignupAccount(page, " Kim_01 ", "test1234", "test9999");
+  await page.getByRole("button", { name: "다음" }).click();
   await expect(page.getByText("비밀번호가 서로 달라요.")).toBeVisible();
+  expect(authRequests).toEqual([]);
+
+  await page.getByLabel("비밀번호 확인").fill("test1234");
+  await page.getByRole("button", { name: "다음" }).click();
+  await pickSchool(page);
+  await page.getByRole("button", { name: "다음" }).click();
+  await pickNumbers(page);
+  await page.getByLabel("이름").fill(" 김하늘 ");
   expect(authRequests).toEqual([]);
   expect(writes).toEqual([]);
 
-  await page.getByLabel("비밀번호 확인").fill("test1234");
-  await submit.click();
+  await page.getByRole("button", { name: "가입하기" }).click();
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { level: 1, name: /김하늘 학생!/ })).toBeVisible();
 
   expect(authRequests).toHaveLength(1);
   expect(new URL(authRequests[0].url).pathname).toBe("/auth/v1/signup");
   expect(authRequests[0].body).toMatchObject({
-    email: "s1-30512@students.roma-frihet.app",
+    email: "kim_01@students.roma-frihet.app",
     password: "test1234",
   });
+  // 아이디는 토큰에 있어 서버로 따로 보내지 않는다.
   expect(writes).toEqual([
     {
       method: "POST",
@@ -181,6 +194,63 @@ test("가입하기를 누르면 계정과 가입 정보를 만들고 홈으로 �
     },
   ]);
 });
+
+test("이미 있는 아이디로 가입하면 1단계로 돌아가 다른 아이디를 안내한다", async ({ page }) => {
+  await mockApi(page, PROFILE_STUBS);
+  await page.route("**/auth/v1/signup**", (route) =>
+    route.fulfill({
+      status: 422,
+      contentType: "application/json",
+      body: JSON.stringify({ code: 422, error_code: "user_already_exists", msg: "exists" }),
+    }),
+  );
+  await page.goto("/signup");
+
+  await fillSignupAccount(page);
+  await page.getByRole("button", { name: "다음" }).click();
+  await pickSchool(page);
+  await page.getByRole("button", { name: "다음" }).click();
+  await pickNumbers(page);
+  await page.getByLabel("이름").fill("김하늘");
+  await page.getByRole("button", { name: "가입하기" }).click();
+
+  await expect(page.getByText("이미 사용 중인 아이디예요.", { exact: false })).toBeVisible();
+  await expect(page.locator("#login-id:visible")).toHaveValue("kim_01");
+  await expect(page).toHaveURL(/\/signup$/);
+});
+
+for (const [code, detail] of [
+  ["SP005", "이미 사용 중인 아이디예요."],
+  ["SC002", "학교를 찾을 수 없어요."],
+] as const) {
+  test(`가입 정보 저장이 ${code}로 거절되면 안내하고 화면에 머문다`, async ({ page }) => {
+    await mockSupabaseAuth(page);
+    await mockApi(page, PROFILE_STUBS);
+    await page.route("**/api/v1/student-profiles", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ status: 409, code, title: "CONFLICT", detail }),
+          })
+        : route.fallback(),
+    );
+    await page.goto("/signup");
+
+    await fillSignupAccount(page);
+    await page.getByRole("button", { name: "다음" }).click();
+    await pickSchool(page);
+    await page.getByRole("button", { name: "다음" }).click();
+    await pickNumbers(page);
+    await page.getByLabel("이름").fill("김하늘");
+    await page.getByRole("button", { name: "가입하기" }).click();
+
+    await expect(page.getByText(detail, { exact: false })).toBeVisible();
+    // 계정은 이미 만들어졌다. 로그인하면 이어서 입력할 수 있다고 알려 준다.
+    await expect(page.getByText("로그인하면 이어서 입력할 수 있어요.", { exact: false })).toBeVisible();
+    await expect(page).toHaveURL(/\/signup$/);
+  });
+}
 
 // 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
 test.fixme("저장하고 시작하기를 누르면 계정의 학번으로 가입 정보를 저장하고 홈으로 간다", async ({ page }) => {
@@ -229,7 +299,7 @@ test("비밀번호 바꾸고 시작하기를 누르면 새 비밀번호를 저�
 test("학교는 두 글자 이상 적어 찾고, 고르면 NEIS 코드로 학교를 정한다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, SCHOOL_STUBS);
-  await page.goto("/signup");
+  await goToSchoolStep(page);
 
   const search = page.getByRole("searchbox", { name: "학교 검색" });
   await search.fill("다");
@@ -267,7 +337,7 @@ test("NEIS 장애로 학교를 고르지 못하면 서버 안내를 보여 준�
         })
       : route.fallback(),
   );
-  await page.goto("/signup");
+  await goToSchoolStep(page);
 
   await pickSchool(page);
   await expect(page.getByText("학교 정보를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.")).toBeVisible();
@@ -293,10 +363,12 @@ test("가입은 폐교한 학교를 찾지 않는다", async ({ page }) => {
     "POST /api/v1/schools": SCHOOL_STUBS["POST /api/v1/schools"],
   });
 
+  await page.goto("/signup");
+  await fillSignupAccount(page);
   const signupSearch = page.waitForRequest(
     (r) => new URL(r.url()).pathname === "/api/v1/schools" && r.method() === "GET",
   );
-  await page.goto("/signup");
+  await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("searchbox", { name: "학교 검색" }).fill("다원");
   expect((await signupSearch).url()).not.toContain("includeClosed");
 });
@@ -313,7 +385,7 @@ test("목록에 없는 학교를 고르면(404) 다시 검색하라고 안내한
         })
       : route.fallback(),
   );
-  await page.goto("/signup");
+  await goToSchoolStep(page);
   await pickSchool(page);
   await expect(page.getByText("학교 목록이 바뀌었어요. 학교를 다시 검색해 주세요.")).toBeVisible();
 });

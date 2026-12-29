@@ -8,6 +8,7 @@ import {
   MULTI_YEAR_MEMBERSHIPS,
   REPORT,
   SCHOOL_STUBS,
+  fillSignupAccount,
   mockApi,
   mockSupabaseAuth,
   pickSchool,
@@ -143,6 +144,8 @@ test("학생 선택 목록은 학생 모양이고 교사 선택 목록은 그대
   // 학생 화면을 거친 뒤에도 교사 선택 목록이 그대로인지 본다.
   await page.goto("/signup");
   await expect(column(page)).toBeVisible();
+  await fillSignupAccount(page);
+  await page.getByRole("button", { name: "다음" }).click();
   await pickSchool(page);
   await page.getByRole("button", { name: "다음" }).click();
 

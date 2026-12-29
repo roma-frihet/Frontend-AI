@@ -1,6 +1,6 @@
 "use client";
 
-// 학생 회원가입. 학교 → 학번과 이름 → 비밀번호 순으로 받는다.
+// 학생 회원가입. 아이디와 비밀번호 → 학교 → 학번과 이름 순으로 받는다.
 //
 // 가입은 두 단계다. Supabase에 계정을 만드는 것과, 우리 서버에 가입 정보를 저장하는 것은
 // 별개 요청이다. 계정만 만들어지고 끊기면 로그인했을 때 profile이 null로 내려오므로,
@@ -17,7 +17,6 @@ import { useMascot } from "@/components/student/mascot-context";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
 import { TextLink } from "@/components/text-action";
-import { Callout } from "@/components/surface";
 import {
   StudentNumberFields,
   isStudentNumberFilled,
@@ -29,27 +28,30 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import {
   MIN_PASSWORD_LENGTH,
   gradeMaxFor,
-  rememberLastSchool,
-  toStudentLoginEmail,
+  isValidLoginId,
+  loginIdToEmail,
+  normalizeLoginId,
 } from "@/lib/student-login";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
-const STEPS = ["학교", "학번과 이름", "비밀번호"] as const;
+const STEPS = ["아이디와 비밀번호", "학교", "학번과 이름"] as const;
 
-// Supabase가 가입을 거절하는 이유는 여러 가지인데, 전부 "이미 가입된 학번"으로 뭉치면
+const LOGIN_ID_TAKEN = "이미 사용 중인 아이디예요. 다른 아이디로 다시 가입해 주세요.";
+
+// Supabase가 가입을 거절하는 이유는 여러 가지인데, 전부 "이미 사용 중인 아이디"로 뭉치면
 // 학생도 선생님도 엉뚱한 곳을 고치게 된다. 실제로 설정 때문에 막힌 적이 있다.
 const signUpMessage = (code?: string): string => {
   switch (code) {
     case "user_already_exists":
     case "email_exists":
-      return "이미 가입된 학번이에요. 번호를 확인하거나 로그인해 주세요.";
+      return LOGIN_ID_TAKEN;
     case "weak_password":
       return `비밀번호가 너무 짧아요. ${MIN_PASSWORD_LENGTH}자 이상으로 다시 만들어 주세요.`;
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
       return "지금은 가입이 밀려 있어요. 잠시 뒤에 다시 눌러 주세요.";
     default:
-      // 학번·비밀번호를 고쳐도 풀리지 않는 종류다. 학생이 혼자 해결할 수 없으니 그렇게 말한다.
+      // 아이디·비밀번호를 고쳐도 풀리지 않는 종류다. 학생이 혼자 해결할 수 없으니 그렇게 말한다.
       return "지금은 가입할 수 없어요. 선생님께 말씀해 주세요.";
   }
 };
@@ -62,6 +64,7 @@ export default function StudentSignupPage() {
   const { reset: resetMascot } = useMascot();
 
   const [step, setStep] = useState(1);
+  const [loginId, setLoginId] = useState("");
   const [school, setSchool] = useState<PickedSchool | null>(null);
   const [profile, setProfile] = useState(EMPTY_PROFILE);
   const [password, setPassword] = useState("");
@@ -72,6 +75,7 @@ export default function StudentSignupPage() {
   // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생이 처음부터 시작하게 숨을 때 지운다.
   const shown = useResetOnLeave(() => {
     setStep(1);
+    setLoginId("");
     setSchool(null);
     setProfile(EMPTY_PROFILE);
     setPassword("");
@@ -81,44 +85,59 @@ export default function StudentSignupPage() {
 
   const canGoNext =
     step === 1
-      ? school != null
+      ? isValidLoginId(normalizeLoginId(loginId)) &&
+        password.length >= MIN_PASSWORD_LENGTH &&
+        passwordAgain.length > 0
       : step === 2
-        ? isStudentNumberFilled(profile)
-        : password.length >= MIN_PASSWORD_LENGTH && !submitting;
+        ? school != null
+        : isStudentNumberFilled(profile) && !submitting;
 
   const signUp = async () => {
     if (!school) return;
-    const email = toStudentLoginEmail({
-      schoolId: school.id,
-      grade: Number(profile.grade),
-      classNumber: Number(profile.classNumber),
-      seatNumber: Number(profile.seatNumber),
-    });
 
     const supabase = getSupabaseClient();
-    const { error: signUpError } = await supabase.auth.signUp({ email, password });
+    const { error: signUpError } = await supabase.auth.signUp({
+      email: loginIdToEmail(loginId),
+      password,
+    });
 
     if (signUpError) {
       // 원인 코드는 화면에 쓰지 않지만, 남겨 두지 않으면 설정 문제를 추적할 길이 없다.
       console.error("signUp 실패", signUpError.code, signUpError.message);
-      if (shown.current) setError(signUpMessage(signUpError.code));
+      if (!shown.current) return;
+      setError(signUpMessage(signUpError.code));
+      // 아이디가 겹치면 아이디를 고쳐야 하니 1단계로 돌려보낸다.
+      if (signUpError.code === "user_already_exists" || signUpError.code === "email_exists") {
+        setStep(1);
+      }
       return;
     }
 
     // 가입하면 바로 로그인된다. 앞 학생의 자료와 꾸민 모습을 남기지 않는다.
     queryClient.clear();
     resetMascot();
-    // 다음 로그인에서 미리 골라 주고, 여기서 끊겨 가입 정보 화면으로 가더라도 학교 이름을 보여 주려고 지금 기억한다.
-    rememberLastSchool(school);
 
     // 계정이 생겼으니 토큰이 붙는다. 이제 서버에 가입 정보를 저장한다.
-    await createStudentProfile({
-      schoolId: school.id,
-      grade: Number(profile.grade),
-      classNumber: Number(profile.classNumber),
-      seatNumber: Number(profile.seatNumber),
-      name: profile.name.trim(),
-    });
+    // 여기서 실패하면 계정만 남는다. 로그인하면 가입 정보 화면에서 이어서 입력한다.
+    try {
+      await createStudentProfile({
+        schoolId: school.id,
+        grade: Number(profile.grade),
+        classNumber: Number(profile.classNumber),
+        seatNumber: Number(profile.seatNumber),
+        name: profile.name.trim(),
+      });
+    } catch (caught) {
+      if (!shown.current) return;
+      const reason =
+        caught instanceof ApiError
+          ? caught.code === "SP005"
+            ? LOGIN_ID_TAKEN
+            : caught.message
+          : "가입 정보를 저장하지 못했어요.";
+      setError(`${reason} 계정은 만들어졌어요. 로그인하면 이어서 입력할 수 있어요.`);
+      return;
+    }
 
     router.replace("/");
   };
@@ -127,13 +146,13 @@ export default function StudentSignupPage() {
     event.preventDefault();
     setError(null);
 
-    if (step < 3) {
-      setStep(step + 1);
+    if (step === 1 && password !== passwordAgain) {
+      setError("비밀번호가 서로 달라요.");
       return;
     }
 
-    if (password !== passwordAgain) {
-      setError("비밀번호가 서로 달라요.");
+    if (step < 3) {
+      setStep(step + 1);
       return;
     }
 
@@ -155,40 +174,28 @@ export default function StudentSignupPage() {
   return (
     <StudentAuthShell
       title="학생 회원가입"
-      description="학교와 학번만 있으면 가입할 수 있어요."
+      description="아이디와 비밀번호를 정하고 학교와 학번을 알려 주세요."
     >
       <Stepper steps={STEPS} current={step} />
 
       <form className="grid gap-5" onSubmit={onSubmit} noValidate>
         {step === 1 ? (
-          <SchoolPicker
-            value={school}
-            onChange={(next) => {
-              setSchool(next);
-              // 중·고로 바꾸면 4학년 이상은 없는 학년이 된다.
-              if (Number(profile.grade) > gradeMaxFor(next?.kind)) {
-                setProfile({ ...profile, grade: "" });
-              }
-            }}
-          />
-        ) : null}
-
-        {step === 2 ? (
-          <StudentNumberFields
-            value={profile}
-            onChange={setProfile}
-            maxGrade={gradeMaxFor(school?.kind)}
-          />
-        ) : null}
-
-        {step === 3 ? (
           <>
-            <Callout>
-              <span className="text-sm text-muted-foreground">로그인 정보</span>
-              <b className="text-primary-deep">
-                {`${school?.name ?? ""} ${profile.grade}학년 ${profile.classNumber}반 ${profile.seatNumber}번 ${profile.name}`}
-              </b>
-            </Callout>
+            <AppField label="아이디" htmlFor="login-id">
+              <AppInput
+                id="login-id"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={20}
+                placeholder="예: kim_01"
+                value={loginId}
+                onChange={(event) => setLoginId(event.target.value)}
+              />
+              <p className="text-sm text-muted-foreground">
+                영어 소문자로 시작하고, 소문자·숫자·밑줄(_) 4~20자로 만들어 주세요.
+              </p>
+            </AppField>
             <AppField label="비밀번호" htmlFor="password">
               <AppInput
                 id="password"
@@ -210,6 +217,27 @@ export default function StudentSignupPage() {
               />
             </AppField>
           </>
+        ) : null}
+
+        {step === 2 ? (
+          <SchoolPicker
+            value={school}
+            onChange={(next) => {
+              setSchool(next);
+              // 중·고로 바꾸면 4학년 이상은 없는 학년이 된다.
+              if (Number(profile.grade) > gradeMaxFor(next?.kind)) {
+                setProfile({ ...profile, grade: "" });
+              }
+            }}
+          />
+        ) : null}
+
+        {step === 3 ? (
+          <StudentNumberFields
+            value={profile}
+            onChange={setProfile}
+            maxGrade={gradeMaxFor(school?.kind)}
+          />
         ) : null}
 
         {error ? (

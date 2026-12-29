@@ -3,7 +3,15 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { MEMBERSHIPS, REPORT, SCHOOL_STUBS, mockApi, mockSupabaseAuth, pickSchool } from "./fixtures";
+import {
+  MEMBERSHIPS,
+  REPORT,
+  SCHOOL_STUBS,
+  fillSignupAccount,
+  mockApi,
+  mockSupabaseAuth,
+  pickSchool,
+} from "./fixtures";
 
 const PROFILE = {
   profile: {
@@ -201,14 +209,13 @@ for (const how of ["로그인", "가입"] as const) {
       await submitLogin(page);
     } else {
       await page.getByRole("link", { name: "회원가입" }).click();
+      await expect(page).toHaveURL("/signup");
+      await fillSignupAccount(page);
+      await page.getByRole("button", { name: "다음" }).click();
       await pickSchool(page);
       await page.getByRole("button", { name: "다음" }).click();
       await pickNumber(page);
       await page.getByRole("textbox", { name: "이름" }).fill("김하늘");
-      await page.getByRole("button", { name: "다음" }).click();
-      // 숨은 로그인 화면에도 같은 id의 칸이 있어 보이는 칸만 고른다.
-      await page.locator("#password:visible").fill("test1234");
-      await page.locator("#password-again:visible").fill("test1234");
       await page.getByRole("button", { name: "가입하기" }).click();
       await page.waitForURL("/");
     }
