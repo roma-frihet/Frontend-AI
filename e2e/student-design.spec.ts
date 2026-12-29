@@ -563,9 +563,10 @@ for (const size of [
       await shoot(page, testInfo, "signup-3");
     });
 
-    // 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
-    test.fixme("가입 정보", async ({ page }, testInfo) => {
+    test("가입 정보", async ({ page }, testInfo) => {
       await open(page, "/signup/profile");
+      await pickSchool(page);
+      await pickNumber(page);
       await page.getByLabel("이름").fill("김하늘");
       await expectCard(page);
       await expectField(page.locator("#name"));

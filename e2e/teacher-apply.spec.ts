@@ -73,7 +73,7 @@ test("계정을 만들고 학교와 이름을 보내면 승인을 기다린다",
 test("학생 도메인 주소로는 교사 계정을 만들 수 없다", async ({ page }) => {
   const authRequests = await mockSupabaseAuth(page);
   await page.goto("/teacher/signup");
-  await page.getByLabel("이메일").fill("Kim_01@Students.Roma-Frihet.App");
+  await page.getByLabel("이메일").fill(" Kim_01@Students.Roma-Frihet.App ");
   await page.getByLabel("비밀번호", { exact: true }).fill("test1234");
   await page.getByLabel("비밀번호 확인").fill("test1234");
   await page.getByRole("button", { name: "계정 만들기" }).click();

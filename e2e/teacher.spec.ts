@@ -55,7 +55,7 @@ test("학생 계정으로는 교사 화면에 들어갈 수 없다", async ({ pa
   await mockApi(page, teacherStubs());
 
   await page.goto("/teacher/login");
-  await page.getByLabel("이메일").fill("Kim_01@Students.Roma-Frihet.App");
+  await page.getByLabel("이메일").fill(" Kim_01@Students.Roma-Frihet.App ");
   await page.getByLabel("비밀번호").fill("test1234");
   await page.getByRole("button", { name: "로그인" }).click();
 

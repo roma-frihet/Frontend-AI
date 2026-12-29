@@ -276,6 +276,8 @@ test("하단 탭이 없는 화면에서는 배경 언덕이 바닥에 닿는다"
   for (const path of ["/login", "/signup", "/signup/profile", "/password", "/lessons/2/1"]) {
     await page.goto(path);
     await expect(page.locator("main:visible")).toBeVisible();
+    // signInCookie 상태에서도 로그인으로 튕기지 않고 그 화면이 열려야 한다.
+    await expect(page).toHaveURL(path);
     expect(await groundGaps(page), path).toEqual(GROUND_WITHOUT_NAV);
   }
 

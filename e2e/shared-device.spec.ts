@@ -192,7 +192,7 @@ for (const [path, selector] of [
   });
 }
 
-test("브라우저가 알리지 않고 채운 비밀번호도 화면을 떠나면 지워진다", async ({ page }) => {
+test("브라우저가 알리지 않고 채운 아이디와 비밀번호도 화면을 떠나면 지워진다", async ({ page }) => {
   await openStudentApp(page);
   await page.goto("/login");
   await expect(field(page, "password")).toBeVisible();
@@ -200,7 +200,11 @@ test("브라우저가 알리지 않고 채운 비밀번호도 화면을 떠나�
   await field(page, "password").evaluate((input) => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "autofilled");
   });
+  await field(page, "login-id").evaluate((input) => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "autofilled_id");
+  });
   await expect(field(page, "password")).toHaveValue("autofilled");
+  await expect(field(page, "login-id")).toHaveValue("autofilled_id");
 
   await link(page, "회원가입").click();
   await expect(page).toHaveURL("/signup");
@@ -394,13 +398,14 @@ for (const how of ["로그인", "가입"] as const) {
   });
 }
 
-// 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
-test.fixme("이름을 적다 떠나면 다음 학생의 가입 정보 화면에 앞 학생의 이름과 아이디가 없다", async ({ page }) => {
+test("이름을 적다 떠나면 다음 학생의 가입 정보 화면에 앞 학생의 이름과 아이디가 없다", async ({ page }) => {
   await openStudentApp(page, { [ME]: { profile: null } });
   await page.goto("/signup");
   await openLogin(page);
   await submitStudentLogin(page);
   await expect(page).toHaveURL("/signup/profile");
+  await pickSchool(page);
+  await pickNumber(page);
   await field(page, "name").fill("김하늘");
   await expect(main(page)).toContainText("kim_01");
 
@@ -412,6 +417,8 @@ test.fixme("이름을 적다 떠나면 다음 학생의 가입 정보 화면에 
   await expect(main(page)).toContainText("lee_02");
   await expect(main(page)).not.toContainText("kim_01");
   await expect(field(page, "name")).toHaveValue("");
+  await expect(field(page, "grade")).toHaveText(/^학년/);
+  await expect(page.getByRole("searchbox", { name: "학교 검색" })).toHaveValue("");
 });
 
 // --- 교사 ---
@@ -601,8 +608,7 @@ test("학생 가입을 떠난 뒤 온 실패는 다음 사람에게 보이지 �
   await expect(page.getByText("이미 사용 중인 아이디예요.", { exact: false })).toHaveCount(0);
 });
 
-// 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
-test.fixme("이름 저장 화면을 떠난 뒤 온 실패는 다음 학생에게 보이지 않는다", async ({ page }) => {
+test("이름 저장 화면을 떠난 뒤 온 실패는 다음 학생에게 보이지 않는다", async ({ page }) => {
   await openStudentApp(page, { [ME]: { profile: null } });
   const failed = "저장하지 못한 학번이에요.";
   await page.route("**/api/v1/student-profiles", (route) =>
@@ -616,6 +622,8 @@ test.fixme("이름 저장 화면을 떠난 뒤 온 실패는 다음 학생에게
   await openLogin(page);
   await submitStudentLogin(page);
   await expect(page).toHaveURL("/signup/profile");
+  await pickSchool(page);
+  await pickNumber(page);
   await field(page, "name").fill("김하늘");
   await answerAfterLeaving(
     page,

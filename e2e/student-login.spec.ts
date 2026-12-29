@@ -48,8 +48,7 @@ test("아이디로 로그인하면 소문자 이메일로 바뀌어 나가고 �
   expect((login?.body as { email: string }).email).toBe("kim_01@students.roma-frihet.app");
 });
 
-// 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
-test.fixme("가입 정보가 없으면 가입 정보 화면으로 보낸다", async ({ page }) => {
+test("가입 정보가 없으면 가입 정보 화면으로 보낸다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
     ...SCHOOL_STUBS,
@@ -252,16 +251,21 @@ for (const [code, detail] of [
   });
 }
 
-// 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
-test.fixme("저장하고 시작하기를 누르면 계정의 학번으로 가입 정보를 저장하고 홈으로 간다", async ({ page }) => {
+test("가입 정보 화면에서 학교, 학번, 이름을 적어 저장하고 홈으로 간다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, PROFILE_STUBS);
   await signInCookie(page);
   const writes = collectWrites(page);
   await page.goto("/signup/profile");
 
-  await page.getByLabel("이름").fill("김하늘");
-  await page.getByRole("button", { name: "저장하고 시작하기" }).click();
+  // 계정의 아이디가 보이고, 학교와 학번은 직접 받는다.
+  await expect(page.getByText("kim_01")).toBeVisible();
+  const submit = page.getByRole("button", { name: "저장하고 시작하기" });
+  await expect(submit).toBeDisabled();
+  await pickSchool(page);
+  await pickNumbers(page);
+  await page.getByLabel("이름").fill(" 김하늘 ");
+  await submit.click();
   await expect(page).toHaveURL("/");
 
   expect(writes).toEqual([
@@ -271,6 +275,38 @@ test.fixme("저장하고 시작하기를 누르면 계정의 학번으로 가입
       body: { schoolId: 1, grade: 3, classNumber: 5, seatNumber: 12, name: "김하늘" },
     },
   ]);
+});
+
+test("가입 정보 저장이 거절되면 안내하고 화면에 머문다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, PROFILE_STUBS);
+  await signInCookie(page);
+  await page.route("**/api/v1/student-profiles", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 404,
+          contentType: "application/json",
+          body: JSON.stringify({ status: 404, code: "SC002", title: "NOT_FOUND", detail: "학교를 찾을 수 없어요." }),
+        })
+      : route.fallback(),
+  );
+  await page.goto("/signup/profile");
+
+  await pickSchool(page);
+  await pickNumbers(page);
+  await page.getByLabel("이름").fill("김하늘");
+  await page.getByRole("button", { name: "저장하고 시작하기" }).click();
+
+  await expect(page.getByText("학교를 찾을 수 없어요.")).toBeVisible();
+  await expect(page).toHaveURL(/\/signup\/profile$/);
+});
+
+test("로그인하지 않았거나 학생 계정이 아니면 가입 정보 화면에서 로그인으로 보낸다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, PROFILE_STUBS);
+  await page.goto("/signup/profile");
+
+  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("비밀번호 바꾸고 시작하기를 누르면 새 비밀번호를 저장하고 홈으로 간다", async ({ page }) => {

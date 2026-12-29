@@ -18,7 +18,7 @@ import { TextLink } from "@/components/text-action";
 import { findMyStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { loginIdToEmail, normalizeLoginId } from "@/lib/student-login";
+import { loginIdToEmail } from "@/lib/student-login";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 export default function StudentLoginPage() {
@@ -46,7 +46,7 @@ export default function StudentLoginPage() {
 
     try {
       // 형식이 틀린 아이디도 그대로 보내 Supabase가 거절하게 둔다.
-      const email = loginIdToEmail(normalizeLoginId(loginId));
+      const email = loginIdToEmail(loginId);
 
       const { error: signInError } = await getSupabaseClient().auth.signInWithPassword({
         email,
