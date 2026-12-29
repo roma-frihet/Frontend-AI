@@ -1,21 +1,11 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { MEMBERSHIPS, MULTI_YEAR_MEMBERSHIPS, REPORT, SCHOOL_STUBS, pickSchool, mockApi, mockSupabaseAuth, signInCookie } from "./fixtures";
+import { MEMBERSHIPS, MULTI_YEAR_MEMBERSHIPS, REPORT, SCHOOL_STUBS, fillStudentLogin, mockApi, mockSupabaseAuth, signInCookie } from "./fixtures";
 
 // 로그인 화면을 거쳐 세션을 만든 뒤 홈으로 간다. 세션은 브라우저 쿠키에 남는다.
 const signIn = async (page: Page) => {
   await page.goto("/login");
-  await pickSchool(page);
-  for (const [id, label] of [
-    ["grade", "3학년"],
-    ["class", "5반"],
-    ["seat", "12번"],
-  ]) {
-    await page.locator(`#${id}`).click();
-    await page.getByRole("option", { name: label, exact: true }).click();
-  }
-  await page.getByLabel("비밀번호").fill("test1234");
-  await page.getByRole("button", { name: "로그인" }).click();
+  await fillStudentLogin(page);
 };
 
 // 로그인한 뒤 수업 탭으로 간다.

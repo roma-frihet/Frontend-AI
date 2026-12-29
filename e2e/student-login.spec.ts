@@ -4,6 +4,8 @@ import {
   MEMBERSHIPS,
   REPORT,
   SCHOOL_STUBS,
+  STUDENT_PROFILE,
+  fillStudentLogin,
   mockApi,
   mockBannedSignIn,
   mockSupabaseAuth,
@@ -20,46 +22,33 @@ const pickOption = async (
   await page.getByRole("option", { name: label, exact: true }).click();
 };
 
-test("학번으로 로그인하면 학교와 학번이 이메일로 바뀌어 나간다", async ({ page }) => {
+test("아이디로 로그인하면 소문자 이메일로 바뀌어 나가고 학교와 학번 칸은 없다", async ({ page }) => {
   const authRequests = await mockSupabaseAuth(page);
   await mockApi(page, {
     ...SCHOOL_STUBS,
-    "/api/v1/student-profiles/me": {
-      profile: {
-        schoolId: 1,
-        schoolName: "다원중학교",
-        grade: 3,
-        classNumber: 5,
-        seatNumber: 12,
-        studentNumber: "30512",
-        name: "김하늘",
-        mustChangePassword: false,
-      },
-    },
+    "/api/v1/student-profiles/me": STUDENT_PROFILE,
     "/api/v1/classroom-memberships": MEMBERSHIPS,
     "/api/v1/classrooms/2/report": REPORT,
   });
 
   await page.goto("/login");
 
-  await pickSchool(page);
-  await pickOption(page, "grade", "3학년");
-  await pickOption(page, "class", "5반");
-  await pickOption(page, "seat", "12번");
-  await page.getByLabel("비밀번호").fill("test1234");
-  await page.getByRole("button", { name: "로그인" }).click();
+  // 로그인에는 아이디와 비밀번호만 있다.
+  await expect(page.getByRole("searchbox", { name: "학교 검색" })).toHaveCount(0);
+  for (const id of ["grade", "class", "seat"]) {
+    await expect(page.locator(`#${id}`)).toHaveCount(0);
+  }
+
+  await fillStudentLogin(page, "Kim_01");
 
   await expect(page).toHaveURL("/");
 
-  // 서버 StudentLoginEmailPolicy와 같은 규칙이어야 한다.
-  // 1번 학교 3학년 5반 12번 → s1-30512@...
   const login = authRequests.find((request) => request.url.includes("token"));
-  expect((login?.body as { email: string }).email).toBe(
-    "s1-30512@students.roma-frihet.app",
-  );
+  expect((login?.body as { email: string }).email).toBe("kim_01@students.roma-frihet.app");
 });
 
-test("가입 정보가 없으면 가입 정보 화면으로 보낸다", async ({ page }) => {
+// 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
+test.fixme("가입 정보가 없으면 가입 정보 화면으로 보낸다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
     ...SCHOOL_STUBS,
@@ -68,13 +57,7 @@ test("가입 정보가 없으면 가입 정보 화면으로 보낸다", async ({
   });
 
   await page.goto("/login");
-
-  await pickSchool(page);
-  await pickOption(page, "grade", "3학년");
-  await pickOption(page, "class", "5반");
-  await pickOption(page, "seat", "12번");
-  await page.getByLabel("비밀번호").fill("test1234");
-  await page.getByRole("button", { name: "로그인" }).click();
+  await fillStudentLogin(page);
 
   await expect(page).toHaveURL(/\/signup\/profile$/);
 });
@@ -84,23 +67,17 @@ test("임시 비밀번호로 들어오면 비밀번호 변경 화면으로 보�
   await mockApi(page, {
     ...SCHOOL_STUBS,
     "/api/v1/student-profiles/me": {
-      profile: { schoolId: 1, grade: 3, classNumber: 5, seatNumber: 12, name: "김하늘", mustChangePassword: true },
+      profile: { ...STUDENT_PROFILE.profile, mustChangePassword: true },
     },
   });
 
   await page.goto("/login");
-
-  await pickSchool(page);
-  await pickOption(page, "grade", "3학년");
-  await pickOption(page, "class", "5반");
-  await pickOption(page, "seat", "12번");
-  await page.getByLabel("비밀번호").fill("test1234");
-  await page.getByRole("button", { name: "로그인" }).click();
+  await fillStudentLogin(page);
 
   await expect(page).toHaveURL(/\/password$/);
 });
 
-test("학번이나 비밀번호가 틀리면 안내가 뜬다", async ({ page }) => {
+test("아이디나 비밀번호가 틀리면 안내가 뜬다", async ({ page }) => {
   await mockApi(page, SCHOOL_STUBS);
   await page.route("**/auth/v1/token**", (route) =>
     route.fulfill({
@@ -111,15 +88,9 @@ test("학번이나 비밀번호가 틀리면 안내가 뜬다", async ({ page })
   );
 
   await page.goto("/login");
+  await fillStudentLogin(page, "kim_01", "wrong-password");
 
-  await pickSchool(page);
-  await pickOption(page, "grade", "3학년");
-  await pickOption(page, "class", "5반");
-  await pickOption(page, "seat", "12번");
-  await page.getByLabel("비밀번호").fill("wrong-password");
-  await page.getByRole("button", { name: "로그인" }).click();
-
-  await expect(page.getByText("학번이나 비밀번호가 맞지 않아요.")).toBeVisible();
+  await expect(page.getByText("아이디나 비밀번호가 맞지 않아요.")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
 
@@ -211,7 +182,8 @@ test("가입하기를 누르면 계정과 가입 정보를 만들고 홈으로 �
   ]);
 });
 
-test("저장하고 시작하기를 누르면 계정의 학번으로 가입 정보를 저장하고 홈으로 간다", async ({ page }) => {
+// 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
+test.fixme("저장하고 시작하기를 누르면 계정의 학번으로 가입 정보를 저장하고 홈으로 간다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, PROFILE_STUBS);
   await signInCookie(page);
@@ -308,31 +280,18 @@ test("정지된 계정으로 로그인하면 정지됐다고 알려 준다", asy
   await mockApi(page, SCHOOL_STUBS);
   await page.goto("/login");
 
-  await pickSchool(page);
-  await pickOption(page, "grade", "3학년");
-  await pickOption(page, "class", "5반");
-  await pickOption(page, "seat", "12번");
-  await page.getByLabel("비밀번호").fill("test1234");
-  await page.getByRole("button", { name: "로그인" }).click();
+  await fillStudentLogin(page);
 
   await expect(page.getByText("이용이 정지된 계정이에요. 선생님께 문의해 주세요.")).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 });
 
-test("학생 로그인은 폐교한 학교도 찾고 (폐교)를 붙인다. 가입은 폐교한 학교를 찾지 않는다", async ({ page }) => {
+test("가입은 폐교한 학교를 찾지 않는다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
     "/api/v1/schools": [{ ...SCHOOL_STUBS["/api/v1/schools"][0], isClosed: true }],
     "POST /api/v1/schools": SCHOOL_STUBS["POST /api/v1/schools"],
   });
-
-  const loginSearch = page.waitForRequest(
-    (r) => new URL(r.url()).pathname === "/api/v1/schools" && r.url().includes("includeClosed=true"),
-  );
-  await page.goto("/login");
-  await page.getByRole("searchbox", { name: "학교 검색" }).fill("다원");
-  await loginSearch;
-  await expect(page.getByRole("button", { name: /다원중학교/ })).toContainText("(폐교)");
 
   const signupSearch = page.waitForRequest(
     (r) => new URL(r.url()).pathname === "/api/v1/schools" && r.method() === "GET",

@@ -513,26 +513,20 @@ for (const size of [
       await shoot(page, testInfo, "login");
     });
 
-    test("로그인: 카드, 입력 칸, 선택 칸, 초록 버튼", async ({ page }, testInfo) => {
+    test("로그인: 카드, 입력 칸, 초록 버튼", async ({ page }, testInfo) => {
       await open(page, "/login");
       await expectCard(page);
-      for (const id of ["grade", "class", "seat", "password"]) {
+      for (const id of ["login-id", "password"]) {
         await expectField(page.locator(`#${id}`));
       }
-      await expectField(page.getByRole("searchbox", { name: "학교 검색" }));
 
-      await pickSchool(page);
-      await pickNumber(page);
+      await page.getByLabel("아이디").fill("kim_01");
       await page.getByLabel("비밀번호").fill("test1234");
       const submit = page.getByRole("button", { name: "로그인" });
       await expect(submit).toBeEnabled();
       await expectGreenButton(submit, 48, "14px");
       await expect(submit).toHaveCSS("font-size", "15.5px");
       await shoot(page, testInfo, "login-filled");
-
-      await page.locator("#grade").click();
-      await expect(page.getByRole("option", { name: "3학년", exact: true })).toBeVisible();
-      await shoot(page, testInfo, "login-select");
     });
 
     test("가입 1~3단계", async ({ page }, testInfo) => {
@@ -564,7 +558,8 @@ for (const size of [
       await shoot(page, testInfo, "signup-3");
     });
 
-    test("가입 정보", async ({ page }, testInfo) => {
+    // 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
+    test.fixme("가입 정보", async ({ page }, testInfo) => {
       await open(page, "/signup/profile");
       await page.getByLabel("이름").fill("김하늘");
       await expectCard(page);

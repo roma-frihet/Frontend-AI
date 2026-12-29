@@ -10,6 +10,7 @@ import {
   SCHOOL_STUBS,
   mockApi,
   mockSupabaseAuth,
+  pickSchool,
   signInAsTeacher,
   signInCookie,
   teacherStubs,
@@ -72,7 +73,7 @@ test("기기가 다크여도 학생 화면은 라이트이고 테마 버튼이 �
 
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await expect(column(page)).toHaveCSS("background-color", "rgb(251, 247, 238)");
-  await expect(page.getByRole("searchbox", { name: "학교 검색" })).toHaveCSS(
+  await expect(page.getByLabel("아이디")).toHaveCSS(
     "background-color",
     "rgb(255, 253, 249)",
   );
@@ -140,8 +141,10 @@ test("학생 선택 목록은 학생 모양이고 교사 선택 목록은 그대
   await signInAsTeacher(page);
 
   // 학생 화면을 거친 뒤에도 교사 선택 목록이 그대로인지 본다.
-  await page.goto("/login");
+  await page.goto("/signup");
   await expect(column(page)).toBeVisible();
+  await pickSchool(page);
+  await page.getByRole("button", { name: "다음" }).click();
 
   const popup = page.locator("[data-slot=select-content]:visible");
   await page.locator("#grade").click();

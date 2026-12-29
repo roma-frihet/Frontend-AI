@@ -9,6 +9,7 @@ const PROFILE = {
   profile: {
     schoolId: 1,
     schoolName: "다원중학교",
+    loginId: "kim_01",
     grade: 3,
     classNumber: 5,
     seatNumber: 12,
@@ -30,9 +31,10 @@ const pickNumber = async (page: Page) => {
   }
 };
 
-/** 학교를 뺀 나머지를 채우고 로그인한다. 다시 로그인할 때는 지난번 학교가 이미 골라져 있다. */
+/** 아이디와 비밀번호를 채우고 로그인한다. */
 const submitLogin = async (page: Page) => {
-  await pickNumber(page);
+  // 숨은 화면에 같은 이름의 칸이 남을 수 있어 보이는 칸만 찾는다.
+  await page.locator("#login-id:visible").fill("kim_01");
   // 숨은 마이페이지의 비밀번호 카드와 이름이 겹치지 않게 입력 칸만 찾는다.
   await page.getByRole("textbox", { name: "비밀번호" }).fill("test1234");
   await page.getByRole("button", { name: "로그인" }).click();
@@ -41,8 +43,6 @@ const submitLogin = async (page: Page) => {
 
 const signIn = async (page: Page) => {
   await page.goto("/login");
-  // 로그인 화면의 학교는 드롭다운이 아니라 학교 검색으로 고른다.
-  await pickSchool(page);
   await submitLogin(page);
 };
 

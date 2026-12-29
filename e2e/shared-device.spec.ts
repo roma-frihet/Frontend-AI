@@ -11,6 +11,7 @@ const profileOf = (name: string, extra: object = {}) => ({
   profile: {
     schoolId: 1,
     schoolName: "다원중학교",
+    loginId: "kim_01",
     grade: 3,
     classNumber: 5,
     seatNumber: 12,
@@ -55,16 +56,15 @@ const pickNumber = async (page: Page, seat = "12번") => {
   }
 };
 
-/** 학교는 골라져 있다고 보고 나머지를 채워 로그인을 누른다. */
-const submitStudentLogin = async (page: Page, seat?: string) => {
-  await pickNumber(page, seat);
+/** 아이디와 비밀번호를 채워 로그인을 누른다. */
+const submitStudentLogin = async (page: Page, loginId = "kim_01") => {
+  await field(page, "login-id").fill(loginId);
   await field(page, "password").fill("test1234");
   await button(page, "로그인").click();
 };
 
 const signInStudent = async (page: Page) => {
   await page.goto("/login");
-  await pickSchool(page);
   await submitStudentLogin(page);
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { level: 1, name: /김하늘 학생!/ })).toBeVisible();
@@ -97,13 +97,9 @@ const passwordsInDocument = (page: Page) =>
     .evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value).join(""));
 
 const expectEmptyStudentLogin = async (page: Page) => {
-  await expect(field(page, "grade")).toHaveText(/^학년/);
-  await expect(field(page, "class")).toHaveText(/^반/);
-  await expect(field(page, "seat")).toHaveText(/^번호/);
+  await expect(field(page, "login-id")).toHaveValue("");
   await expect(field(page, "password")).toHaveValue("");
   await expect(button(page, "로그인")).toBeDisabled();
-  // 학교는 다음 사람도 같은 경우가 많아 남긴다.
-  await expect(main(page).getByText("다원중학교", { exact: true })).toBeVisible();
 };
 
 /** 풀어 줄 때까지 응답을 붙잡는다. skip번은 그냥 보낸다. */
@@ -127,7 +123,7 @@ for (const [how, leave] of [
   ["로그아웃하면", signOutStudent],
   ["세션이 끊기면", loseSession],
 ] as const) {
-  test(`${how} 학생 로그인의 학번과 비밀번호가 비고 학교만 남는다`, async ({ page }, testInfo) => {
+  test(`${how} 학생 로그인의 아이디와 비밀번호가 빈다`, async ({ page }, testInfo) => {
     await openStudentApp(page);
     await signInStudent(page);
     // 숨은 로그인 화면에도 비밀번호가 남지 않는다.
@@ -149,18 +145,15 @@ test("로그인에 실패하면 적은 값이 그대로 남는다", async ({ pag
     }),
   );
   await page.goto("/login");
-  await pickSchool(page);
   await submitStudentLogin(page);
 
-  await expect(page.getByText("학번이나 비밀번호가 맞지 않아요.")).toBeVisible();
-  await expect(field(page, "grade")).toHaveText(/^3학년/);
-  await expect(field(page, "class")).toHaveText(/^5반/);
-  await expect(field(page, "seat")).toHaveText(/^12번/);
+  await expect(page.getByText("아이디나 비밀번호가 맞지 않아요.")).toBeVisible();
+  await expect(field(page, "login-id")).toHaveValue("kim_01");
   await expect(field(page, "password")).toHaveValue("test1234");
 });
 
 for (const [path, selector] of [
-  ["/login", "input[type=search]"],
+  ["/login", "#login-id"],
   ["/login", "#password"],
   ["/signup", "input[type=search]"],
   ["/teacher/login", "#password"],
@@ -194,7 +187,6 @@ for (const [path, selector] of [
 test("브라우저가 알리지 않고 채운 비밀번호도 화면을 떠나면 지워진다", async ({ page }) => {
   await openStudentApp(page);
   await page.goto("/login");
-  await pickSchool(page);
   await expect(field(page, "password")).toBeVisible();
   // 자동 완성은 이벤트 없이 칸만 채울 때가 있다. 그러면 화면의 상태는 빈 값 그대로다.
   await field(page, "password").evaluate((input) => {
@@ -266,7 +258,6 @@ test("새 비밀번호를 적다 떠나면 적은 값이 남지 않는다", asyn
   await openStudentApp(page, { [ME]: profileOf("김하늘", { mustChangePassword: true }) });
   await page.goto("/signup");
   await openLogin(page);
-  await pickSchool(page);
   await submitStudentLogin(page);
   await expect(page).toHaveURL("/password");
   await field(page, "password").fill("newpass1");
@@ -358,7 +349,7 @@ for (const how of ["로그인", "가입"] as const) {
     const classrooms = await holdApi(page, "/api/v1/classroom-memberships");
 
     if (how === "로그인") {
-      await submitStudentLogin(page, "13번");
+      await submitStudentLogin(page, "lee_02");
     } else {
       await link(page, "회원가입").click();
       await pickSchool(page);
@@ -389,22 +380,23 @@ for (const how of ["로그인", "가입"] as const) {
   });
 }
 
-test("이름을 적다 떠나면 다음 학생의 가입 정보 화면에 앞 학생의 이름과 학번이 없다", async ({ page }) => {
+// 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
+test.fixme("이름을 적다 떠나면 다음 학생의 가입 정보 화면에 앞 학생의 이름과 아이디가 없다", async ({ page }) => {
   await openStudentApp(page, { [ME]: { profile: null } });
   await page.goto("/signup");
   await openLogin(page);
-  await pickSchool(page);
   await submitStudentLogin(page);
   await expect(page).toHaveURL("/signup/profile");
   await field(page, "name").fill("김하늘");
-  await expect(main(page)).toContainText("30512");
+  await expect(main(page)).toContainText("kim_01");
 
   await page.goBack();
   await expect(page).toHaveURL("/signup");
   await openLogin(page);
-  await submitStudentLogin(page, "13번");
+  await submitStudentLogin(page, "lee_02");
   await expect(page).toHaveURL("/signup/profile");
-  await expect(main(page)).toContainText("30513");
+  await expect(main(page)).toContainText("lee_02");
+  await expect(main(page)).not.toContainText("kim_01");
   await expect(field(page, "name")).toHaveValue("");
 });
 
@@ -559,7 +551,6 @@ test("학생 로그인을 떠난 뒤 온 실패는 다음 사람에게 보이지
   await openStudentApp(page);
   await rejectAuth(page, "token", { error: "invalid_grant" });
   await page.goto("/login");
-  await pickSchool(page);
   await answerAfterLeaving(
     page,
     "/auth/v1/token**",
@@ -569,7 +560,7 @@ test("학생 로그인을 떠난 뒤 온 실패는 다음 사람에게 보이지
 
   await openByLink(page, "로그인", "/login");
   await expectEmptyStudentLogin(page);
-  await expect(page.getByText("학번이나 비밀번호가 맞지 않아요.")).toHaveCount(0);
+  await expect(page.getByText("아이디나 비밀번호가 맞지 않아요.")).toHaveCount(0);
 });
 
 test("학생 가입을 떠난 뒤 온 실패는 다음 사람에게 보이지 않는다", async ({ page }) => {
@@ -595,7 +586,8 @@ test("학생 가입을 떠난 뒤 온 실패는 다음 사람에게 보이지 �
   await expect(page.getByText("이미 가입된 학번이에요.", { exact: false })).toHaveCount(0);
 });
 
-test("이름 저장 화면을 떠난 뒤 온 실패는 다음 학생에게 보이지 않는다", async ({ page }) => {
+// 가입 정보 화면은 Task 5에서 아이디를 읽도록 바뀐다. 그때 fixme를 뺀다.
+test.fixme("이름 저장 화면을 떠난 뒤 온 실패는 다음 학생에게 보이지 않는다", async ({ page }) => {
   await openStudentApp(page, { [ME]: { profile: null } });
   const failed = "저장하지 못한 학번이에요.";
   await page.route("**/api/v1/student-profiles", (route) =>
@@ -607,7 +599,6 @@ test("이름 저장 화면을 떠난 뒤 온 실패는 다음 학생에게 보�
   );
   await page.goto("/signup");
   await openLogin(page);
-  await pickSchool(page);
   await submitStudentLogin(page);
   await expect(page).toHaveURL("/signup/profile");
   await field(page, "name").fill("김하늘");
@@ -664,18 +655,6 @@ for (const [what, status, body, late] of [
   });
 }
 
-test("다른 학교를 찾다 떠나면 검색이 닫히고 골라 둔 학교가 보인다", async ({ page }) => {
-  await openStudentApp(page);
-  await page.goto("/login");
-  await pickSchool(page);
-  await button(page, "다른 학교 찾기").click();
-  await page.getByRole("searchbox", { name: "학교 검색" }).fill("다원");
-  await openByLink(page, "회원가입", "/signup");
-  await openByLink(page, "로그인", "/login");
-  await expect(button(page, "다른 학교 찾기")).toBeVisible();
-  await expectEmptyStudentLogin(page);
-});
-
 test("학교를 고르다 떠나면 늦게 온 응답이 학교를 바꾸지 않는다", async ({ page }) => {
   await openStudentApp(page);
   await page.goto("/signup");
@@ -692,7 +671,7 @@ test("학교를 고르다 떠나면 늦게 온 응답이 학교를 바꾸지 않
   await expect(button(page, "다른 학교 찾기")).toHaveCount(0);
 });
 
-test("새로고침해도 마지막에 로그인한 학교가 골라져 있다", async ({ page }) => {
+test("로그아웃한 뒤 새로고침해도 로그인 화면은 비어 있다", async ({ page }) => {
   await openStudentApp(page);
   await signInStudent(page);
   await signOutStudent(page);

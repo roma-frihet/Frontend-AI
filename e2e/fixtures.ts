@@ -85,7 +85,7 @@ export const signInCookie = (page: Page) =>
       user: {
         id: "test-user",
         aud: "authenticated",
-        email: "s1-30512@students.roma-frihet.app",
+        email: "kim_01@students.roma-frihet.app",
         app_metadata: {},
       },
     };
@@ -154,6 +154,28 @@ export const SCHOOL_STUBS = {
 export const pickSchool = async (page: Page, name = "다원") => {
   await page.getByRole("searchbox", { name: "학교 검색" }).fill(name);
   await page.getByRole("button", { name: /다원중학교/ }).click();
+};
+
+/** 가입을 마친 학생의 내 가입 정보 응답. */
+export const STUDENT_PROFILE = {
+  profile: {
+    schoolId: 1,
+    schoolName: "다원중학교",
+    loginId: "kim_01",
+    grade: 3,
+    classNumber: 5,
+    seatNumber: 12,
+    studentNumber: "30512",
+    name: "김하늘",
+    mustChangePassword: false,
+  },
+};
+
+/** 학생 로그인 화면에 아이디와 비밀번호를 적고 로그인을 누른다. */
+export const fillStudentLogin = async (page: Page, loginId = "kim_01", password = "test1234") => {
+  await page.getByLabel("아이디").fill(loginId);
+  await page.getByLabel("비밀번호").fill(password);
+  await page.getByRole("button", { name: "로그인" }).click();
 };
 
 export const MEMBERSHIPS = [
