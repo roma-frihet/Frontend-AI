@@ -89,6 +89,7 @@ export function useHomeReports(
         lessonNumber: lesson.lessonNumber,
         title: lesson.title,
         phase: lesson.phase,
+        nextIndex: lesson.nextIndex,
       },
     ];
   });
@@ -101,6 +102,8 @@ export function useHomeReports(
     openLessons,
     openProblem: problemOf(opened),
     recentReport: first?.data,
+    /** 가장 최근 학년도의 반 리포트. 새로 공개된 결과를 찾을 때 쓴다. */
+    latestReports: latest.flatMap(({ membership, data }) => (data ? [{ membership, data }] : [])),
     recentProblem: problemOf(first ? [first] : []),
   };
 }

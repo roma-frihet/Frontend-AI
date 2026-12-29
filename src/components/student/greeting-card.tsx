@@ -11,10 +11,7 @@ export function GreetingCard() {
   const name = useFindMyStudentProfile().data?.data.profile?.name;
 
   return (
-    <StudentCard
-      pad="lg"
-      className="relative mt-3 flex items-center justify-between overflow-visible"
-    >
+    <StudentCard className="relative mt-3 flex items-center justify-between overflow-visible">
       <div
         data-testid="greeting-bubble"
         className="st-text-11 absolute -top-3.5 right-18 flex items-center gap-1 rounded-full border border-st-bubble-line bg-white px-3 py-1 font-bold whitespace-nowrap text-st-bubble shadow-xs"
@@ -28,13 +25,11 @@ export function GreetingCard() {
       </div>
 
       <div className="z-10 pr-2">
-        {/* 이름을 받기 전에도 두 줄이라 아래 카드가 밀리지 않는다. */}
-        <h1 className="st-text-19 leading-st-title font-extrabold tracking-tight text-st-ink">
-          다시 만나서 반가워요,
-          <br />
-          {name ? `${name} ` : ""}학생! <span className="inline-block">👋</span>
+        {/* 홈에서 열린 문제가 첫 화면에 들어오도록 인사는 한 줄로 줄였다. */}
+        <h1 className="st-text-17 leading-st-title font-extrabold tracking-tight text-st-ink">
+          반가워요, {name ? `${name} ` : ""}학생! <span className="inline-block">👋</span>
         </h1>
-        <div className="mt-2.5 inline-flex items-center gap-1 rounded-full border border-st-butter-line bg-st-butter px-2.5 py-1">
+        <div className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-st-butter-line bg-st-butter px-2.5 py-1">
           <span className="st-text-13" aria-hidden>
             🌱
           </span>
@@ -42,7 +37,7 @@ export function GreetingCard() {
         </div>
       </div>
 
-      <div className="relative -mr-1 -mb-3 flex h-24 w-26 shrink-0 items-end justify-center">
+      <div className="relative -mr-1 -mb-2 flex h-16 w-18 shrink-0 items-end justify-center">
         <Mascot wave className="size-full" />
       </div>
     </StudentCard>
