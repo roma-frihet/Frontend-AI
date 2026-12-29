@@ -41,6 +41,29 @@ const pad2 = (value: number) => String(value).padStart(2, "0");
 const inRange = (value: number, min: number, max: number) =>
   Number.isInteger(value) && value >= min && value <= max;
 
+// 학생 아이디: 소문자로 시작하는 소문자·숫자·밑줄 4~20자. 서버의 아이디 규칙과 같아야 한다.
+export const LOGIN_ID_PATTERN = /^[a-z][a-z0-9_]{3,19}$/;
+
+/** 입력한 아이디를 공백을 걷어내고 소문자로 맞춘다. */
+export const normalizeLoginId = (raw: string): string => raw.trim().toLowerCase();
+
+export const isValidLoginId = (id: string): boolean => LOGIN_ID_PATTERN.test(id);
+
+/** 아이디를 Supabase 로그인용 이메일로 바꾼다. */
+export const loginIdToEmail = (id: string): string =>
+  `${normalizeLoginId(id)}@${loginEmailDomain().toLowerCase()}`;
+
+/** 학생 도메인 이메일인지 본다. 대소문자는 가리지 않는다. */
+export const isStudentLoginEmail = (email: string): boolean =>
+  email.trim().toLowerCase().endsWith(`@${loginEmailDomain().toLowerCase()}`);
+
+/** 학생 도메인 이메일에서 아이디를 꺼낸다. 학생 이메일이 아니면 null이다. */
+export const loginIdFromEmail = (email: string): string | null => {
+  if (!isStudentLoginEmail(email)) return null;
+  const id = email.trim().toLowerCase().split("@")[0];
+  return id ? id : null;
+};
+
 /** 학번이 서버가 받아 주는 범위 안인지 확인한다. */
 export const isValidStudentNumber = ({
   schoolId,

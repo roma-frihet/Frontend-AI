@@ -50,18 +50,19 @@ test("교사로 로그인하면 학급 관리로 간다", async ({ page }) => {
 });
 
 test("학생 계정으로는 교사 화면에 들어갈 수 없다", async ({ page }) => {
-  // role 없이 학번 주소로 로그인시킨다 = 학생 계정. 이메일 계정이면 교사 신청자로 본다.
-  await mockSupabaseAuth(page);
+  // 학생 도메인 주소는 대소문자와 상관없이 Supabase에 보내기 전에 막는다.
+  const authRequests = await mockSupabaseAuth(page);
   await mockApi(page, teacherStubs());
 
   await page.goto("/teacher/login");
-  await page.getByLabel("이메일").fill("s1-30512@students.roma-frihet.app");
+  await page.getByLabel("이메일").fill("Kim_01@Students.Roma-Frihet.App");
   await page.getByLabel("비밀번호").fill("test1234");
   await page.getByRole("button", { name: "로그인" }).click();
 
   await expect(
     page.getByText("교사 계정이 아니에요. 학생이라면 학생 로그인을 이용해 주세요."),
   ).toBeVisible();
+  expect(authRequests).toHaveLength(0);
   await expect(page).toHaveURL(/\/teacher\/login$/);
 });
 

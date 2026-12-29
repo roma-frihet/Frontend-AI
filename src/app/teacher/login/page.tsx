@@ -4,7 +4,7 @@
 //
 // 로그인 자체는 Supabase Auth가 한다. 들어간 뒤 갈 곳은 토큰의 app_metadata.role로 갈린다.
 //   admin → 관리자 화면, teacher → 교사 화면, 없음 → 교사 가입 신청 상태
-// 학생 계정(학번 주소)은 교사 신청도 할 수 없으므로 여기서 돌려보낸다.
+// 학생 계정(학생 도메인 주소)은 교사 신청도 할 수 없으므로 여기서 돌려보낸다.
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -14,7 +14,7 @@ import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { TextLink } from "@/components/text-action";
-import { parseStudentLoginEmail } from "@/lib/student-login";
+import { isStudentLoginEmail } from "@/lib/student-login";
 import { getSupabaseClient, homeForRole, sessionRole } from "@/lib/supabase/client";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
@@ -37,6 +37,13 @@ export default function TeacherLoginPage() {
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
+
+    // 학생 도메인 주소는 Supabase에 보내기 전에 막는다.
+    if (isStudentLoginEmail(email)) {
+      setError("교사 계정이 아니에요. 학생이라면 학생 로그인을 이용해 주세요.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -58,13 +65,6 @@ export default function TeacherLoginPage() {
       }
 
       const role = sessionRole(data.session);
-
-      // 학생 계정으로 교사 화면에 들어오면 서버가 전부 막는다. 여기서 먼저 막아 준다.
-      if (!role && parseStudentLoginEmail(email)) {
-        await supabase.auth.signOut();
-        if (shown.current) setError("교사 계정이 아니에요. 학생이라면 학생 로그인을 이용해 주세요.");
-        return;
-      }
 
       // 로그아웃 없이 다른 계정으로 들어와도 앞 사람의 자료가 보이지 않게 한다.
       queryClient.clear();
