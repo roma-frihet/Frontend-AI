@@ -5,6 +5,9 @@
 // 가입은 두 단계다. Supabase에 계정을 만드는 것과, 우리 서버에 가입 정보를 저장하는 것은
 // 별개 요청이다. 계정만 만들어지고 끊기면 로그인했을 때 profile이 null로 내려오므로,
 // 그때는 /signup/profile에서 정보만 다시 받는다.
+// 같은 화면에서 다시 제출하면 계정은 다시 만들지 않고 저장만 다시 보낸다. 그래서 계정이
+// 만들어진 뒤에는 1단계의 아이디와 비밀번호를 고칠 수 없게 잠근다. 고쳐도 이미 만든 계정과
+// 맞지 않기 때문이다.
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -71,6 +74,7 @@ export default function StudentSignupPage() {
   const [passwordAgain, setPasswordAgain] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [accountCreated, setAccountCreated] = useState(false);
 
   // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생이 처음부터 시작하게 숨을 때 지운다.
   const shown = useResetOnLeave(() => {
@@ -81,6 +85,7 @@ export default function StudentSignupPage() {
     setPassword("");
     setPasswordAgain("");
     setError(null);
+    setAccountCreated(false);
   });
 
   const canGoNext =
@@ -96,10 +101,9 @@ export default function StudentSignupPage() {
     if (!school) return;
 
     const supabase = getSupabaseClient();
-    const { error: signUpError } = await supabase.auth.signUp({
-      email: loginIdToEmail(loginId),
-      password,
-    });
+    const { error: signUpError } = accountCreated
+      ? { error: null }
+      : await supabase.auth.signUp({ email: loginIdToEmail(loginId), password });
 
     if (signUpError) {
       // 원인 코드는 화면에 쓰지 않지만, 남겨 두지 않으면 설정 문제를 추적할 길이 없다.
@@ -113,12 +117,16 @@ export default function StudentSignupPage() {
       return;
     }
 
-    // 가입하면 바로 로그인된다. 앞 학생의 자료와 꾸민 모습을 남기지 않는다.
-    queryClient.clear();
-    resetMascot();
+    if (!accountCreated) {
+      // 가입하면 바로 로그인된다. 앞 학생의 자료와 꾸민 모습을 남기지 않는다.
+      queryClient.clear();
+      resetMascot();
+      setAccountCreated(true);
+    }
 
     // 계정이 생겼으니 토큰이 붙는다. 이제 서버에 가입 정보를 저장한다.
-    // 여기서 실패하면 계정만 남는다. 로그인하면 가입 정보 화면에서 이어서 입력한다.
+    // 여기서 실패하면 계정만 남는다. 다시 누르면 저장만 다시 보내고, 화면을 떠나면 로그인 뒤
+    // 가입 정보 화면에서 이어서 입력한다.
     try {
       await createStudentProfile({
         schoolId: school.id,
@@ -129,13 +137,11 @@ export default function StudentSignupPage() {
       });
     } catch (caught) {
       if (!shown.current) return;
+      // SP005도 서버가 보낸 설명을 그대로 쓴다. 계정은 이미 만들어졌으니 "다른 아이디로 다시 가입"을
+      // 안내하면 뒤의 안내와 모순된다.
       const reason =
-        caught instanceof ApiError
-          ? caught.code === "SP005"
-            ? LOGIN_ID_TAKEN
-            : caught.message
-          : "가입 정보를 저장하지 못했어요.";
-      setError(`${reason} 계정은 만들어졌어요. 로그인하면 이어서 입력할 수 있어요.`);
+        caught instanceof ApiError ? caught.message : "가입 정보를 저장하지 못했어요.";
+      setError(`${reason} 계정은 만들어졌어요. 다시 눌러 저장하거나, 나중에 로그인해서 이어서 입력할 수 있어요.`);
       return;
     }
 
@@ -174,7 +180,7 @@ export default function StudentSignupPage() {
   return (
     <StudentAuthShell
       title="학생 회원가입"
-      description="아이디와 비밀번호를 정하고 학교와 학번을 알려 주세요."
+      description="아이디와 비밀번호를 정해 주세요."
     >
       <Stepper steps={STEPS} current={step} />
 
@@ -188,18 +194,22 @@ export default function StudentSignupPage() {
                 autoCapitalize="none"
                 spellCheck={false}
                 maxLength={20}
+                disabled={accountCreated}
                 placeholder="예: kim_01"
                 value={loginId}
                 onChange={(event) => setLoginId(event.target.value)}
               />
               <p className="text-sm text-muted-foreground">
-                영어 소문자로 시작하고, 소문자·숫자·밑줄(_) 4~20자로 만들어 주세요.
+                {accountCreated
+                  ? "계정을 이미 만들었어요. 아이디와 비밀번호는 바꿀 수 없어요."
+                  : "영어 소문자로 시작하고, 소문자·숫자·밑줄(_) 4~20자로 만들어 주세요."}
               </p>
             </AppField>
             <AppField label="비밀번호" htmlFor="password">
               <AppInput
                 id="password"
                 type="password"
+                disabled={accountCreated}
                 autoComplete="new-password"
                 placeholder={`${MIN_PASSWORD_LENGTH}자 이상`}
                 value={password}
@@ -210,6 +220,7 @@ export default function StudentSignupPage() {
               <AppInput
                 id="password-again"
                 type="password"
+                disabled={accountCreated}
                 autoComplete="new-password"
                 placeholder="한 번 더 입력"
                 value={passwordAgain}

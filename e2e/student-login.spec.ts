@@ -194,6 +194,50 @@ test("아이디, 학교, 학번과 이름 순서로 가입하면 계정과 가�
   ]);
 });
 
+test("가입 정보 저장이 한 번 실패해도 다시 누르면 계정은 다시 만들지 않고 저장만 다시 보낸다", async ({ page }) => {
+  const authRequests = await mockSupabaseAuth(page);
+  await mockApi(page, { ...PROFILE_STUBS, "/api/v1/student-profiles/me": STUDENT_PROFILE });
+  let posts = 0;
+  await page.route("**/api/v1/student-profiles", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    posts += 1;
+    return posts === 1
+      ? route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ status: 500, code: "C001", title: "ERROR", detail: "서버가 바빠요." }),
+        })
+      : route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify(STUDENT_PROFILE),
+        });
+  });
+  await page.goto("/signup");
+
+  await fillSignupAccount(page);
+  await page.getByRole("button", { name: "다음" }).click();
+  await pickSchool(page);
+  await page.getByRole("button", { name: "다음" }).click();
+  await pickNumbers(page);
+  await page.getByLabel("이름").fill("김하늘");
+  await page.getByRole("button", { name: "가입하기" }).click();
+  await expect(page.getByText("다시 눌러 저장하거나", { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(/\/signup$/);
+
+  // 1단계로 돌아가도 이미 만든 계정의 아이디와 비밀번호는 고칠 수 없다.
+  await page.getByRole("button", { name: "이전" }).click();
+  await page.getByRole("button", { name: "이전" }).click();
+  await expect(page.locator("#login-id:visible")).toBeDisabled();
+  await page.getByRole("button", { name: "다음" }).click();
+  await page.getByRole("button", { name: "다음" }).click();
+
+  await page.getByRole("button", { name: "가입하기" }).click();
+  await expect(page).toHaveURL("/");
+  expect(authRequests).toHaveLength(1);
+  expect(posts).toBe(2);
+});
+
 test("이미 있는 아이디로 가입하면 1단계로 돌아가 다른 아이디를 안내한다", async ({ page }) => {
   await mockApi(page, PROFILE_STUBS);
   await page.route("**/auth/v1/signup**", (route) =>
@@ -244,9 +288,10 @@ for (const [code, detail] of [
     await page.getByLabel("이름").fill("김하늘");
     await page.getByRole("button", { name: "가입하기" }).click();
 
-    await expect(page.getByText(detail, { exact: false })).toBeVisible();
-    // 계정은 이미 만들어졌다. 로그인하면 이어서 입력할 수 있다고 알려 준다.
-    await expect(page.getByText("로그인하면 이어서 입력할 수 있어요.", { exact: false })).toBeVisible();
+    // 서버 설명 하나와 이어서 입력하는 안내 하나만 나온다. 다른 아이디로 다시 가입하라는 말은 없다.
+    await expect(page.locator("p[role=alert]:visible")).toHaveText(
+      `${detail} 계정은 만들어졌어요. 다시 눌러 저장하거나, 나중에 로그인해서 이어서 입력할 수 있어요.`,
+    );
     await expect(page).toHaveURL(/\/signup$/);
   });
 }
