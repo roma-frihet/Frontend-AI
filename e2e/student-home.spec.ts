@@ -38,6 +38,14 @@ const signInToClassroom = async (page: Page, path = "/classrooms/2") => {
 const expectToast = (page: Page, message: string) =>
   expect(page.getByRole("status").filter({ hasText: message })).toHaveCSS("opacity", "1");
 
+/** 반이 있는 홈에서 맨 위 카드의 참여하기가 여는 수업 코드 창 */
+const joinDialog = (page: Page) => page.getByRole("dialog", { name: "수업 코드를 입력해 주세요" });
+const openJoinDialog = async (page: Page) => {
+  await page.getByRole("button", { name: "참여하기", exact: true }).click();
+  await expect(joinDialog(page)).toBeVisible();
+  return joinDialog(page);
+};
+
 /** 수업 참여 요청의 본문을 모은다. 응답은 mockApi가 준다. */
 const joinRequests = (page: Page) => {
   const bodies: unknown[] = [];
@@ -551,7 +559,7 @@ test("반이 하나여도 홈에는 반 목록이 없고 참여 카드가 늘 �
   await expect(page.getByRole("heading", { name: /학년도/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /3학년 과학/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "문제 풀기" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "수업 참여하기" })).toBeVisible();
+  await expect(page.getByText("선생님께 수업 코드를 받았나요?")).toBeVisible();
   await expect(page.getByRole("button", { name: "참여하기", exact: true })).toBeVisible();
 });
 
@@ -578,10 +586,12 @@ test("수업 참여하기로 합류하면 수업 탭 목록에 새 카드가 나
   await expect(page.getByRole("link", { name: /3학년 수학/ })).toHaveCount(0);
 
   await studentNav(page).getByRole("link", { name: "홈", exact: true }).click();
-  await page.getByLabel("수업 코드").fill("kjw76k");
-  await page.getByRole("button", { name: "참여하기", exact: true }).click();
+  const dialog = await openJoinDialog(page);
+  await dialog.getByLabel("수업 코드").fill("kjw76k");
+  await dialog.getByRole("button", { name: "참여하기", exact: true }).click();
   await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
-  await expect(page.getByLabel("수업 코드")).toHaveValue("");
+  // 참여하면 창이 닫힌다.
+  await expect(joinDialog(page)).toHaveCount(0);
 
   await studentNav(page).getByRole("link", { name: "수업", exact: true }).click();
   await expect(page.getByRole("link", { name: /3학년 수학/ })).toBeVisible();
@@ -837,8 +847,8 @@ test("홈에 인사말과 카드 네 개가 순서대로 보인다", async ({ pa
   await openHome(page);
 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("김하늘 학생!");
+  await expect(page.getByText("선생님께 수업 코드를 받았나요?")).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-    /수업 참여하기$/,
     /지금 열린 문제$/,
     /새 결과가 나왔어요$/,
   ]);
@@ -1023,22 +1033,41 @@ test("가장 최근 학년도의 점수만 쓴다", async ({ page }) => {
   await expect(resultCard(page)).toContainText("최근 차시 정답: 1 / 2문제");
 });
 
-test("수업 코드가 비었거나 짧으면 토스트로 알려 주고 요청하지 않는다", async ({ page }) => {
+test("참여하기를 누르면 가운데에 수업 코드 창이 뜨고 닫기로 닫힌다", async ({ page }, testInfo) => {
+  await openHome(page);
+  await expect(page.getByText("선생님께 수업 코드를 받았나요?")).toBeVisible();
+  const dialog = await openJoinDialog(page);
+  await expect(dialog.getByLabel("수업 코드")).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath("evidence-01-수업-코드-창.png") });
+
+  await dialog.getByRole("button", { name: "닫기" }).click();
+  await expect(joinDialog(page)).toHaveCount(0);
+  await openJoinDialog(page);
+  await page.keyboard.press("Escape");
+  await expect(joinDialog(page)).toHaveCount(0);
+});
+
+test("수업 코드는 영문과 숫자 6자리만 받고, 다 넣기 전에는 참여할 수 없다", async ({ page }, testInfo) => {
   await openHome(page);
   const joins = joinRequests(page);
-  const code = page.getByLabel("수업 코드");
+  const dialog = await openJoinDialog(page);
+  const code = dialog.getByLabel("수업 코드");
+  const submit = dialog.getByRole("button", { name: "참여하기", exact: true });
 
-  for (const value of ["", "KJW76", "      "]) {
-    await code.fill(value);
-    await code.press("Enter");
-    await expectToast(page, "수업 코드 6자리를 입력해 주세요.");
-    // 지난 알림이 사라진 뒤 다음 값을 넣는다.
-    await expect(page.getByText("수업 코드 6자리를 입력해 주세요.")).toHaveCount(0, { timeout: 4000 });
-  }
+  await expect(submit).toBeDisabled();
+  // 소문자는 대문자로 바꾸고, 한글·기호·공백은 받지 않는다.
+  await code.fill("kj-w 7한6");
+  await expect(code).toHaveValue("KJW76");
+  await expect(submit).toBeDisabled();
+  await code.press("Enter");
+  await code.fill("kjw76kx");
+  await expect(code).toHaveValue("KJW76K");
+  await expect(submit).toBeEnabled();
+  await page.screenshot({ path: testInfo.outputPath("evidence-02-코드-입력.png") });
   expect(joins).toEqual([]);
 });
 
-test("참여하지 못하면 서버 안내가 화면에 남는다", async ({ page }, testInfo) => {
+test("참여하지 못하면 서버 안내가 창에 남는다", async ({ page }, testInfo) => {
   await openHome(page);
   await page.route("**/api/v1/classroom-memberships", (route) =>
     route.request().method() === "POST"
@@ -1049,14 +1078,14 @@ test("참여하지 못하면 서버 안내가 화면에 남는다", async ({ pag
         })
       : route.fallback(),
   );
-  await page.getByLabel("수업 코드").fill("KJW76K");
-  await page.getByRole("button", { name: "참여하기", exact: true }).click();
+  const dialog = await openJoinDialog(page);
+  await dialog.getByLabel("수업 코드").fill("KJW76K");
+  await dialog.getByRole("button", { name: "참여하기", exact: true }).click();
 
-  const alert = page.locator("main:visible").getByRole("alert");
-  await expect(alert).toHaveText("수업 코드를 다시 확인해 주세요.");
-  await expect(page.getByLabel("수업 코드")).toHaveValue("KJW76K");
+  await expect(dialog.getByRole("alert")).toHaveText("수업 코드를 다시 확인해 주세요.");
+  await expect(dialog.getByLabel("수업 코드")).toHaveValue("KJW76K");
   await expect(page.getByText(/수업에 참여했어요/)).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("evidence-07-참여-오류.png") });
+  await page.screenshot({ path: testInfo.outputPath("evidence-03-참여-오류.png") });
 });
 
 test("상점에서 고른 색과 장신구가 홈 마스코트에 보인다", async ({ page }, testInfo) => {
@@ -1104,7 +1133,8 @@ test("반 목록이나 리포트를 못 받으면 홈에서 다시 불러올 수
   await page.reload();
   const retry = page.getByRole("button", { name: "다시 불러오기" });
   await expect(retry).toHaveCount(1);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText([/수업 참여하기$/]);
+  // 반 목록을 못 받아도 수업 참여는 할 수 있다.
+  await expect(page.getByText("선생님께 수업 코드를 받았나요?")).toBeVisible();
   broken = "";
   await retry.click();
   await expect(openCard(page).getByRole("button", { name: "문제 풀기" })).toBeVisible();
@@ -1347,8 +1377,9 @@ const openLiveHome = async (page: Page) => {
 };
 
 const join = async (page: Page) => {
-  await page.getByLabel("수업 코드").fill("KJW76K");
-  await page.getByRole("button", { name: "참여하기", exact: true }).click();
+  const dialog = await openJoinDialog(page);
+  await dialog.getByLabel("수업 코드").fill("KJW76K");
+  await dialog.getByRole("button", { name: "참여하기", exact: true }).click();
 };
 
 test("이미 받은 반 목록과 리포트는 다시 읽다 실패해도 그대로 보인다", async ({ page }) => {
@@ -1502,6 +1533,8 @@ test("참여한 뒤 반 목록을 기다리는 동안 버튼이 잠기지 않는
   });
   await join(page);
   await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
+  // 참여하면 창은 목록을 기다리지 않고 바로 닫히고, 위쪽 참여하기도 다시 누를 수 있다.
+  await expect(joinDialog(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "참여하기", exact: true })).toBeEnabled();
   release();
 });
@@ -1517,10 +1550,10 @@ test("참여 응답을 기다리는 동안 다시 눌러도 요청은 한 번이
     await reply(route, MEMBERSHIPS[0]);
   });
   await join(page);
-  const button = page.getByRole("button", { name: "참여하기", exact: true });
+  const button = joinDialog(page).getByRole("button", { name: "참여하는 중…" });
   await expect(button).toBeDisabled();
   await button.click({ force: true });
-  await page.getByLabel("수업 코드").press("Enter");
+  await joinDialog(page).getByLabel("수업 코드").press("Enter");
   release();
   await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
   expect(joins).toEqual([{ joinCode: "KJW76K" }]);
