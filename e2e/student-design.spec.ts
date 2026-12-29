@@ -137,8 +137,8 @@ const HOME_SCENES: [string, string, string | RegExp, Record<string, unknown>][] 
   ],
 ];
 
-/** 디자인 원본에서 잰 마이 카드 높이 — 내 정보, 참여한 수업(두 줄) */
-const MY_CARD_HEIGHTS = [247.25, 158];
+/** 마이 카드 높이 — 내 정보, 참여한 수업(두 줄). 내 정보는 디자인 원본(247.25)에 아이디 줄과 학번 고치기 버튼이 더해진 값이다. */
+const MY_CARD_HEIGHTS = [351.5, 158];
 
 /** 디자인 원본에서 잰 상점 카드 높이 — 미리보기, 색상, 장신구 */
 const SHOP_CARD_HEIGHTS = [220.75, 135, 118.5];
