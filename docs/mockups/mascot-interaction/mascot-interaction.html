@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마스코트 반응 시안</title>
+<style>
+/* 이슈 #69의 움직임 시안. 값은 globals.css의 st- 토큰과 같다. 제품 코드가 아니다. */
+:root{--cream:#fbf7ee;--ink:#2d261e;--muted:#6f6558;--line:#efe6d5;--brand:#5a3e24;--sprout:#63b32e;--selected:#f3fbef;--option:#eae1cf;
+--butter:#fff3c4;--butter-line:#f5e096;--point:#5b7d20;--basic:#ffd942;--mint:#b9ead5;--peach:#ffb79c;--sky:#aee0ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:393px;margin:auto;padding:48px 8px 24px;display:grid;gap:10px}
+.card{position:relative;background:#fff;border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 2px 8px rgb(90 62 36/.06)}
+.greet{display:flex;align-items:center;justify-content:space-between;margin-top:12px;height:124px}
+h1{margin:0;font-size:19px;line-height:1.35;font-weight:800;letter-spacing:-.02em}
+h2{margin:0;font-size:16px;font-weight:800}
+.point{display:inline-block;margin-top:10px;padding:4px 10px;border:1px solid var(--butter-line);border-radius:99px;background:var(--butter);color:var(--point);font-size:13px;font-weight:800}
+.bubble{position:absolute;top:-14px;right:72px;padding:5px 12px;border:1px solid #eae0cc;border-radius:99px;background:#fff;font-size:11px;font-weight:700}
+.stage{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+.greet .stage{width:104px;height:96px;margin:0 -4px -12px 0}
+.shop{display:grid;justify-items:center;gap:6px}
+.shop h2{justify-self:start}
+.shop .stage{width:128px;height:123px;margin:12px 0 4px}
+.shop p{margin:0;font-size:12px;color:var(--muted)}
+svg{display:block;width:100%;height:100%;overflow:visible}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.opts.two{grid-template-columns:1fr 1fr}
+button{font:inherit;font-size:12px;font-weight:700;color:inherit;display:grid;justify-items:center;gap:4px;padding:10px 8px;border:2px solid var(--option);border-radius:14px;background:#fff;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--sprout);background:var(--selected)}
+button i{width:32px;height:32px;border-radius:50%;border:1px solid rgb(90 62 36/.3)}
+.pupil{transition:transform .12s ease-out}
+.wave{transform-origin:24px 72px;animation:wave 2.4s ease-in-out infinite}
+@keyframes wave{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}50%{transform:rotate(8deg)}75%{transform:rotate(-10deg)}}
+.happy,.acc{display:none}
+.on{display:inline}
+@media (prefers-reduced-motion:reduce){.wave{animation:none}.pupil{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <section class="card greet" data-eyes>
+    <span class="bubble">오늘도 힘내자! 🌱</span>
+    <div><h1>다시 만나서 반가워요,<br>김하늘 학생! 👋</h1><span class="point">🌱 120P</span></div>
+    <div class="stage" data-wave></div>
+  </section>
+  <section class="card shop" data-eyes>
+    <h2>캐릭터 꾸미기</h2>
+    <div class="stage"></div>
+    <p>색상이나 장신구를 눌러 바로 착용해 보세요!</p>
+  </section>
+  <section class="card"><h2>캐릭터 색상</h2><div class="opts" id="colors"></div></section>
+  <section class="card"><h2>장신구</h2><div class="opts two">
+    <button data-acc="glasses" aria-pressed="false">👓 둥근 안경</button>
+    <button data-acc="ribbon" aria-pressed="false">🎀 새싹 스카프</button></div></section>
+</main>
+<script>
+const NS="http://www.w3.org/2000/svg";
+const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+const COLORS={basic:["기본","#ffd942"],mint:["민트","#b9ead5"],peach:["피치","#ffb79c"],sky:["하늘","#aee0ff"]};
+const DEEP={basic:"#ffc21a",mint:"#6fcfa8",peach:"#ff8f68",sky:"#5fb8f5"}; // 흰 카드 위에서도 보이는 진한 짝
+const MIX=["#63b32e","#2f6fca","#ff8fa3","#ffd166","#8ed059"];
+
+const svg=wave=>`<svg viewBox="0 0 120 115" fill="none" aria-hidden="true">
+<ellipse class="shadow" cx="60" cy="110" rx="30" ry="3.5" fill="#5a3e24" opacity="0"/>
+<g class="dots"></g>
+<g class="hop"><g class="squash">
+<g class="armL"><g class="${wave?"wave":""}"><path class="body" d="M24 72C12 68 8 56 15 51C21 47 28 55 31 64"/></g></g>
+<g class="armR"><path class="body" d="M96 72C106 76 111 86 105 91C100 95 93 88 90 80"/></g>
+<path class="body" d="M60 28C84 28 100 54 98 84C97 100 84 108 60 108C36 108 23 100 22 84C20 54 36 28 60 28Z"/>
+<g class="sprig"><path d="M60 29C60 21 63 14 68 10" stroke="#5ea62b" stroke-width="4" stroke-linecap="round"/>
+<g fill="#8ed059" stroke="#5a3e24" stroke-width="2"><path d="M63 16C57 10 50 10 49 15C48 20 55 21 63 16Z"/><path d="M65 14C70 8 78 9 78 14C78 19 71 20 65 14Z"/></g>
+<circle cx="72" cy="8" r="4" fill="#ff8fa3" stroke="#5a3e24" stroke-width="1.5"/><circle cx="72" cy="8" r="1.5" fill="#ffe07d"/></g>
+<g fill="#fff" stroke="#5a3e24" stroke-width="2.5"><ellipse cx="48" cy="54" rx="13" ry="15"/><ellipse cx="72" cy="54" rx="13" ry="15"/></g>
+<g class="open"><g class="pupil" data-rest="3,1"><circle cx="48" cy="54" r="4.2" fill="#4b3420"/><circle cx="49.5" cy="52" r="1.5" fill="#fff"/></g>
+<g class="pupil" data-rest="-3,1"><circle cx="72" cy="54" r="4.2" fill="#4b3420"/><circle cx="73.5" cy="52" r="1.5" fill="#fff"/></g></g>
+<g class="happy" stroke="#4b3420" stroke-width="3.2" stroke-linecap="round"><path d="M42.5 57Q48 48.5 53.5 57"/><path d="M66.5 57Q72 48.5 77.5 57"/></g>
+<ellipse cx="32" cy="69" rx="6" ry="3.5" fill="#ff9e6d" opacity=".7"/><ellipse cx="88" cy="69" rx="6" ry="3.5" fill="#ff9e6d" opacity=".7"/>
+<path d="M48 73C52 84 68 84 72 73H48Z" fill="#7d2e2e" stroke="#5a3e24" stroke-width="2" stroke-linejoin="round"/><path d="M53 79C56 76 64 76 67 79C64 81.5 56 81.5 53 79Z" fill="#ff8a8a"/>
+<g class="acc glasses" stroke="#8c5832" stroke-width="3"><circle cx="48" cy="54" r="15.5" fill="#e8f6ff" fill-opacity=".25"/><circle cx="72" cy="54" r="15.5" fill="#e8f6ff" fill-opacity=".25"/><path d="M63 54H57"/></g>
+<g class="acc ribbon" stroke="#5a3e24"><path d="M36 90Q60 100 84 90L82 97Q60 107 38 97Z" fill="#63b32e" stroke-width="2"/><circle cx="60" cy="96" r="4.5" fill="#ffd166" stroke-width="1.8"/></g>
+</g></g></svg>`;
+
+let color="basic";
+const paint=()=>document.querySelectorAll(".body").forEach(p=>{p.setAttribute("fill",COLORS[color][1]);p.setAttribute("stroke","#5a3e24");p.setAttribute("stroke-width","3");p.setAttribute("stroke-linecap","round");p.setAttribute("stroke-linejoin","round")});
+
+/* ── 1. 폴짝 뛰기: 760ms. 움츠림 → 도약 → 정점 → 착지 → 흔들림 ── */
+const HOP=760;
+const running=new WeakMap();
+function react(stage,palette=MIX){
+  if(reduced.matches)return;
+  (running.get(stage)||[]).forEach(a=>a.cancel());      // 다시 누르면 처음부터. 겹쳐 쌓이지 않는다
+  const $=s=>stage.querySelector(s), dots=$(".dots"); dots.replaceChildren();
+  const run=[], go=(el,frames,opt)=>{const a=el.animate(frames,{duration:HOP,...opt});run.push(a);return a};
+  const origin=(el,o)=>{el.style.transformOrigin=o};
+  origin($(".squash"),"60px 108px");origin($(".sprig"),"60px 29px");origin($(".armL"),"26px 72px");origin($(".armR"),"94px 74px");origin($(".shadow"),"60px 110px");
+  const up="cubic-bezier(.2,.7,.4,1)", down="cubic-bezier(.6,0,.9,.5)";
+  go($(".hop"),[{transform:"translateY(0)",offset:0},{transform:"translateY(0)",offset:.16,easing:up},{transform:"translateY(-20px)",offset:.42,easing:down},{transform:"translateY(0)",offset:.64},{transform:"translateY(0)",offset:1}]);
+  go($(".squash"),[{transform:"scale(1,1)",offset:0,easing:"ease-out"},{transform:"scale(1.1,.86)",offset:.14,easing:"ease-out"},{transform:"scale(.92,1.1)",offset:.26,easing:"ease-in-out"},{transform:"scale(1,1)",offset:.42,easing:"ease-in"},{transform:"scale(.95,1.06)",offset:.62,easing:"ease-out"},{transform:"scale(1.11,.87)",offset:.71,easing:"ease-in-out"},{transform:"scale(.97,1.035)",offset:.84,easing:"ease-in-out"},{transform:"scale(1,1)",offset:1}]);
+  // 새싹과 팔은 몸보다 조금 늦게 따라온다
+  go($(".sprig"),[{transform:"rotate(0)",offset:0},{transform:"rotate(10deg)",offset:.18},{transform:"rotate(-16deg)",offset:.36},{transform:"rotate(8deg)",offset:.56},{transform:"rotate(-14deg)",offset:.74},{transform:"rotate(7deg)",offset:.88},{transform:"rotate(0)",offset:1}],{easing:"linear"});
+  go($(".armL"),[{transform:"rotate(0)",offset:0},{transform:"rotate(-14deg)",offset:.16},{transform:"rotate(20deg)",offset:.42},{transform:"rotate(-10deg)",offset:.72},{transform:"rotate(0)",offset:1}]);
+  go($(".armR"),[{transform:"rotate(0)",offset:0},{transform:"rotate(12deg)",offset:.16},{transform:"rotate(-62deg)",offset:.42},{transform:"rotate(8deg)",offset:.72},{transform:"rotate(0)",offset:1}]);
+  go($(".shadow"),[{opacity:0,transform:"scale(1)",offset:0},{opacity:.16,transform:"scale(1.05)",offset:.15},{opacity:.08,transform:"scale(.6)",offset:.42},{opacity:.18,transform:"scale(1.1)",offset:.7},{opacity:0,transform:"scale(1)",offset:1}]);
+  // 공중에서는 웃는 눈
+  const steps=v=>[{opacity:v[0],offset:0,easing:"step-end"},{opacity:v[1],offset:.2,easing:"step-end"},{opacity:v[0],offset:.8,easing:"step-end"},{opacity:v[0],offset:1}];
+  $(".happy").style.display="inline";$(".happy").style.opacity=0;
+  go($(".open"),steps([1,0]));go($(".happy"),steps([0,1]));
+
+  /* ── 2. 점: 14개. 도약하는 순간 머리 위 꽃에서 나와 포물선으로 떨어진다 ── */
+  const N=14;
+  for(let i=0;i<N;i++){
+    const round=i%4===0, r=round?4.2:1.9+(i%3)*.45, el=document.createElementNS(NS,round?"circle":"rect");
+    if(round)el.setAttribute("r",r);else for(const[k,v]of Object.entries({x:-r,y:-r,width:r*2,height:r*2,rx:.5}))el.setAttribute(k,v);
+    el.setAttribute("fill",palette[i%palette.length]);el.setAttribute("opacity",0);dots.append(el);
+    const a=(-168+156*i/(N-1)+(i*37%11-5))*Math.PI/180, d=36+(i*29%20), x=Math.cos(a)*d, y=Math.sin(a)*d*.8;
+    const f=[];
+    for(let s=0;s<=8;s++){const t=s/8,o=1-(1-t)**2.4;
+      f.push({transform:`translate(${70+x*o}px,${-10+y*o+34*t*t}px) scale(${t<.12?.5:1-.35*t})`,opacity:t<.6?1:Math.max(0,1-(t-.6)/.4)})}
+    go(el,f,{duration:700,delay:150+(i%4)*18,fill:"none"});
+  }
+  running.set(stage,run);
+  Promise.all(run.map(a=>a.finished)).then(()=>{dots.replaceChildren();$(".happy").style.display=""}).catch(()=>{});
+}
+
+/* ── 3. 눈동자: 흰자(가로 13, 세로 15) 안에서만 움직인다 ── */
+function look(stage,point){
+  const box=stage.getBoundingClientRect(), k=120/box.width;
+  stage.querySelectorAll(".pupil").forEach((p,i)=>{
+    let[x,y]=p.dataset.rest.split(",").map(Number);
+    if(point&&!reduced.matches){
+      const dx=(point.x-box.left)*k-(i?72:48), dy=(point.y-box.top)*k-54, len=Math.hypot(dx,dy)||1, pull=Math.min(1,len/60);
+      x=dx/len*5.6*pull; y=dy/len*7*pull;
+    }
+    p.style.transform=`translate(${x}px,${y}px)`;
+  });
+}
+
+document.querySelectorAll(".stage").forEach(s=>{s.innerHTML=svg("wave"in s.dataset);look(s);s.addEventListener("click",()=>react(s))});
+document.querySelectorAll("[data-eyes]").forEach(card=>{
+  const s=card.querySelector(".stage");
+  card.addEventListener("pointermove",e=>{if(e.pointerType==="mouse")look(s,{x:e.clientX,y:e.clientY})});
+  card.addEventListener("pointerleave",()=>look(s));
+});
+const shop=document.querySelector(".shop .stage"), colors=document.getElementById("colors");
+for(const[id,[label,hex]]of Object.entries(COLORS)){
+  const b=document.createElement("button");b.dataset.color=id;b.innerHTML=`<i style="background:${hex}"></i>${label}`;b.setAttribute("aria-pressed",id===color);
+  b.onclick=()=>{color=id;paint();colors.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));react(shop,[DEEP[id],hex,DEEP[id]])};colors.append(b);
+}
+document.querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>{
+  const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);
+  document.querySelectorAll(".acc."+b.dataset.acc).forEach(e=>e.classList.toggle("on",on));react(shop)});
+paint();
+</script>
+</body>
+</html>
