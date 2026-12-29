@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>반이 함께 키우는 새싹 시안</title>
+<style>
+/* 교사 수업 중 화면의 움직임 시안. 색은 globals.css의 값과 같다. 제품 코드가 아니다. */
+:root{--fg:oklch(23% .03 270);--muted:oklch(50% .025 270);--border:oklch(92.5% .012 275);--primary:oklch(58% .19 260);--deep:oklch(46% .19 262);--ok:oklch(58% .14 155);--ok-soft:oklch(95.5% .04 155);--warn-soft:oklch(96.5% .045 85);--brand:#5a3e24}
+*{box-sizing:border-box}body{margin:0;background:oklch(98.3% .008 275);color:var(--fg);font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif}
+main{max-width:980px;margin:auto;padding:28px;display:grid;gap:18px}
+header{display:flex;align-items:center;gap:12px}h1{margin:0;font-size:34px;font-weight:800}h1 span{color:var(--muted)}
+.chip{padding:4px 12px;border-radius:99px;background:var(--ok-soft);color:var(--ok);font-weight:700;font-size:14px}
+.panel{display:grid;grid-template-columns:1fr 300px;align-items:center;gap:24px;padding:24px 28px;background:#fff;border:1px solid var(--border);border-radius:16px;box-shadow:0 4px 16px oklch(23% .03 270/.04)}
+.num{display:flex;align-items:baseline;gap:12px;margin:0;font-weight:700;color:var(--muted);font-size:22px;font-variant-numeric:tabular-nums}.num strong{font-size:84px;line-height:1;color:var(--deep);font-weight:800;display:inline-block}.num b{font-size:34px}
+.bar{height:16px;margin:22px 0 18px;border-radius:99px;background:oklch(96.8% .012 275);overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:var(--primary);transition:width .6s ease-out}
+.left{display:inline-block;padding:8px 16px;border-radius:12px;background:var(--warn-soft);font-size:20px;font-weight:800}.left.all{background:var(--ok-soft);color:var(--ok)}
+svg{width:100%;height:300px;overflow:visible}
+.stem{transition:stroke-dashoffset .6s cubic-bezier(.3,1.3,.5,1)}
+.leaf,.bloom,.tip{transition:transform .5s cubic-bezier(.3,1.8,.5,1)}
+nav{display:flex;gap:8px}button{font:inherit;font-weight:700;padding:10px 16px;border:1px solid var(--border);border-radius:12px;background:#fff;cursor:pointer}small{align-self:center;color:var(--muted)}
+@media (max-width:700px){.panel{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<header><span class="chip">진행 중</span><h1><span>6차시</span> 식물의 호흡</h1></header>
+<section class="panel" aria-label="제출 현황"><div>
+<p class="num"><span>응답</span><strong id="n">0</strong><b>/ 28</b></p><div class="bar" aria-hidden="true"><i id="bar"></i></div><span class="left" id="left" role="status"></span></div>
+<svg id="plant" viewBox="0 0 240 240" fill="none" aria-hidden="true"></svg></section>
+<nav><button id="one">한 명 응답</button><button id="many">여러 명 응답</button><button id="reset">처음부터</button><small>시안용 버튼</small></nav>
+</main><script>
+const TOTAL=28,svg=document.getElementById("plant"),B="#5a3e24";let count=0;
+const PATH="M120 196C112 168 130 146 121 118S113 72 122 40";
+const LEAF="M0 0C8 -17 27 -20 38 -11C32 5 14 9 0 0Z";
+// 잎이 나는 자리: 줄기의 어디쯤인지, 어느 쪽인지, 크기
+const LEAVES=[[.08,1,.7],[.17,-1,.85],[.3,1,1],[.42,-1,1.05],[.54,1,1],[.66,-1,.95],[.78,1,.8],[.88,-1,.65]];
+svg.innerHTML=`<ellipse cx="120" cy="233" rx="48" ry="4" fill="${B}" opacity=".12"/>
+<path class="stem" d="${PATH}" pathLength="1" stroke-dasharray="1 2" stroke="${B}" stroke-width="9" stroke-linecap="round"/><path class="stem" d="${PATH}" pathLength="1" stroke-dasharray="1 2" stroke="#5ea62b" stroke-width="5" stroke-linecap="round"/>
+<g id="leaves"></g><g class="tip" id="tip"><g id="petals"></g><circle id="bud" r="7" fill="#ff8fa3" stroke="${B}" stroke-width="2.5"/><circle r="3" fill="#ffe07d"/></g>
+<g id="dots"></g><path d="M84 196H156L149 230Q148 233 144 233H96Q92 233 91 230Z" fill="#ffb79c" stroke="${B}" stroke-width="3" stroke-linejoin="round"/><rect x="78" y="188" width="84" height="13" rx="5" fill="#ffc7b0" stroke="${B}" stroke-width="3"/>`;
+const stem=svg.querySelector(".stem"),len=stem.getTotalLength(),at=t=>stem.getPointAtLength(len*t),$=id=>document.getElementById(id);
+$("leaves").innerHTML=LEAVES.map(([t,side,s],i)=>{const p=at(t);return`<g transform="translate(${p.x} ${p.y}) scale(${side} 1)"><g class="leaf" data-at="${t}" data-s="${s}"><path d="${LEAF}" fill="${i%2?"#8ed059":"#7cc24a"}" stroke="${B}" stroke-width="2.5" stroke-linejoin="round"/><path d="M4 -1Q18 -8 29 -9" stroke="${B}" stroke-opacity=".35" stroke-width="1.5" stroke-linecap="round"/></g>
+${[2,3,5].includes(i)?`<g transform="translate(${36*s} ${-13*s})"><g class="bloom">${[0,72,144,216,288].map(a=>`<circle cx="${6*Math.cos(a*Math.PI/180)}" cy="${6*Math.sin(a*Math.PI/180)}" r="4.6" fill="#ffd166" stroke="${B}" stroke-width="1.8"/>`).join("")}<circle r="3.6" fill="#ff8fa3"/></g></g>`:""}</g>`}).join("");
+$("petals").innerHTML=[0,60,120,180,240,300].map(a=>`<g transform="rotate(${a})"><ellipse class="bloom" cx="0" cy="-14" rx="8" ry="11" fill="#ff8fa3" stroke="${B}" stroke-width="2.5"/></g>`).join("");
+const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+function draw(){
+  const p=count/TOTAL,g=.06+p*.94,all=count===TOTAL;
+  $("n").textContent=count;$("bar").style.width=p*100+"%";$("left").textContent=all?"모두 응답했어요":`아직 ${TOTAL-count}명`;$("left").classList.toggle("all",all);
+  svg.querySelectorAll(".stem").forEach(s=>s.style.strokeDashoffset=1-g);
+  const q=at(g);$("tip").style.transform=`translate(${q.x}px,${q.y}px)`;
+  svg.querySelectorAll(".leaf").forEach(l=>l.style.transform=`scale(${g>=+l.dataset.at+.03?l.dataset.s:0})`);
+  svg.querySelectorAll(".bloom").forEach((b,i)=>{b.style.transitionDelay=all?i*45+"ms":"0ms";b.style.transform=`scale(${all?1:0})`});
+}
+function answer(k=1){const was=count;count=Math.min(TOTAL,count+k);if(was===count)return;draw();if(reduced.matches)return;
+  $("n").animate([{transform:"scale(1)"},{transform:"scale(1.1)",offset:.35},{transform:"scale(1)"}],{duration:320,easing:"ease-out"});
+  if(count===TOTAL){const q=at(1),C=["#63b32e","#2f6fca","#ff8fa3","#ffd166"];for(let i=0;i<22;i++){const r=document.createElementNS("http://www.w3.org/2000/svg",i%4?"rect":"circle");
+    if(i%4)for(const[k,v]of Object.entries({x:-2.5,y:-2.5,width:5,height:5,rx:1}))r.setAttribute(k,v);else r.setAttribute("r",4);r.setAttribute("fill",C[i%4]);r.setAttribute("opacity",0);$("dots").append(r);
+    const a=i/22*Math.PI*2,d=48+i*31%34,f=[];for(let s=0;s<=8;s++){const t=s/8,o=1-(1-t)**2.4;f.push({transform:`translate(${q.x+Math.cos(a)*d*o}px,${q.y+Math.sin(a)*d*.8*o+26*t*t}px)`,opacity:t<.6?1:1-(t-.6)/.4})}
+    r.animate(f,{duration:1000,delay:250}).finished.then(()=>r.remove(),()=>{})}}
+}
+$("one").onclick=()=>answer();$("many").onclick=()=>answer(5);$("reset").onclick=()=>{count=0;draw()};draw();
+</script></body></html>

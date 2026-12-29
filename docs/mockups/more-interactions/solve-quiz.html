@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>문제 풀이 움직임 시안</title>
+<style>
+/* 문제 풀이 화면의 움직임 시안. 색은 globals.css의 st- 토큰과 같다. 제품 코드가 아니다. */
+:root{--ink:#2d261e;--muted:#6f6558;--sprout:#63b32e;--deep:#4b8d21;--light:#eaf6e1;--line:#e7dec9}
+*{box-sizing:border-box}body{margin:0;background:#8d877c;color:var(--ink);font-family:Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+.phone{position:relative;max-width:393px;height:720px;margin:auto;padding:8px;display:flex;align-items:flex-end;overflow:hidden}
+.sheet{width:100%;padding:16px;background:#fbf7ee;border-radius:24px}
+.top{display:flex;align-items:center;gap:12px}.steps{flex:1;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.steps i{height:9px;border-radius:99px;background:#e9e4d8;overflow:hidden;transition:transform .3s}.steps i::after{content:"";display:block;height:100%;border-radius:99px;background:var(--sprout);transform:scaleX(0);transform-origin:left;transition:transform .45s cubic-bezier(.3,.9,.4,1)}
+.steps i.done::after{transform:none}.steps i.now{box-shadow:0 0 0 2px var(--sprout)}
+.x{width:32px;height:32px;padding:0;border:1px solid #e5dcc9;border-radius:50%;background:#fff;color:var(--muted);font-weight:700}
+h1{margin:12px 0;font-size:17px;font-weight:800;line-height:1.4}.no{margin-top:12px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.time{position:relative;display:grid;gap:6px;font-size:12.5px;font-weight:700;color:var(--muted)}.time p{display:flex;justify-content:space-between;margin:0}.time b{font-size:15px;color:var(--ink)}.time span.t{height:10px;border-radius:99px;background:#e9e4d8}.time span.t i{display:block;width:72%;height:100%;border-radius:99px;background:var(--sprout)}
+.photo{position:relative;display:block;width:100%;height:150px;margin:12px 0;padding:0;border:1px solid #efe6d5;border-radius:12px;background:#fff;cursor:zoom-in;overflow:hidden}.photo svg{width:100%;height:100%;display:block}
+.photo em{position:absolute;right:8px;bottom:8px;padding:4px 9px;border-radius:99px;background:#2d261ecc;color:#fff;font-weight:700;font-style:normal;font-size:11px}
+ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.opt{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;color:inherit;font-family:inherit;font-weight:700;font-size:14.5px;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+.opt[aria-pressed=true]{border-color:var(--sprout);background:var(--light)}
+.dot{position:relative;display:grid;place-items:center;flex:none;width:24px;height:24px;border:2px solid #c8bea9;border-radius:50%;font-size:12px}
+.dot svg{position:absolute;inset:-2px;width:24px;height:24px;transform:scale(0);transition:transform .28s cubic-bezier(.3,2,.5,1)}.opt[aria-pressed=true] .dot svg{transform:none}
+.dot path{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .2s .1s}.opt[aria-pressed=true] .dot path{stroke-dashoffset:0}
+.cta{width:100%;height:48px;margin-top:16px;border:0;border-radius:14px;background:var(--sprout);box-shadow:0 3px 0 var(--deep);color:#fff;font-family:inherit;font-weight:800;font-size:15.5px;cursor:pointer}.cta:disabled{opacity:.5}
+.box{padding:12px 14px;border:2px solid var(--line);border-radius:14px;background:#fff;font-size:14px;color:var(--muted)}.box b{display:block;margin-bottom:4px;font-size:16px;color:var(--ink)}
+.zoom{position:absolute;inset:0;z-index:5;visibility:hidden}.zoom.on{visibility:visible}.shade{position:absolute;inset:0;background:#1d1813e6}
+.big{position:absolute;left:8px;right:8px;top:205px;height:300px;border-radius:12px;background:#fff;overflow:hidden;cursor:zoom-out;transform-origin:0 0}.big svg{width:100%;height:100%}
+.zoom .time{position:absolute;left:16px;right:16px;top:20px;color:#fff}.zoom .time b{color:#fff}.zoom .x{position:absolute;right:16px;bottom:28px;width:44px;height:44px;font-size:17px}
+@media (prefers-reduced-motion:reduce){*,*::after{transition:none!important}}
+</style></head><body><div class="phone"><main class="sheet">
+<div class="top"><div class="steps" id="steps" role="img"></div><button class="x" aria-label="나가기">✕</button></div>
+<div id="view"></div></main>
+<div class="zoom" id="zoom" role="dialog" aria-label="문제 사진 크게 보기"><div class="shade"></div><div class="time"><p><span>남은 시간</span><b>43초</b></p><span class="t"><i></i></span></div><div class="big"></div><button class="x" aria-label="닫기">✕</button></div></div>
+<script>
+const reduced=matchMedia("(prefers-reduced-motion: reduce)"),$=s=>document.querySelector(s);
+const PHOTO=`<svg viewBox="0 0 360 200"><rect width="360" height="200" fill="#f5f8ff"/><path d="M0 172H360" stroke="#c9b99b" stroke-width="3"/>${[[95,"가","#ffe07d"],[265,"나","#4a4136"]].map(([x,t,c])=>`<rect x="${x-62}" y="26" width="124" height="146" rx="10" fill="${c}" fill-opacity="${t==="가"?.35:.55}" stroke="#5a3e24" stroke-width="3"/><path d="M${x} 150V88" stroke="#5ea62b" stroke-width="5" stroke-linecap="round"/><path d="M${x} 112C${x-14} 92 ${x-38} 92 ${x-42} 102C${x-36} 118 ${x-14} 122 ${x} 112Z M${x} 98C${x+14} 78 ${x+38} 78 ${x+42} 88C${x+36} 104 ${x+14} 108 ${x} 98Z" fill="#8ed059" stroke="#5a3e24" stroke-width="2.5"/><path d="M${x-22} 148H${x+22}L${x+17} 171H${x-17}Z" fill="#ffb79c" stroke="#5a3e24" stroke-width="3"/><text x="${x}" y="193" text-anchor="middle" font-size="15" font-weight="700" fill="#2d261e">${t}</text>`).join("")}</svg>`;
+const Q=["빛이 없어도 일어나는 것은?","(가)와 (나)에서 모두 일어나는 작용은?","호흡에 필요한 기체는?","호흡이 활발한 때는?","광합성에 필요한 것은?"],O=[["광합성","호흡","증산","개화"],["광합성만","호흡만","둘 다","둘 다 아님"],["산소","질소","수소","헬륨"],["새벽","낮","싹틀 때","겨울"],["빛","소리","바람","흙"]];
+let i=1,pick=null;
+$("#steps").innerHTML="<i></i>".repeat(5);
+const steps=()=>{[...$("#steps").children].forEach((e,k)=>{e.className=k<i?"done":k===i?"now":""});$("#steps").setAttribute("aria-label",`5문제 중 ${i}문제를 냈어요`)};
+function ask(){pick=null;steps();$("#view").innerHTML=`<div class="no">${i+1}번 문제</div><h1 style="margin-top:2px">${Q[i]}</h1><div class="time"><p><span>남은 시간</span><b>43초</b></p><span class="t"><i></i></span></div>${i===1?`<button class="photo" aria-label="문제 사진 크게 보기">${PHOTO}<em>크게 보기</em></button>`:'<div style="height:12px"></div>'}<ul>${O[i].map((o,k)=>`<li><button class="opt" aria-pressed="false"><span class="dot">${k+1}<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#4b8d21"/><path pathLength="1" d="M7 12.5L10.6 16L17 8.8" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>${o}</button></li>`).join("")}</ul><button class="cta" disabled>제출</button>`;
+  document.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{document.querySelectorAll(".opt").forEach(x=>x.setAttribute("aria-pressed",x===b));$(".cta").disabled=false});
+  $(".cta").onclick=submit;const p=$(".photo");if(p)p.onclick=open}
+function submit(){const k=i;i++;steps();const cell=$("#steps").children[k];if(!reduced.matches)cell.animate([{transform:"scale(1)"},{transform:"scale(1.08,1.7)",offset:.4},{transform:"scale(1)"}],{duration:380,delay:250,easing:"ease-out"});
+  $("#view").innerHTML=`<h1>${i<5?`${i+1}번 문제`:"이 차시를 다 풀었어요"}</h1><div class="box"><b>✓ 제출했어요</b>정답은 수업이 끝나면 공개돼요</div><button class="cta">${i<5?"시작":"처음부터(시안용)"}</button>`;$(".cta").onclick=()=>{if(i>4)i=1;ask()}}
+/* 사진은 있던 자리에서 커지고, 닫으면 그 자리로 돌아간다. 남은 시간은 계속 보인다 */
+const big=$(".big");big.innerHTML=PHOTO;
+const from=()=>{const a=$(".photo").getBoundingClientRect(),b=big.getBoundingClientRect();return`translate(${a.left-b.left}px,${a.top-b.top}px) scale(${a.width/b.width},${a.height/b.height})`};
+function open(){$("#zoom").classList.add("on");$("#zoom .x").focus({preventScroll:true});if(reduced.matches)return;big.animate([{transform:from()},{transform:"none"}],{duration:300,easing:"cubic-bezier(.2,.9,.3,1)"});for(const s of[".shade","#zoom .time","#zoom .x"])$(s).animate([{opacity:0},{opacity:1}],{duration:200})}
+function shut(){const end=()=>{$("#zoom").classList.remove("on");$(".photo")?.focus({preventScroll:true})};if(!$("#zoom").classList.contains("on"))return;if(reduced.matches)return end();for(const s of[".shade","#zoom .time","#zoom .x"])$(s).animate([{opacity:1},{opacity:0}],{duration:220,fill:"none"});big.animate([{transform:"none"},{transform:from()}],{duration:220,easing:"ease-in"}).finished.then(end)}
+$(".shade").onclick=big.onclick=$("#zoom .x").onclick=shut;addEventListener("keydown",e=>e.key==="Escape"&&shut());ask();
+</script></body></html>

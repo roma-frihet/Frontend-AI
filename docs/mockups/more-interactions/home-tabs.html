@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>문제 도착과 탭 밑줄 시안</title>
+<style>
+/* 학생 홈과 반 화면 탭의 움직임 시안. 색은 globals.css의 st- 토큰과 같다. 제품 코드가 아니다. */
+:root{--ink:#2d261e;--muted:#6f6558;--sprout:#63b32e;--deep:#4b8d21}
+*{box-sizing:border-box}body{margin:0;background:#fbf7ee;color:var(--ink);font-family:Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+main{max-width:393px;margin:auto;padding:16px 8px;display:grid;gap:10px;align-content:start}
+.card{padding:16px;background:#fff;border:1px solid #efe6d5;border-radius:20px;box-shadow:0 2px 8px rgb(90 62 36/.06)}h2{margin:0;font-size:16px;font-weight:800}
+.desc{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.grow{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.3,.9,.4,1)}.grow>div{overflow:hidden;min-height:0}.open .grow{grid-template-rows:1fr;}.open .empty{display:none}
+.row{display:flex;align-items:center;gap:8px;padding-top:8px;font-size:14px;font-weight:600}.chip{padding:3px 9px;border-radius:99px;background:#eaf6e1;color:var(--deep);font-size:11px;font-weight:700}
+.cta{width:100%;height:46px;margin:12px 0 3px;border:0;border-radius:13px;background:var(--sprout);box-shadow:0 3px 0 var(--deep);color:#fff;font-family:inherit;font-weight:800;font-size:16px}
+.demo{justify-self:center;padding:8px 14px;border:1px solid #e5dcc9;border-radius:99px;background:#fff;color:var(--muted);font-family:inherit;font-weight:700;font-size:12px;cursor:pointer}
+.tabs{position:relative;display:grid;grid-template-columns:repeat(3,1fr)}.tabs button{height:40px;border:0;background:none;color:#8d8477;font-family:inherit;font-weight:600;font-size:13px;cursor:pointer;transition:color .2s}.tabs [aria-selected=true]{color:var(--deep);font-weight:800}
+.ink{position:absolute;bottom:0;left:0;width:33.333%;height:3px;border-radius:9px;background:var(--sprout)}
+.body{font-size:14px;color:var(--muted);min-height:74px}.body b{color:var(--ink)}.body p{margin:0 0 8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<section class="card" id="quiz"><h2>✏️ 지금 열린 문제</h2><p class="desc empty">지금은 풀 문제가 없어요. 선생님이 열어 주면 여기에 보여요.</p>
+<div class="grow" role="status"><div><div class="row">6차시 | 식물의 호흡 <span class="chip">진행 중</span></div><button class="cta" tabindex="-1">문제 풀기</button></div></div></section>
+<section class="card next"><h2>🎯 최근 정답 확인</h2><p class="desc">푼 차시가 여기에 쌓여요.</p></section>
+<button class="demo" id="demo">선생님이 문제를 열었을 때(시안용)</button>
+<section class="card" id="tabcard"><div class="tabs" role="tablist"><button role="tab" aria-selected="true">차시</button><button role="tab" aria-selected="false">리포트</button><button role="tab" aria-selected="false">틀린 문제</button><i class="ink"></i></div></section>
+<section class="card body" id="body"></section></main>
+<script>
+const reduced=matchMedia("(prefers-reduced-motion: reduce)"),$=s=>document.querySelector(s),card=$("#quiz");
+$("#demo").onclick=()=>{const on=card.classList.toggle("open");$(".cta").tabIndex=on?0:-1;if(!on||reduced.matches)return;
+  card.animate([{transform:"scale(1)"},{transform:"scale(1.025)",offset:.4},{transform:"scale(.995)",offset:.7},{transform:"scale(1)"}],{duration:480,easing:"ease-out"});
+  card.animate([{boxShadow:"0 0 0 0 #63b32e88"},{boxShadow:"0 0 0 12px #63b32e00"}],{duration:900,delay:120,easing:"ease-out"});
+  $(".chip").animate([{transform:"scale(0)"},{transform:"scale(1.2)",offset:.6},{transform:"scale(1)"}],{duration:320,delay:200,fill:"backwards",easing:"ease-out"})};
+/* 밑줄은 하나다. 가는 동안 살짝 늘어났다가 도착하면 돌아온다 */
+const tabs=[...document.querySelectorAll("[role=tab]")],ink=$(".ink"),BODY=["<p><b>6차시</b> 식물의 호흡</p><p><b>5차시</b> 광합성</p>","<p><b>평균 정답률</b> 84%</p><p>완료한 차시 5개</p>","<p><b>5차시 3번</b> 광합성에 필요한 기체는?</p>"];let now=0;
+function go(k,quiet){const a=now;now=k;tabs.forEach((t,i)=>t.setAttribute("aria-selected",i===k));$("#body").innerHTML=BODY[k];ink.style.transform=`translateX(${k*100}%)`;
+  if(quiet||a===k||reduced.matches)return;const lo=Math.min(a,k),w=Math.abs(a-k);ink.style.transformOrigin="left";
+  ink.animate([{transform:`translateX(${a*100}%) scaleX(1)`},{transform:`translateX(${(lo+w*.2)*100}%) scaleX(${1+w*.6})`,offset:.45},{transform:`translateX(${k*100}%) scaleX(1)`}],{duration:280,easing:"ease-in-out"});
+  $("#body").animate([{opacity:0},{opacity:1}],{duration:160})}
+tabs.forEach((t,i)=>{t.onclick=()=>go(i);t.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){const n=(i+d+3)%3;tabs[n].focus();go(n)}}});go(0,true);
+</script></body></html>
