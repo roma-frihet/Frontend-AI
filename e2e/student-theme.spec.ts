@@ -278,6 +278,10 @@ test("하단 탭이 없는 화면에서는 배경 언덕이 바닥에 닿는다"
     await expect(page.locator("main:visible")).toBeVisible();
     // signInCookie 상태에서도 로그인으로 튕기지 않고 그 화면이 열려야 한다.
     await expect(page).toHaveURL(path);
+    // 가입 정보 화면은 세션을 읽은 뒤에야 아이디가 보인다. 그 전엔 로그인으로 튕길 수 있다.
+    if (path === "/signup/profile") {
+      await expect(page.getByText("kim_01", { exact: true }).first()).toBeVisible();
+    }
     expect(await groundGaps(page), path).toEqual(GROUND_WITHOUT_NAV);
   }
 

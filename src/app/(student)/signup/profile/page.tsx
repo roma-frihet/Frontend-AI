@@ -39,9 +39,20 @@ export default function StudentProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생에게 앞 학생의 아이디와 이름이 보이지 않게 숨을 때 지운다.
+  const shown = useResetOnLeave(() => {
+    setLoginId(null);
+    setLoading(true);
+    setSchool(null);
+    setProfile(EMPTY_PROFILE);
+    setError(null);
+  });
+
   useEffect(() => {
     const load = async () => {
       const { data } = await getSupabaseClient().auth.getSession();
+      // 응답이 오기 전에 화면을 떠났으면 지워진 자리에 다시 적지 않고 이동도 하지 않는다.
+      if (!shown.current) return;
       const email = data.session?.user.email;
       const id = email ? loginIdFromEmail(email) : null;
 
@@ -56,16 +67,7 @@ export default function StudentProfilePage() {
     };
 
     void load();
-  }, [router]);
-
-  // 떠난 화면은 숨은 채 상태가 남는다. 다음 학생에게 앞 학생의 아이디와 이름이 보이지 않게 숨을 때 지운다.
-  const shown = useResetOnLeave(() => {
-    setLoginId(null);
-    setLoading(true);
-    setSchool(null);
-    setProfile(EMPTY_PROFILE);
-    setError(null);
-  });
+  }, [router, shown]);
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

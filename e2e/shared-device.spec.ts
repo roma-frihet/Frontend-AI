@@ -273,6 +273,22 @@ test("회원가입을 하다 떠나면 처음 단계로 돌아가고 적은 값�
   await field(page, "name").fill("이서준");
 });
 
+test("숨겼다 다시 보인 가입 화면에 이동 직후 바로 적어도 값이 지워지지 않는다", async ({ page }) => {
+  await openStudentApp(page);
+  await page.goto("/signup");
+  await field(page, "login-id").fill("kim_01");
+  await link(page, "로그인").click();
+  await expect(page).toHaveURL("/login");
+
+  // 이동이 끝났는지 기다리지 않고 바로 적는다. 늦게 도는 정리가 새로 적은 값을 지우면 여기서 드러난다.
+  // 로그인 화면에도 같은 id의 칸이 있어, 가입 화면이 보이는 것만 기다리고 URL은 기다리지 않는다.
+  await link(page, "회원가입").click();
+  await expect(page.getByRole("heading", { name: "학생 회원가입" }).filter({ visible: true })).toBeVisible();
+  await field(page, "login-id").fill("lee_02");
+  await page.waitForTimeout(500);
+  await expect(field(page, "login-id")).toHaveValue("lee_02");
+});
+
 test("새 비밀번호를 적다 떠나면 적은 값이 남지 않는다", async ({ page }) => {
   await openStudentApp(page, { [ME]: profileOf("김하늘", { mustChangePassword: true }) });
   await page.goto("/signup");
