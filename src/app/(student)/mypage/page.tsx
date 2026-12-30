@@ -53,7 +53,7 @@ export default function StudentMyPage() {
       <h1 className="sr-only">마이페이지</h1>
 
       <StudentCard as="section" pad="lg" aria-labelledby={profileTitleId}>
-        <StudentCardTitle id={profileTitleId} icon="👤" className="mb-3">
+        <StudentCardTitle id={profileTitleId} icon="profile" className="mb-3">
           내 정보
         </StudentCardTitle>
         {mine.isPending ? (
@@ -111,7 +111,7 @@ export default function StudentMyPage() {
       </StudentCard>
 
       <StudentCard as="section" className="st-text-14" aria-labelledby={classroomsTitleId}>
-        <StudentCardTitle id={classroomsTitleId} icon="📖" size={16} className="mb-2.5">
+        <StudentCardTitle id={classroomsTitleId} icon="classroom" size={16} className="mb-2.5">
           참여한 수업
         </StudentCardTitle>
         {classrooms.isPending ? (
@@ -153,7 +153,7 @@ export default function StudentMyPage() {
       </StudentCard>
 
       <StudentCard as="section" aria-labelledby={passwordTitleId}>
-        <StudentCardTitle id={passwordTitleId} icon="🔒" size={16} className="mb-2.5">
+        <StudentCardTitle id={passwordTitleId} icon="password" size={16} className="mb-2.5">
           비밀번호
         </StudentCardTitle>
         {changing ? (
@@ -200,6 +200,27 @@ export default function StudentMyPage() {
           로그아웃
         </StudentButton>
       </StudentCard>
+
+      {/* 아이콘 라이선스(CC BY 4.0)의 조건이라 지우면 안 된다. */}
+      <details className="st-text-11 px-2 text-center text-st-nav-off">
+        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+          아이콘 출처
+        </summary>
+        <p className="mt-1">
+          <a href="https://www.streamlinehq.com" target="_blank" rel="noreferrer">
+            Streamline
+          </a>
+          {" · "}
+          <a
+            href="https://creativecommons.org/licenses/by/4.0/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            CC BY 4.0
+          </a>
+          {" · 색을 바꿔 썼어요"}
+        </p>
+      </details>
     </StudentScreen>
   );
 }

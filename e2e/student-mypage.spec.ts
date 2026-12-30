@@ -297,3 +297,16 @@ for (const how of ["로그인", "가입"] as const) {
     await expect(body).toHaveCSS("fill", "rgb(255, 217, 66)");
   });
 }
+
+test("아이콘 출처는 접혀 있다가 누르면 보인다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, stubs);
+  await signIn(page);
+  await page.goto("/mypage");
+
+  const main = page.locator("main:visible");
+  await expect(main.getByText("CC BY 4.0")).toBeHidden();
+  await main.getByText("아이콘 출처").click();
+  await expect(main.getByRole("link", { name: "Streamline" })).toBeVisible();
+  await expect(main.getByRole("link", { name: "CC BY 4.0" })).toBeVisible();
+});

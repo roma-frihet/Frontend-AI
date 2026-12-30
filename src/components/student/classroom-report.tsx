@@ -138,23 +138,16 @@ export function ClassroomView({ classroomId }: { classroomId: number | null }) {
   return (
     <>
       <StudentCard pad="lg">
-        <div className="flex items-center justify-between">
-          <div>
-            <StudentChip tone="sprout">내 학급</StudentChip>
-            <h1 className="st-text-18 mt-1 font-extrabold text-st-ink">
-              {title ?? (
-                // 받기 전에도 한 줄 높이를 잡아 아래 카드가 밀리지 않게 한다.
-                <>
-                  <span className="sr-only">내 수업</span>
-                  {"\u00a0"}
-                </>
-              )}
-            </h1>
-          </div>
-          <span className="text-2xl" aria-hidden>
-            📘
-          </span>
-        </div>
+        <StudentChip tone="sprout">내 학급</StudentChip>
+        <h1 className="st-text-18 mt-1 font-extrabold text-st-ink">
+          {title ?? (
+            // 받기 전에도 한 줄 높이를 잡아 아래 카드가 밀리지 않게 한다.
+            <>
+              <span className="sr-only">내 수업</span>
+              {"\u00a0"}
+            </>
+          )}
+        </h1>
         <p className="st-text-12-5 mt-1 text-st-ink-muted">{summary ?? "\u00a0"}</p>
       </StudentCard>
 

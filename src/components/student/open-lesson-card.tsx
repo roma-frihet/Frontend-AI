@@ -42,7 +42,7 @@ export function OpenLessonCard({
 
   return (
     <StudentCard as="section" aria-labelledby={titleId}>
-      <StudentCardTitle id={titleId} icon="✏️">
+      <StudentCardTitle id={titleId} icon="solve">
         지금 열린 문제
       </StudentCardTitle>
 
@@ -50,7 +50,7 @@ export function OpenLessonCard({
         notice ? null : (
           <p className="st-text-12-5 mt-1 text-st-ink-muted">
             {lessons.length > 0
-              ? "열린 문제를 다 풀었어요. 잘했어요! 👏"
+              ? "열린 문제를 다 풀었어요. 잘했어요!"
               : "지금은 풀 문제가 없어요. 선생님이 열어 주면 여기에 보여요."}
           </p>
         )

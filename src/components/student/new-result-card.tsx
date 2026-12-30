@@ -32,7 +32,7 @@ export function NewResultCard({
   return (
     <StudentCard as="section" aria-labelledby={titleId} data-testid="new-result-card">
       <div className="flex items-center justify-between">
-        <StudentCardTitle id={titleId} icon="🎉">
+        <StudentCardTitle id={titleId} icon="result">
           새 결과가 나왔어요
         </StudentCardTitle>
         <TextButton tone="muted" size="sm" onClick={onSeen}>

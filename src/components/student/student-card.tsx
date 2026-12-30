@@ -2,6 +2,8 @@
 
 import { cn } from "cn";
 
+import { StudentIcon, type StudentIconName } from "@/components/student/student-icon";
+
 type CardPad = "md" | "lg";
 
 const CARD_PADDING: Record<CardPad, string> = {
@@ -36,8 +38,8 @@ export function StudentCardTitle({
   children,
   ...props
 }: Omit<React.ComponentProps<"h2">, "ref"> & {
-  /** 제목 앞의 이모지. 화면 낭독기는 읽지 않는다. */
-  icon?: string;
+  /** 제목 앞의 그림. 화면 낭독기는 읽지 않는다. */
+  icon?: StudentIconName;
   size?: keyof typeof TITLE_SIZE;
   as?: "h1" | "h2" | "h3";
 }) {
@@ -50,7 +52,7 @@ export function StudentCardTitle({
       )}
       {...props}
     >
-      {icon ? <span aria-hidden>{icon}</span> : null}
+      {icon ? <StudentIcon name={icon} /> : null}
       <span>{children}</span>
     </Tag>
   );

@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
+import { X } from "lucide-react";
 
 import { cn } from "cn";
 
@@ -20,6 +21,7 @@ import {
 import { Mascot } from "@/components/student/mascot";
 import { StudentButton } from "@/components/student/student-button";
 import { StudentCard } from "@/components/student/student-card";
+import { StudentIcon } from "@/components/student/student-icon";
 import { ErrorText } from "@/components/states";
 import { STUDENT_SCOPE } from "@/components/student/student-scope";
 import { useVisibleCenter } from "@/lib/use-visible-center";
@@ -32,8 +34,9 @@ export function JoinClassroomDialog() {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <StudentCard className="mt-3 flex items-center justify-between gap-3 py-2.5">
-        <span className="st-text-14 font-semibold text-st-ink-soft">
-          <span aria-hidden>🔑 </span>선생님께 수업 코드를 받았나요?
+        <span className="st-text-14 flex items-center gap-1.5 font-semibold text-st-ink-soft">
+          <StudentIcon name="join" />
+          선생님께 수업 코드를 받았나요?
         </span>
         <DialogPrimitive.Trigger className="st-btn st-text-13 h-9 shrink-0 rounded-st-field px-3.5 font-bold text-white">
           참여하기
@@ -54,9 +57,9 @@ export function JoinClassroomDialog() {
           </div>
           <DialogPrimitive.Close
             aria-label="닫기"
-            className="st-text-16 absolute top-3 right-3 flex size-8 items-center justify-center rounded-full font-bold text-st-ink-muted hover:bg-black/5"
+            className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-full text-st-ink-muted hover:bg-black/5"
           >
-            ✕
+            <X className="size-4" aria-hidden />
           </DialogPrimitive.Close>
           <DialogPrimitive.Title className="st-text-19 font-extrabold text-st-ink">
             수업 코드를 입력해 주세요
