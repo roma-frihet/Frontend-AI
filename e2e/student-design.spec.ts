@@ -92,8 +92,8 @@ const STUBS = {
   })),
 };
 
-/** 디자인 원본에서 잰 홈 카드 높이 — 인사말, 수업 참여하기, 지금 열린 문제, 최근 정답 확인 */
-const HOME_CARD_HEIGHTS = [123.66, 130.25, 138.5, 152.25];
+/** 홈 카드 높이 — 인사말(한 줄), 수업 참여하기, 지금 열린 문제(한 줄짜리 차시), 새 결과 */
+const HOME_CARD_HEIGHTS = [87.94, 130.25, 103.5, 231];
 
 const REPORT_PATH = "/api/v1/classrooms/2/report";
 
@@ -108,18 +108,8 @@ const HOME_SCENES: [string, string, string | RegExp, Record<string, unknown>][] 
       [REPORT_PATH]: { ...STUBS[REPORT_PATH], openLesson: null },
     },
   ],
-  [
-    "공개 전 점수",
-    "home-hidden-score",
-    "최근 차시 정답: 수업 후 공개",
-    {
-      [REPORT_PATH]: {
-        ...STUBS[REPORT_PATH],
-        latestScore: { ...LATEST_SCORE, correctCount: null, classAverageCorrect: null, isScoreVisible: false },
-      },
-    },
-  ],
-  ["반이 없을 때", "home-no-class", "푼 차시가 여기에 쌓여요.", { "/api/v1/classroom-memberships": [] }],
+  ["새 결과", "home-new-result", "새 결과가 나왔어요", {}],
+  ["반이 없을 때", "home-no-class", "수업 참여하기", { "/api/v1/classroom-memberships": [] }],
   [
     "열린 반이 둘일 때",
     "home-two-open",
@@ -463,18 +453,20 @@ for (const size of [
       await expect(bubble).toBeInViewport({ ratio: 1 });
       await expect(bubble).toHaveCSS("font-size", "11px");
       expect((await bubble.boundingBox())!.y).toBeLessThan(boxes[0].y);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "19px");
+      // 열린 문제가 첫 화면에 들어오도록 인사는 한 줄로 줄였다.
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "17px");
       await expect(page.getByText("120P", { exact: true })).toHaveCSS("font-size", "13px");
       for (const title of await page.getByRole("heading", { level: 2 }).all()) {
         await expect(title).toHaveCSS("font-size", "17px");
       }
       const mascot = (await page.getByTestId("mascot").boundingBox())!;
-      expect([mascot.width, mascot.height]).toEqual([104, 96]);
+      expect([mascot.width, mascot.height]).toEqual([72, 64]);
 
       await expectField(page.getByLabel("수업 코드"));
       await expect(page.getByLabel("수업 코드")).toHaveCSS("font-size", "15px");
       await expectGreenButton(page.getByRole("button", { name: "참여하기" }), 44, "12px");
-      await expectGreenButton(solve, 46, "13px");
+      // 열린 문제 카드의 버튼은 줄 오른쪽에 붙는 기본 크기다.
+      await expectGreenButton(solve, 44, "12px");
       expect((await page.getByTestId("recent-score-bar").boundingBox())!.height).toBe(10);
 
       await shoot(page, testInfo, "home");
@@ -628,7 +620,8 @@ for (const size of [
       });
       const solve = page.getByRole("button", { name: "문제 풀기" });
       await expect(solve).toBeVisible();
-      await expectGreenButton(solve, 46, "13px");
+      // 열린 문제 카드의 버튼은 줄 오른쪽에 붙는 기본 크기다.
+      await expectGreenButton(solve, 44, "12px");
       const active = page.getByRole("tab", { name: "학습 리포트" });
       expect((await active.boundingBox())!.height).toBe(40);
       await expect(active).toHaveCSS("font-size", "12.5px");

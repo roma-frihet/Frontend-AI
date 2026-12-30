@@ -12,7 +12,7 @@ const STUBS = {
   "/api/v1/student-profiles/me": {
     profile: { schoolId: 1, grade: 3, classNumber: 5, seatNumber: 12, name: "김하늘", mustChangePassword: false },
   },
-  // 열린 반이 여럿이라 홈이 한 화면보다 길다.
+  // 열린 반이 여럿이라 더 보기로 펼치면 홈이 한 화면보다 길다.
   "/api/v1/classroom-memberships": CLASSROOM_IDS.map((classroomId, index) => ({
     ...MEMBERSHIPS[0],
     id: index + 1,
@@ -107,6 +107,8 @@ test("평소 스크롤은 막지 않는다", async ({ page }) => {
   await expect(page.getByRole("button", { name: "문제 풀기" }).first()).toBeVisible();
   const scrollTop = () => page.locator("main:visible").evaluate((el) => el.scrollTop);
 
+  // 처음에는 세 개만 보여 한 화면에 들어온다. 펼쳐야 스크롤할 만큼 길어진다.
+  await page.getByRole("button", { name: /더 보기/ }).click();
   await drag(page, 650, 250);
   await expect.poll(scrollTop).toBeGreaterThan(100);
   expect(await stretchOf(page)).toBe(1);
