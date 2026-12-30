@@ -4,8 +4,13 @@
 
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
+import { useSignOut } from "@/components/teacher/use-sign-out";
+import { TextButton } from "@/components/text-action";
+import { clearPendingJoin } from "@/lib/pending-join";
 
 export default function StudentErrorScreen() {
+  const { signOut, signingOut } = useSignOut("/login");
+
   return (
     <StudentAuthShell
       title="화면을 불러오지 못했어요"
@@ -23,6 +28,19 @@ export default function StudentErrorScreen() {
         >
           처음 화면으로
         </StudentButton>
+        {/* 이 학생의 자료로만 오류가 계속 나도, 태블릿을 함께 쓰는 다음 학생은 로그인할 수 있게 한다. */}
+        <TextButton
+          tone="muted"
+          size="sm"
+          className="justify-self-center"
+          disabled={signingOut}
+          onClick={() => {
+            clearPendingJoin();
+            void signOut();
+          }}
+        >
+          로그아웃
+        </TextButton>
       </div>
     </StudentAuthShell>
   );

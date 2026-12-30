@@ -60,6 +60,24 @@ test("학생 화면에서 오류가 나면 다시 시도하거나 처음 화면�
   await expect(page.getByRole("heading", { level: 1, name: /김하늘 학생!/ })).toBeVisible();
 });
 
+test("오류가 계속 나도 로그아웃하고 다음 학생이 로그인할 수 있다", async ({ page }) => {
+  await signInCookie(page);
+  await mockSupabaseAuth(page);
+  const stubs: Record<string, unknown> = { ...STUDENT, "/api/v1/classroom-memberships": BROKEN };
+  await mockApi(page, stubs);
+  await page.goto("/");
+  await expect(errorTitle(page)).toBeVisible();
+  await button(page, "로그아웃").click();
+  await expect(page).toHaveURL("/login");
+
+  stubs["/api/v1/classroom-memberships"] = MEMBERSHIPS;
+  stubs["/api/v1/student-profiles/me"] = { profile: { ...STUDENT_PROFILE.profile, name: "이서준" } };
+  await page.locator("#login-id:visible").fill("lee_02");
+  await page.locator("#password:visible").fill("test1234");
+  await button(page, "로그인").click();
+  await expect(page.getByRole("heading", { level: 1, name: /이서준 학생!/ })).toBeVisible();
+});
+
 test("문제를 풀다 오류가 나도 다시 시도해 이어서 풀고, 나간 뒤 풀이로 돌아오지 않는다", async ({ page }) => {
   const attempt = (options: unknown) => ({
     phase: "IN_QUESTION",
