@@ -94,7 +94,7 @@ test("코드는 6자리를 다 채워야 참여할 수 있다", async ({ page })
 
   await page.getByLabel("수업 코드").fill("KJW76K");
   await connect.click();
-  await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
+  await expectToast(page, "'KJW76K' 수업에 참여했어요!");
   expect(joins).toEqual([{ joinCode: "KJW76K" }]);
 });
 
@@ -570,7 +570,7 @@ test("수업 참여하기로 합류하면 수업 탭 목록에 새 카드가 나
   const dialog = await openJoinDialog(page);
   await dialog.getByLabel("수업 코드").fill("kjw76k");
   await dialog.getByRole("button", { name: "참여하기", exact: true }).click();
-  await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
+  await expectToast(page, "'KJW76K' 수업에 참여했어요!");
   // 참여하면 창이 닫힌다.
   await expect(joinDialog(page)).toHaveCount(0);
 
@@ -775,7 +775,7 @@ test("점수가 없는 차시는 이름만 보이고 응답하지 않은 차시�
   await signInToClassroom(page);
 
   await expect(records(page).nth(0)).toHaveText("6차시 · 식물의 호흡");
-  await expect(records(page).nth(1)).toHaveText("5차시 · 광합성과 산물반 평균 3.6개응답 안 함›");
+  await expect(records(page).nth(1)).toHaveText("5차시 · 광합성과 산물반 평균 3.6개응답 안 함");
 });
 
 /** 6차시가 열린 반 하나. 디자인 원본의 홈과 같은 자료다. */
@@ -877,7 +877,7 @@ test("풀던 차시는 이어서 풀기로 보이고 다 푼 차시는 목록에
 
 test("열린 차시를 다 풀었으면 칭찬하고 버튼을 두지 않는다", async ({ page }) => {
   await openHome(page, homeReport({ ...SIX_REPORT, openLesson: { ...SIX_REPORT.openLesson, phase: "DONE" } }));
-  await expect(openCard(page)).toContainText("열린 문제를 다 풀었어요. 잘했어요! 👏");
+  await expect(openCard(page)).toContainText("열린 문제를 다 풀었어요. 잘했어요!");
   await expect(openCard(page).getByRole("listitem")).toHaveCount(0);
   await expect(openCard(page).getByRole("button")).toHaveCount(0);
 });
@@ -925,7 +925,7 @@ test("공개된 점수가 80% 이상이면 칭찬이 보이고 미만이면 없�
   await openHome(page, latest(4));
   await expect(resultCard(page)).toContainText("최근 차시 정답: 4 / 5문제");
   await expect(resultCard(page)).toContainText("80%");
-  await expect(resultCard(page)).toContainText("오늘의 학습도 참 잘했어요! 👍");
+  await expect(resultCard(page)).toContainText("오늘의 학습도 참 잘했어요!");
 
   await mockApi(page, latest(3));
   await page.reload();
@@ -1537,7 +1537,7 @@ test("참여한 뒤 반 목록을 기다리는 동안 버튼이 잠기지 않는
     await route.fallback();
   });
   await join(page);
-  await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
+  await expectToast(page, "'KJW76K' 수업에 참여했어요!");
   // 참여하면 창은 목록을 기다리지 않고 바로 닫히고, 위쪽 참여하기도 다시 누를 수 있다.
   await expect(joinDialog(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "참여하기", exact: true })).toBeEnabled();
@@ -1560,7 +1560,7 @@ test("참여 응답을 기다리는 동안 다시 눌러도 요청은 한 번이
   await button.click({ force: true });
   await joinDialog(page).getByLabel("수업 코드").press("Enter");
   release();
-  await expectToast(page, "✨ 'KJW76K' 수업에 참여했어요!");
+  await expectToast(page, "'KJW76K' 수업에 참여했어요!");
   expect(joins).toEqual([{ joinCode: "KJW76K" }]);
 });
 
@@ -1580,6 +1580,6 @@ test("이름을 못 받아도 인사말은 한 줄로 남는다", async ({ page 
   await page.reload();
   await expect.poll(() => failures).toBeGreaterThanOrEqual(2);
   await page.waitForTimeout(300);
-  await expect(title).toHaveText("반가워요, 학생! 👋");
+  await expect(title).toHaveText("반가워요, 학생!");
   expect(await heightOf()).toBe(height);
 });

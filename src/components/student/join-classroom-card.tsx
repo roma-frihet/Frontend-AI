@@ -57,7 +57,7 @@ export function useJoinClassroom(onJoined?: () => void) {
     setSubmitting(true);
     try {
       await joinClassroom({ joinCode });
-      showToast(`✨ '${joinCode}' 수업에 참여했어요!`);
+      showToast(`'${joinCode}' 수업에 참여했어요!`);
       setCode("");
       onJoined?.();
       // 목록이 늦게 와도 버튼이 잠겨 있지 않게 기다리지 않는다.
@@ -126,7 +126,7 @@ export function JoinClassroomForm({
 export function JoinClassroomCard() {
   return (
     <StudentCard>
-      <StudentCardTitle icon="🔑">수업 참여하기</StudentCardTitle>
+      <StudentCardTitle icon="join">수업 참여하기</StudentCardTitle>
       <p className="st-text-12-5 mt-0.5 text-st-ink-muted">{JOIN_CODE_HINT}</p>
       <JoinClassroomForm />
     </StudentCard>

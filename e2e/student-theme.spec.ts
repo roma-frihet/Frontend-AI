@@ -214,14 +214,14 @@ test("알림을 누르면 열린 차시를 토스트로 알려 준다", async ({
   await page.getByRole("button", { name: "알림" }).click();
 
   const toast = column(page).locator("> [role=status]");
-  await expect(toast).toHaveText("🔔 6차시 새 문제가 열렸어요!");
+  await expect(toast).toHaveText("6차시 새 문제가 열렸어요!");
   await expect(toast).toHaveCSS("opacity", "1");
   await expect(toast).toHaveCSS("opacity", "0", { timeout: 4000 });
   // 지난 문구가 남으면 화면 읽기 프로그램이 다시 읽고, 같은 문구를 새로 띄워도 알리지 않는다.
   await expect(toast).toHaveText("");
 
   await page.getByRole("button", { name: "알림" }).click();
-  await expect(toast).toHaveText("🔔 6차시 새 문제가 열렸어요!");
+  await expect(toast).toHaveText("6차시 새 문제가 열렸어요!");
   await expect(toast).toHaveCSS("opacity", "1");
 });
 
