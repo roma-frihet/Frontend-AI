@@ -56,7 +56,7 @@ export function QuestionTimer({
       <div className="flex items-baseline justify-between">
         <span className="st-text-12-5 font-bold text-st-ink-muted">남은 시간</span>
         <span
-          aria-live="polite"
+          role="timer"
           className={cn(
             "st-text-15 font-extrabold tabular-nums",
             hurry ? "text-destructive" : "text-st-ink",
@@ -65,6 +65,10 @@ export function QuestionTimer({
           {seconds}초
         </span>
       </div>
+      {/* 1초마다 읽어 주면 문제를 듣기 어렵다. 얼마 남지 않았을 때와 끝났을 때만 알린다. */}
+      <p role="status" className="sr-only">
+        {left === 0 ? "시간이 끝났어요." : hurry ? "시간이 얼마 남지 않았어요." : ""}
+      </p>
       <div className="h-2.5 overflow-hidden rounded-full bg-st-track">
         <span
           className={cn(
