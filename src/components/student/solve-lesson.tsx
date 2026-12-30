@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { AppInput } from "@/components/app-field";
 import { AnswerResult } from "@/components/student/answer-result";
+import { LeaveQuizDialog } from "@/components/student/leave-quiz-dialog";
 import { QuestionTimer } from "@/components/student/question-timer";
 import { QuizSheet } from "@/components/student/quiz-sheet";
 import { StudentButton } from "@/components/student/student-button";
@@ -55,6 +56,8 @@ export function SolveLesson({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 나갈지 묻고 있는 문제. 묻는 동안 시간이 끝나 문제가 넘어가면 창도 함께 닫힌다.
+  const [leavingFrom, setLeavingFrom] = useState<number | null>(null);
 
   const current = state?.current;
   const question = current?.question;
@@ -142,7 +145,10 @@ export function SolveLesson({
     void refetch({ cancelRefetch: false });
   }, [refetch]);
 
-  const leave = () => router.replace(`/classrooms/${roomId}`);
+  const leave = () => {
+    setLeavingFrom(null);
+    router.replace(`/classrooms/${roomId}`);
+  };
 
   if (attempt.isPending) {
     return (
@@ -168,6 +174,7 @@ export function SolveLesson({
   const answered =
     question?.type === "MULTIPLE_CHOICE" ? optionId != null : text.trim().length > 0;
 
+  const solvingIndex = state.phase === "IN_QUESTION" ? (questionIndex ?? null) : null;
   const label = `${lesson}차시 · ${Math.min((state.nextIndex ?? 0) + 1, state.total ?? 0)} / ${state.total}문제`;
   const title =
     state.phase === "READY"
@@ -177,7 +184,11 @@ export function SolveLesson({
         : question?.content;
 
   return (
-    <QuizSheet label={label} title={title} onClose={leave}>
+    <QuizSheet
+      label={label}
+      title={title}
+      onClose={() => (solvingIndex == null ? leave() : setLeavingFrom(solvingIndex))}
+    >
       <div className="flex flex-col gap-3">
         {/* 제출 직후 결과. 다음 문제를 시작하기 전까지 보여 준다. */}
         {state.phase !== "IN_QUESTION" && state.last ? (
@@ -309,6 +320,12 @@ export function SolveLesson({
           <ErrorText error={error} />
         </div>
       ) : null}
+
+      <LeaveQuizDialog
+        open={solvingIndex != null && leavingFrom === solvingIndex}
+        onStay={() => setLeavingFrom(null)}
+        onLeave={leave}
+      />
     </QuizSheet>
   );
 }

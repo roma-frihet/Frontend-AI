@@ -270,6 +270,64 @@ test("풀이 화면의 나가기는 그 반의 반 화면으로 간다", async (
   await expect(page).toHaveURL(/\/classrooms\/2$/);
 });
 
+test("공개 전에 시간이 끝나 넘어간 문제는 제출했다고 하지 않는다", async ({ page }, testInfo) => {
+  await mockAttempt(page, {
+    phase: "READY",
+    total: 2,
+    nextIndex: 1,
+    nextTimeLimitSec: 30,
+    last: { questionIndex: 0, byTimeout: true },
+  });
+  await page.goto("/lessons/2/1");
+
+  await expect(page.getByText("시간이 끝났어요")).toBeVisible();
+  await expect(page.getByText("정답은 수업이 끝나면 공개돼요")).toBeVisible();
+  await expect(page.getByText("제출했어요")).toHaveCount(0);
+  await expect(page.getByText(/정답이에요|오답이에요/)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-시간-초과.png") });
+});
+
+test("푸는 중에 나가려 하면 시간이 계속 흐른다고 알리고 한 번 묻는다", async ({ page }, testInfo) => {
+  await mockAttempt(page, inQuestion());
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "엽록체" }).click();
+  await page.getByRole("button", { name: "나가기" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "문제를 풀다가 나갈까요?" });
+  await expect(dialog).toContainText("나가 있는 동안에도 남은 시간은 계속 흘러요.");
+  await page.screenshot({
+    path: testInfo.outputPath("evidence-1-나가기-확인.png"),
+    animations: "disabled",
+  });
+  await dialog.getByRole("button", { name: "계속 풀기" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL("/lessons/2/1");
+  await expect(page.getByRole("button", { name: "엽록체" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "나가기" }).click();
+  await dialog.getByRole("button", { name: "나가기" }).click();
+  await expect(page).toHaveURL("/classrooms/2");
+});
+
+test("나갈지 묻는 동안 시간이 끝나면 창이 닫히고 다음 단계로 넘어간다", async ({ page }) => {
+  const { state } = await mockAttempt(page, {
+    ...inQuestion(),
+    current: { ...inQuestion().current, remainingMillis: 1500 },
+  });
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "나가기" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  state.current = {
+    phase: "READY",
+    total: 2,
+    nextIndex: 1,
+    nextTimeLimitSec: 30,
+    last: { questionIndex: 0, byTimeout: true },
+  };
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "2번 문제" })).toBeVisible();
+});
+
 test("다 풀었으면 반으로 돌아가기가 그 반의 반 화면으로 간다", async ({ page }) => {
   await mockAttempt(page, {
     phase: "DONE",
@@ -536,6 +594,7 @@ test("풀다가 나가거나 뒤로 가면 이어서 풀기로 바뀐다", async
 
   await page.getByRole("button", { name: "이어서 풀기" }).click();
   await page.getByRole("button", { name: "나가기" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "나가기" }).click();
   await expect(page).toHaveURL("/classrooms/2");
   await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
 });
@@ -569,6 +628,7 @@ test("제출이 끝나기 전에 나가도 끝난 뒤에는 다 풀었다고 보
   await page.getByRole("button", { name: "제출" }).click();
   await expect(page.getByRole("button", { name: "내는 중…" })).toBeVisible();
   await page.getByRole("button", { name: "나가기" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "나가기" }).click();
 
   await expect(page).toHaveURL("/classrooms/2");
   await expect.poll(() => reads.report).toBeGreaterThan(0);
