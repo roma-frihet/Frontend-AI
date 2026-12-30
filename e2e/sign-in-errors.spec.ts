@@ -4,9 +4,11 @@ import { mockApi, mockSupabaseAuth } from "./fixtures";
 
 // 로그인 실패를 모두 비밀번호 오류로 안내하면, 와이파이가 끊겨도 맞는 비밀번호를 고치게 된다.
 
-const CAUSES: [string, (route: Route) => Promise<void>, RegExp][] = [
-  ["연결이 끊기면", (route) => route.abort("internetdisconnected"), /연결이 불안정해/],
-  ["서버 오류면", (route) => route.fulfill({ status: 503, body: "" }), /연결이 불안정해/],
+const UNAVAILABLE = "지금은 로그인할 수 없어요. 잠시 뒤 다시 시도해 주세요.";
+
+const CAUSES: [string, (route: Route) => Promise<void>, string | RegExp][] = [
+  ["연결이 끊기면", (route) => route.abort("internetdisconnected"), "인터넷 연결을 확인하고 다시 시도해 주세요."],
+  ["서버 오류면", (route) => route.fulfill({ status: 503, body: "" }), UNAVAILABLE],
   [
     "요청이 몰리면",
     (route) =>
@@ -14,7 +16,7 @@ const CAUSES: [string, (route: Route) => Promise<void>, RegExp][] = [
         status: 429,
         json: { code: 429, error_code: "over_request_rate_limit", msg: "rate limit" },
       }),
-    /로그인이 몰려 있어요/,
+    UNAVAILABLE,
   ],
   [
     "비밀번호가 틀리면",

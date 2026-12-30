@@ -147,9 +147,11 @@ export function SolveLesson({
   // 시간이 다 되면 서버가 임시 저장된 답으로 확정해 준다. 다시 읽어 결과를 받는다.
   // 확정될 때까지 되풀이해 불리므로, 앞 요청이 아직 안 끝났으면 취소하지 않고 기다린다.
   const { refetch } = attempt;
+  const [expiredIndex, setExpiredIndex] = useState<number | null>(null);
   const onExpire = useCallback(() => {
+    setExpiredIndex(questionIndex ?? null);
     void refetch({ cancelRefetch: false });
-  }, [refetch]);
+  }, [refetch, questionIndex]);
 
   const leave = () => router.replace(`/classrooms/${roomId}`);
 
@@ -198,6 +200,11 @@ export function SolveLesson({
     question?.type === "MULTIPLE_CHOICE" ? optionId != null : text.trim().length > 0;
 
   const solvingIndex = state.phase === "IN_QUESTION" ? (questionIndex ?? null) : null;
+  // 시간이 끝난 뒤 다시 읽지 못하는 동안. 타이머가 1초마다 다시 물으므로 학생이 할 일은 없다.
+  const reconnecting =
+    solvingIndex != null &&
+    expiredIndex === solvingIndex &&
+    (attempt.isRefetchError || attempt.isPaused);
   const label = `${lesson}차시 · ${Math.min((state.nextIndex ?? 0) + 1, state.total ?? 0)} / ${state.total}문제`;
   const title =
     state.phase === "READY"
@@ -315,7 +322,11 @@ export function SolveLesson({
       {state.phase === "IN_QUESTION" && question && current ? (
         <QuizActionBar>
           {/* 스크롤 위치와 상관없이 보이게 버튼과 함께 둔다. */}
-          {error ? (
+          {reconnecting ? (
+            <p role="status" className="st-text-14 mb-3 font-bold text-st-ink">
+              연결이 불안정해요. 다시 확인하고 있어요.
+            </p>
+          ) : error ? (
             <div className="mb-3">
               <ErrorText error={error} />
             </div>

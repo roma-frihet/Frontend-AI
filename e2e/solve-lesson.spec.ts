@@ -379,6 +379,24 @@ test("지금은 풀 수 없으면 반으로 돌아가기가 그 반의 반 화�
   await expect(page).toHaveURL(/\/classrooms\/2$/);
 });
 
+test("남은 시간은 매초가 아니라 얼마 남지 않았을 때와 끝났을 때만 읽어 준다", async ({ page }) => {
+  await page.clock.install();
+  await mockAttempt(page, inQuestion());
+  await page.goto("/lessons/2/1");
+  const timer = page.getByRole("timer");
+  await expect(timer).toHaveText(/^\d+초$/);
+  await expect(timer).not.toHaveAttribute("aria-live");
+
+  const spoken = page.getByRole("main").getByRole("status");
+  await expect(spoken).toHaveText("");
+  await page.clock.runFor(10_000);
+  await expect(spoken).toHaveText("");
+  await page.clock.runFor(12_000);
+  await expect(spoken).toHaveText("시간이 얼마 남지 않았어요.");
+  await page.clock.runFor(10_000);
+  await expect(spoken).toHaveText("시간이 끝났어요.");
+});
+
 /** 켜 둔 동안 응시 상태 읽기(GET .../attempt)만 실패시킨다. */
 const breakReads = async (page: Page, status: number, code = "SV001") => {
   const reads = { broken: true };
@@ -412,7 +430,9 @@ test("제출한 뒤 다시 읽기에 실패해도 고른 답이 남고, 다시 �
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
 });
 
-test("시간이 끝난 뒤 다시 읽기에 실패해도 연결이 돌아오면 저절로 넘어간다", async ({ page }) => {
+test("시간이 끝난 뒤 다시 읽기에 실패해도 연결이 돌아오면 저절로 넘어간다", async ({
+  page,
+}, testInfo) => {
   const { state } = await mockAttempt(page, {
     ...inQuestion(),
     current: { ...inQuestion().current, remainingMillis: 1500 },
@@ -423,10 +443,14 @@ test("시간이 끝난 뒤 다시 읽기에 실패해도 연결이 돌아오면 
   await page.waitForResponse((response) => response.status() === 503);
   await page.waitForResponse((response) => response.status() === 503);
   await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
+  const notice = page.getByText("연결이 불안정해요. 다시 확인하고 있어요.");
+  await expect(notice).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-다시-확인하는-중.png") });
 
   state.current = { phase: "READY", total: 5, nextIndex: 1, nextTimeLimitSec: 30 };
   reads.broken = false;
   await expect(page.getByRole("heading", { name: "2번 문제" })).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });
 
 test("처음부터 못 읽었으면 닫힌 차시라고 하지 않고 다시 시도할 수 있다", async ({ page }, testInfo) => {

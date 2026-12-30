@@ -53,7 +53,7 @@ const signUpMessage = (code?: string): string => {
       return `비밀번호가 너무 짧아요. ${MIN_PASSWORD_LENGTH}자 이상으로 다시 만들어 주세요.`;
     case "over_email_send_rate_limit":
     case "over_request_rate_limit":
-      return "지금은 가입이 밀려 있어요. 잠시 뒤에 다시 눌러 주세요.";
+      return "지금은 가입할 수 없어요. 잠시 뒤 다시 시도해 주세요.";
     default:
       // 아이디·비밀번호를 고쳐도 풀리지 않는 종류다. 학생이 혼자 해결할 수 없으니 그렇게 말한다.
       return "지금은 가입할 수 없어요. 선생님께 말씀해 주세요.";
