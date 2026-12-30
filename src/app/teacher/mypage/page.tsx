@@ -12,7 +12,7 @@ import { AppField, AppInput } from "@/components/app-field";
 import { TeacherShell } from "@/components/teacher/teacher-shell";
 import { useRun } from "@/components/teacher/use-run";
 import { useSignOut } from "@/components/teacher/use-sign-out";
-import { ErrorText, LoadingSkeleton, SkeletonBlock } from "@/components/states";
+import { ErrorText, LoadError, LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { saveTeacherProfile, useFindMyPage } from "@/api/generated";
 import type { TeacherResponseMyPage } from "@/api/generated/model";
@@ -73,7 +73,9 @@ export default function TeacherMyPage() {
           ) : (
             <>
               {/* 값이 오기 전에는 "–" 대신 같은 높이의 스켈레톤을 둔다. "–"는 값이 정말 없을 때만 쓴다. */}
-              {mypage.isPending ? (
+              {mypage.isLoadingError ? (
+                <LoadError error={mypage.error} onRetry={() => void mypage.refetch()} />
+              ) : mypage.isPending ? (
                 <LoadingSkeleton>{infoRows(undefined, true)}</LoadingSkeleton>
               ) : (
                 infoRows(profile, false)
@@ -81,6 +83,8 @@ export default function TeacherMyPage() {
               <div className="flex flex-wrap gap-2">
                 <AppButton
                   variant="outline"
+                  // 학교를 모르는 채 저장하면 학교가 비워진다.
+                  disabled={!mypage.data}
                   onClick={() => {
                     setName(profile?.name ?? "");
                     setEditingProfile(true);

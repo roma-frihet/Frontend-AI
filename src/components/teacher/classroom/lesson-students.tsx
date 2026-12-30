@@ -5,7 +5,7 @@
 
 import { AnswerTable } from "@/components/teacher/classroom/answer-table";
 import { Panel } from "@/components/surface";
-import { LoadingState } from "@/components/states";
+import { LoadError, LoadingState } from "@/components/states";
 import { useFindClassroomStudents, useFindScores } from "@/api/generated";
 import { cn } from "cn";
 
@@ -48,7 +48,19 @@ export function LessonStudents({
 
   const current = selected ?? list[0]?.student.membershipId ?? null;
 
-  if (students.isPending) return <LoadingState />;
+  // 점수를 모르면 답한 학생까지 "응답 안 함"이 된다. 둘 다 받은 뒤에 그린다.
+  const failed = [students, scores].filter((query) => query.isLoadingError);
+  if (failed.length > 0) {
+    return (
+      <Panel>
+        <LoadError
+          error={failed[0].error}
+          onRetry={() => failed.forEach((query) => void query.refetch())}
+        />
+      </Panel>
+    );
+  }
+  if (students.isPending || scores.isPending) return <LoadingState />;
 
   if (list.length === 0) {
     return (

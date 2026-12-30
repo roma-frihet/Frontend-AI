@@ -11,7 +11,7 @@ import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
-import { LoadingState } from "@/components/states";
+import { LoadError, LoadingState } from "@/components/states";
 import { LessonName } from "@/components/lesson-name";
 import { useFindQuestions } from "@/api/generated";
 import { cn } from "cn";
@@ -85,7 +85,11 @@ function PreviewBody({
         </button>
       </div>
 
-      {query.isPending ? (
+      {query.isLoadingError ? (
+        <div className="p-5">
+          <LoadError error={query.error} onRetry={() => void query.refetch()} />
+        </div>
+      ) : query.isPending ? (
         <LoadingState className="p-5 text-muted-foreground" />
       ) : !question ? (
         <p className="p-5 text-muted-foreground">

@@ -12,7 +12,7 @@ import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
 import { TableBox, td, th } from "@/components/teacher/panel";
 import { TextButton } from "@/components/text-action";
-import { LoadingState } from "@/components/states";
+import { LoadError, LoadingState } from "@/components/states";
 import { Chip, Panel } from "@/components/surface";
 import { useFindClassroomStudents } from "@/api/generated";
 import type { ClassroomResponseResult } from "@/api/generated/model";
@@ -60,7 +60,11 @@ export function StudentsTab({
         ) : null}
       </div>
 
-      {students.isPending ? (
+      {students.isLoadingError ? (
+        <Panel>
+          <LoadError error={students.error} onRetry={() => void students.refetch()} />
+        </Panel>
+      ) : students.isPending ? (
         <LoadingState />
       ) : list.length === 0 ? (
         <Panel>

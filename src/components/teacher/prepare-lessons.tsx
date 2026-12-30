@@ -102,6 +102,16 @@ export function PrepareLessons() {
     adding.setError(null);
   };
 
+  if (mypage.isLoadingError) {
+    return (
+      <TeacherShell title="차시·문제 준비">
+        <Panel>
+          <LoadError error={mypage.error} onRetry={() => void mypage.refetch()} />
+        </Panel>
+      </TeacherShell>
+    );
+  }
+
   if (!mypage.isPending && courses.length === 0) {
     return (
       <TeacherShell title="차시·문제 준비">
@@ -145,10 +155,12 @@ export function PrepareLessons() {
         <Panel className="gap-2">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-lg font-bold">차시</h2>
-            <span className="text-sm text-muted-foreground">{lessonList.length}개</span>
+            {lessons.data ? (
+              <span className="text-sm text-muted-foreground">{lessonList.length}개</span>
+            ) : null}
           </div>
 
-          {lessons.isError ? (
+          {lessons.isLoadingError ? (
             <div className="px-1">
               <LoadError error={lessons.error} onRetry={() => void lessons.refetch()} />
             </div>
@@ -215,7 +227,7 @@ export function PrepareLessons() {
           </form>
         </Panel>
 
-        {lessonNumber == null || !lesson ? (
+        {!lessons.data ? null : lessonNumber == null || !lesson ? (
           <Panel>
             <p className="text-muted-foreground">
               차시를 추가하면 문제를 만들 수 있어요.
@@ -334,7 +346,7 @@ export function PrepareLessons() {
 
             <Panel className="gap-0 p-0 sm:p-0">
               <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-                <h3 className="text-lg font-bold">문제 {questionList.length}개</h3>
+                <h3 className="text-lg font-bold">{questions.data ? `문제 ${questionList.length}개` : "문제"}</h3>
                 {everOpened ? (
                   <span className="text-sm text-muted-foreground">
                     이미 연 차시라 새 문제를 넣을 수 없어요
@@ -342,7 +354,11 @@ export function PrepareLessons() {
                 ) : null}
               </div>
 
-              {questions.isPending ? (
+              {questions.isLoadingError ? (
+                <div className="border-t border-border px-5 py-6">
+                  <LoadError error={questions.error} onRetry={() => void questions.refetch()} />
+                </div>
+              ) : questions.isPending ? (
                 <LoadingState className="border-t border-border px-5 py-6 text-muted-foreground" />
               ) : questionList.length === 0 ? (
                 <p className="border-t border-border px-5 py-7 text-center text-muted-foreground">
