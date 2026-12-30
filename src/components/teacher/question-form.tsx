@@ -3,7 +3,7 @@
 // 문제 추가 폼.
 //
 // 객관식은 보기를 2~5개 두고 하나를 정답으로 고른다. 보기가 2개면 O/X로 한 번에 채운다.
-// 주관식은 인정할 답을 쉼표로 여러 개 적는다. 서버는 둘 다 options로 받고,
+// 주관식은 인정할 답을 한 칸에 하나씩 적는다(`1,000`처럼 쉼표가 든 답이 있다). 서버는 둘 다 options로 받고,
 // 주관식의 options는 "인정하는 답"이다.
 //
 // 제한 시간은 문제 하나에 주는 시간이다(1~300초).
@@ -21,6 +21,7 @@ import {
   QuestionImageField,
   type QuestionImageValue,
 } from "@/components/teacher/question-image-field";
+import { ErrorText } from "@/components/states";
 import { isId } from "@/lib/id";
 import type { QuestionRequestSave, QuestionResponseResult } from "@/api/generated/model";
 import { cn } from "cn";
@@ -46,6 +47,7 @@ export function QuestionForm({
   initial,
   submitLabel = "문제 추가",
   onSubmit,
+  error,
   onCancel,
 }: {
   busy: boolean;
@@ -56,7 +58,10 @@ export function QuestionForm({
   /** 수정할 때 채워 넣을 값. 없으면 새 문제다 */
   initial?: QuestionResponseResult;
   submitLabel?: string;
-  onSubmit: (question: QuestionRequestSave) => void;
+  /** 저장하지 못한 이유. 버튼 바로 위에 보인다 */
+  error?: string | null;
+  /** 저장에 성공했으면 true. 새 문제는 그때만 입력을 비운다 */
+  onSubmit: (question: QuestionRequestSave) => Promise<boolean>;
   onCancel?: () => void;
 }) {
   const editing = initial != null;
@@ -69,13 +74,14 @@ export function QuestionForm({
       ? initial.options.map((option) => option.content ?? "")
       : emptyOptions(),
   );
-  const [correctIndex, setCorrectIndex] = useState(() =>
+  // 정답인 보기를 지우면 null이 된다. 다른 보기를 대신 정답으로 삼지 않고 다시 고르게 한다.
+  const [correctIndex, setCorrectIndex] = useState<number | null>(() =>
     Math.max(initial?.options?.findIndex((option) => option.isCorrect) ?? 0, 0),
   );
-  const [shortAnswers, setShortAnswers] = useState(() =>
-    initialChoice
-      ? ""
-      : (initial?.options ?? []).map((option) => option.content ?? "").join(", "),
+  const [shortAnswers, setShortAnswers] = useState<string[]>(() =>
+    !initialChoice && initial?.options?.length
+      ? initial.options.map((option) => option.content ?? "")
+      : [""],
   );
   const [timeLimitSec, setTimeLimitSec] = useState(
     String(initial?.timeLimitSec ?? DEFAULT_TIME_LIMIT_SEC),
@@ -88,31 +94,30 @@ export function QuestionForm({
 
   const isChoice = type === "MULTIPLE_CHOICE";
   const filledOptions = options.filter((option) => option.trim());
-  const answers = shortAnswers
-    .split(",")
-    .map((answer) => answer.trim())
-    .filter(Boolean);
+  const answers = shortAnswers.map((answer) => answer.trim()).filter(Boolean);
 
   // 그림만 있는 문제(수학 도형 등)도 있으므로 글이나 사진 중 하나만 있으면 된다.
   const ready =
     (content.trim() || image) &&
     (isChoice
-      ? filledOptions.length === options.length && options.length >= MIN_OPTIONS
+      ? filledOptions.length === options.length &&
+        options.length >= MIN_OPTIONS &&
+        correctIndex != null
       : answers.length > 0);
 
   const reset = () => {
     setContent("");
     setOptions(emptyOptions());
     setCorrectIndex(0);
-    setShortAnswers("");
+    setShortAnswers([""]);
     setExplanation("");
     setImage(null);
   };
 
-  const submit = (event: React.FormEvent) => {
+  const submit = async (event: React.FormEvent) => {
     event.preventDefault();
 
-    onSubmit({
+    const saved = await onSubmit({
       type: type as QuestionRequestSave["type"],
       content: content.trim() || null,
       imageId: image?.id ?? null,
@@ -126,7 +131,7 @@ export function QuestionForm({
         : answers.map((answer) => ({ content: answer, isCorrect: true })),
     });
 
-    if (!editing) reset();
+    if (saved && !editing) reset();
   };
 
   if (disabled) {
@@ -214,7 +219,8 @@ export function QuestionForm({
                   aria-label={`보기 ${index + 1} 삭제`}
                   onClick={() => {
                     setOptions(options.filter((_, i) => i !== index));
-                    if (correctIndex >= index && correctIndex > 0) {
+                    if (correctIndex === index) setCorrectIndex(null);
+                    else if (correctIndex != null && correctIndex > index) {
                       setCorrectIndex(correctIndex - 1);
                     }
                   }}
@@ -227,6 +233,12 @@ export function QuestionForm({
               )}
             </div>
           ))}
+
+          {correctIndex == null ? (
+            <p role="status" className="text-sm font-medium text-destructive">
+              정답이던 보기를 지웠어요. 정답을 다시 골라 주세요.
+            </p>
+          ) : null}
 
           <div className="flex flex-wrap gap-2">
             {options.length < MAX_OPTIONS ? (
@@ -247,7 +259,7 @@ export function QuestionForm({
                 className="h-9 px-3"
                 onClick={() => {
                   setOptions(["O", "X"]);
-                  setCorrectIndex(0);
+                  if (correctIndex != null) setCorrectIndex(0);
                 }}
               >
                 O / X로 채우기
@@ -256,19 +268,49 @@ export function QuestionForm({
           </div>
         </fieldset>
       ) : (
-        <AppField label="정답" htmlFor="answers">
-          <AppInput
-            id="answers"
-            placeholder="인정할 답을 쉼표로 구분해 적으세요"
-            value={shortAnswers}
-            onChange={(event) => setShortAnswers(event.target.value)}
-          />
+        <fieldset className="grid gap-2.5 border-0 p-0">
+          <legend className="mb-2 text-sm font-bold">정답</legend>
+
+          {shortAnswers.map((answer, index) => (
+            <div key={index} className="flex items-center gap-2.5">
+              <AppInput
+                placeholder="정답으로 인정할 답"
+                aria-label={`정답 ${index + 1}`}
+                value={answer}
+                onChange={(event) =>
+                  setShortAnswers(
+                    shortAnswers.map((item, i) => (i === index ? event.target.value : item)),
+                  )
+                }
+              />
+              {shortAnswers.length > 1 ? (
+                <button
+                  type="button"
+                  aria-label={`정답 ${index + 1} 삭제`}
+                  onClick={() => setShortAnswers(shortAnswers.filter((_, i) => i !== index))}
+                  className="inline-grid size-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              ) : null}
+            </div>
+          ))}
+
+          <AppButton
+            type="button"
+            variant="outline"
+            className="h-9 w-fit px-3"
+            onClick={() => setShortAnswers([...shortAnswers, ""])}
+          >
+            <Plus className="size-4" aria-hidden />
+            다른 답 추가
+          </AppButton>
           {answers.length > 1 ? (
             <p className="text-sm text-muted-foreground">
               {answers.length}개 답을 모두 정답으로 인정해요.
             </p>
           ) : null}
-        </AppField>
+        </fieldset>
       )}
 
       <AppField label="해설 (선택)" htmlFor="explanation">
@@ -279,6 +321,8 @@ export function QuestionForm({
           onChange={(event) => setExplanation(event.target.value)}
         />
       </AppField>
+
+      <ErrorText error={error ?? null} />
 
       <div className={cn("flex flex-wrap justify-end gap-2")}>
         {onCancel ? (

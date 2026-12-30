@@ -66,7 +66,10 @@ export function PrepareLessons() {
   const [copying, setCopying] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [previewing, setPreviewing] = useState(false);
-  const { run, busy, error } = useRun();
+  const { run, busy: running, error } = useRun();
+  // 새 문제의 저장 오류는 페이지 아래가 아니라 추가 버튼 옆에 보여 준다.
+  const adding = useRun();
+  const busy = running || adding.busy;
 
   const lessons = useFindLessons(course, { query: { enabled: hasCourse } });
   const lessonList = lessons.data?.data ?? [];
@@ -96,6 +99,7 @@ export function PrepareLessons() {
     setPicked([]);
     setEditingId(null);
     setRenaming(null);
+    adding.setError(null);
   };
 
   if (!mypage.isPending && courses.length === 0) {
@@ -358,7 +362,7 @@ export function PrepareLessons() {
                             submitLabel="수정 저장"
                             onCancel={() => setEditingId(null)}
                             onSubmit={(payload: QuestionRequestSave) =>
-                              void run(async () => {
+                              run(async () => {
                                 await updateQuestion(id, payload);
                                 setEditingId(null);
                               })
@@ -452,8 +456,9 @@ export function PrepareLessons() {
                 busy={busy}
                 disabled={everOpened}
                 disabledReason="이미 학생에게 연 차시예요. 새 문제는 다음 차시에 넣어 주세요."
+                error={adding.error}
                 onSubmit={(question: QuestionRequestSave) =>
-                  void run(() => createQuestion(course, lessonNumber, question))
+                  adding.run(() => createQuestion(course, lessonNumber, question))
                 }
               />
             </Panel>
