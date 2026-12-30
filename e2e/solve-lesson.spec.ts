@@ -824,7 +824,13 @@ test("새로고침한 뒤에도 뒤로 가면 묻고, 나가면 한 번에 나�
 
   await page.goBack();
   await expect(leaveDialog(page)).toBeVisible();
-  await leaveDialog(page).getByRole("button", { name: "나가기" }).click();
+  // 빠르게 두 번 눌러도 반 화면을 지나쳐 더 뒤로 가지 않는다.
+  await leaveDialog(page)
+    .getByRole("button", { name: "나가기" })
+    .evaluate((button: HTMLElement) => {
+      button.click();
+      button.click();
+    });
   await expect(page).toHaveURL("/classrooms/2");
   await page.goBack();
   await expect(page).toHaveURL("/");

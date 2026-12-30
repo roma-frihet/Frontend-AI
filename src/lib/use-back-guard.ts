@@ -35,7 +35,8 @@ export function useBackGuard(active: boolean, onBack: () => void) {
       if (window.location.pathname !== path || onGuard()) return;
 
       if (leaving.current) {
-        leaving.current();
+        // Next도 popstate에서 화면을 맞추며 진행 중인 이동을 버린다. 그 처리가 끝난 뒤에 이동한다.
+        setTimeout(leaving.current, 0);
         leaving.current = null;
       } else if (latest.current.active) {
         window.history.forward();
@@ -53,6 +54,8 @@ export function useBackGuard(active: boolean, onBack: () => void) {
   }, []);
 
   return useCallback((go: () => void) => {
+    // 빠르게 두 번 눌러도 한 번만 뒤로 간다.
+    if (leaving.current) return;
     if (!onGuard()) {
       go();
       return;
