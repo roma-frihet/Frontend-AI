@@ -21,6 +21,26 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** 저장소가 막힌 브라우저에서는 이번 방문 동안만 여기에 기억한다. */
+const memory = new Map<string, string>();
+
+function read(key: string): string {
+  try {
+    return memory.get(key) ?? window.localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function write(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+    memory.delete(key);
+  } catch {
+    memory.set(key, value);
+  }
+}
+
 function parse(raw: string | null): string[] {
   if (!raw) return [];
   try {
@@ -42,7 +62,7 @@ export function useSeenResults(owner?: string) {
   const storageKey = owner ? `${PREFIX}${owner}` : null;
   const raw = useSyncExternalStore(
     subscribe,
-    () => (storageKey ? (window.localStorage.getItem(storageKey) ?? "") : null),
+    () => (storageKey ? read(storageKey) : null),
     () => null,
   );
   const seen = raw == null ? null : new Set(parse(raw));
@@ -50,11 +70,9 @@ export function useSeenResults(owner?: string) {
   const markSeen = useCallback(
     (keys: string[]) => {
       if (!storageKey) return;
-      const entries = parse(window.localStorage.getItem(storageKey)).filter(
-        (item) => !keys.includes(item),
-      );
+      const entries = parse(read(storageKey)).filter((item) => !keys.includes(item));
       entries.push(...keys);
-      window.localStorage.setItem(storageKey, JSON.stringify(entries.slice(-MAX_ENTRIES)));
+      write(storageKey, JSON.stringify(entries.slice(-MAX_ENTRIES)));
       listeners.forEach((listener) => listener());
     },
     [storageKey],
