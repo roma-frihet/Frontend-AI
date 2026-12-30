@@ -49,6 +49,8 @@ export function useSession(): SessionState {
   return state;
 }
 
+// 기본값(global)은 요청이 실패하면 세션을 남긴다. local은 요청 전에 이 기기의 세션부터 지우므로
+// 서버 오류나 끊긴 연결에도 다음 사람에게 앞 사람의 화면이 열리지 않는다.
 export const signOut = async () => {
-  await getSupabaseClient().auth.signOut();
+  await getSupabaseClient().auth.signOut({ scope: "local" });
 };

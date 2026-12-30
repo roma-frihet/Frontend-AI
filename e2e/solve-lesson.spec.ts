@@ -337,7 +337,7 @@ test("주관식도 같은 시트에서 답을 적고 제출한다", async ({ pag
   await expect.poll(() => submits).toEqual([{ optionId: null, text: "이산화탄소" }]);
 });
 
-test("사진이 있는 긴 문제도 시트 안에서 스크롤해 제출할 수 있다", async ({ page }) => {
+test("사진이 있는 긴 문제도 풀이 화면 안에서 스크롤해 제출할 수 있다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { calls } = await mockAttempt(
     page,
@@ -362,8 +362,9 @@ test("사진이 있는 긴 문제도 시트 안에서 스크롤해 제출할 수
   const sheet = page.getByRole("main");
   await expect(sheet.getByRole("img", { name: "문제 사진" })).toHaveCSS("opacity", "1");
   const box = (await sheet.boundingBox())!;
-  expect(box.y).toBeGreaterThanOrEqual(8);
-  expect(box.y + box.height).toBeLessThanOrEqual(836);
+  // 풀이 화면은 화면 전체를 쓴다.
+  expect(box.y).toBe(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
   const { content, height } = await sheet.evaluate((el) => ({
     content: el.scrollHeight,
     height: el.clientHeight,

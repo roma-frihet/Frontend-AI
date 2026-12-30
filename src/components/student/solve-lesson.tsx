@@ -61,13 +61,17 @@ export function SolveLesson({
   const questionIndex = current?.questionIndex;
 
   // 문제가 바뀌면 서버에 저장돼 있던 임시 답으로 화면을 맞춘다(새로고침 복원).
+  // 떠난 화면은 숨은 채 상태가 남는다. 다른 학생이 로그인하면 캐시가 비워져 문제가 없는 때를 거치므로,
+  // 그때 앞 학생의 답을 지운다. 같은 학생이 나갔다 오면 캐시가 남아 고른 답이 그대로 있다.
   const restoredFor = useRef<number | null>(null);
   useEffect(() => {
-    if (questionIndex == null || restoredFor.current === questionIndex) return;
+    const index = questionIndex ?? null;
+    if (restoredFor.current === index) return;
 
-    restoredFor.current = questionIndex;
+    restoredFor.current = index;
     setOptionId(current?.draftOptionId ?? null);
     setText(current?.draftText ?? "");
+    setError(null);
   }, [questionIndex, current?.draftOptionId, current?.draftText]);
 
   // 홈과 반 화면이 푼 뒤에도 "문제 풀기"라고 하지 않게 한다. 다 풀면 미리 다시 받아 두고,

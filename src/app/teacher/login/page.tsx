@@ -17,6 +17,7 @@ import { TextLink } from "@/components/text-action";
 import { parseStudentLoginEmail } from "@/lib/student-login";
 import { getSupabaseClient, homeForRole, sessionRole } from "@/lib/supabase/client";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
+import { signOut } from "@/lib/use-session";
 
 export default function TeacherLoginPage() {
   const router = useRouter();
@@ -61,7 +62,7 @@ export default function TeacherLoginPage() {
 
       // 학생 계정으로 교사 화면에 들어오면 서버가 전부 막는다. 여기서 먼저 막아 준다.
       if (!role && parseStudentLoginEmail(email)) {
-        await supabase.auth.signOut();
+        await signOut();
         if (shown.current) setError("교사 계정이 아니에요. 학생이라면 학생 로그인을 이용해 주세요.");
         return;
       }

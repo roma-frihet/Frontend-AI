@@ -44,7 +44,7 @@ export function RecentScoreCard({
   );
 }
 
-function ScoreSummary({
+export function ScoreSummary({
   score,
   openLesson,
 }: {
