@@ -379,6 +379,78 @@ test("지금은 풀 수 없으면 반으로 돌아가기가 그 반의 반 화�
   await expect(page).toHaveURL(/\/classrooms\/2$/);
 });
 
+/** 켜 둔 동안 응시 상태 읽기(GET .../attempt)만 실패시킨다. */
+const breakReads = async (page: Page, status: number, code = "SV001") => {
+  const reads = { broken: true };
+  await page.route("**/attempt", (route) =>
+    reads.broken
+      ? route.fulfill({ status, json: { status, title: "Error", detail: "서버 문장", code } })
+      : route.fallback(),
+  );
+  return reads;
+};
+
+test("제출한 뒤 다시 읽기에 실패해도 고른 답이 남고, 다시 누르면 이어진다", async ({
+  page,
+}, testInfo) => {
+  const { state } = await mockAttempt(page, inQuestion());
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "엽록체" }).click();
+  const reads = await breakReads(page, 503);
+  await page.getByRole("button", { name: "제출" }).click();
+
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "다음 화면을 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.",
+  );
+  await expect(page.getByRole("button", { name: "엽록체" })).toHaveAttribute("aria-pressed", "true");
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-다시-읽기-실패.png") });
+
+  reads.broken = false;
+  state.current = { phase: "READY", total: 5, nextIndex: 1, nextTimeLimitSec: 30 };
+  await page.getByRole("button", { name: "제출" }).click();
+  await expect(page.getByRole("heading", { name: "2번 문제" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+});
+
+test("시간이 끝난 뒤 다시 읽기에 실패해도 연결이 돌아오면 저절로 넘어간다", async ({ page }) => {
+  const { state } = await mockAttempt(page, {
+    ...inQuestion(),
+    current: { ...inQuestion().current, remainingMillis: 1500 },
+  });
+  await page.goto("/lessons/2/1");
+  await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
+  const reads = await breakReads(page, 503);
+  await page.waitForResponse((response) => response.status() === 503);
+  await page.waitForResponse((response) => response.status() === 503);
+  await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
+
+  state.current = { phase: "READY", total: 5, nextIndex: 1, nextTimeLimitSec: 30 };
+  reads.broken = false;
+  await expect(page.getByRole("heading", { name: "2번 문제" })).toBeVisible();
+});
+
+test("처음부터 못 읽었으면 닫힌 차시라고 하지 않고 다시 시도할 수 있다", async ({ page }, testInfo) => {
+  await mockAttempt(page, inQuestion());
+  const reads = await breakReads(page, 503);
+  await page.goto("/lessons/2/1");
+
+  await expect(page.getByText("문제를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.")).toBeVisible();
+  await expect(page.getByText(/지금은 풀 수 없어요/)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-첫-읽기-실패.png") });
+  reads.broken = false;
+  await page.getByRole("button", { name: "다시 시도" }).click();
+  await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
+});
+
+test("푸는 중에 차시가 닫히면 풀 수 없다고 알린다", async ({ page }) => {
+  await mockAttempt(page, inQuestion());
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "엽록체" }).click();
+  await breakReads(page, 409, "LS002");
+  await page.getByRole("button", { name: "제출" }).click();
+  await expect(page.getByText(/지금은 풀 수 없어요/)).toBeVisible();
+});
+
 /** 풀고 있는 문제 하나. question으로 문제를 바꾼다. */
 const inQuestion = (question: object = {}) => ({
   phase: "IN_QUESTION",

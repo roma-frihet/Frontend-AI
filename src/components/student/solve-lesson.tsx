@@ -31,7 +31,7 @@ import {
   submitAttemptAnswer,
   useFindMyAttempt,
 } from "@/api/generated";
-import { ApiError } from "@/lib/api-fetcher";
+import { ApiError, isTemporaryError } from "@/lib/api-fetcher";
 import { cn } from "cn";
 
 const DRAFT_DEBOUNCE_MS = 400;
@@ -113,7 +113,11 @@ export function SolveLesson({
       await task();
       // 요청이 끝나기 전에 나갔으면 돌아간 화면은 그 전 상태를 읽었다. 한 번 더 읽게 한다.
       if (left.current) refreshScreens("active");
-      await attempt.refetch();
+      // 서버는 같은 문제의 시작과 제출을 다시 받아도 같은 결과를 준다. 같은 버튼을 다시 누르게 한다.
+      const { error: readError } = await attempt.refetch();
+      if (readError && isTemporaryError(readError)) {
+        setError("다음 화면을 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.");
+      }
     } catch (caught) {
       setError(
         caught instanceof ApiError
@@ -157,7 +161,27 @@ export function SolveLesson({
     );
   }
 
-  if (attempt.isError || !state) {
+  // 처음부터 못 읽었고 다시 시도하면 될 때. 차시가 닫힌 것과 구분한다.
+  if (!state && isTemporaryError(attempt.error)) {
+    return (
+      <QuizSheet title={`${lesson}차시`} onClose={leave}>
+        <p role="alert" className="st-text-14 text-st-ink-muted">
+          문제를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.
+        </p>
+        <StudentButton
+          size="submit"
+          className="mt-4"
+          disabled={attempt.isFetching}
+          onClick={() => void attempt.refetch()}
+        >
+          {attempt.isFetching ? "불러오고 있어요" : "다시 시도"}
+        </StudentButton>
+      </QuizSheet>
+    );
+  }
+
+  // 풀던 중에 다시 읽기가 잠깐 실패한 것은 넘긴다. 받아 둔 문제와 고른 답을 그대로 보여 준다.
+  if (!state || (attempt.isError && !isTemporaryError(attempt.error))) {
     return (
       <QuizSheet title={`${lesson}차시`} onClose={leave}>
         <p className="st-text-14 text-st-ink-muted">
