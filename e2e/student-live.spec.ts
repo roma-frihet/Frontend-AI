@@ -102,3 +102,37 @@ test("수업 코드를 적는 중에 다시 받아도 적던 글자가 남는다
   await expect(code).toHaveValue("7K3");
   await expect(code).toBeFocused();
 });
+
+test("리포트를 계속 받지 못하면 다시 받는 동안에도 오류 안내가 남고, 되살아나면 저절로 보인다", async ({
+  page,
+}) => {
+  const { lesson, reads } = await openApp(page, "/");
+  let fail = true;
+  let release = () => {};
+  let held = Promise.resolve();
+  await page.route(`**${PATHS.report}`, async (route) => {
+    await held;
+    return fail ? route.fulfill({ status: 500 }) : route.fallback();
+  });
+  lesson.open = true;
+  const retry = page.getByRole("button", { name: "다시 불러오기" });
+  // 목록을 받고 실패한 뒤 한 번 더 시도할 때까지 시계를 돌린다.
+  await expect(async () => {
+    await page.clock.runFor(1000);
+    await expect(retry).toBeVisible({ timeout: 200 });
+  }).toPass();
+
+  held = new Promise<void>((resolve) => (release = resolve));
+  const [again] = await Promise.all([
+    page.waitForRequest(`**${PATHS.report}`),
+    page.clock.runFor(9000),
+  ]);
+  expect(again).toBeTruthy();
+  await expect(retry).toBeVisible();
+
+  fail = false;
+  const before = reads.report;
+  release();
+  await expect(solve(page)).toBeVisible();
+  expect(reads.report).toBe(before + 1);
+});

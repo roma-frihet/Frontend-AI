@@ -599,6 +599,19 @@ test("풀다가 나가거나 뒤로 가면 이어서 풀기로 바뀐다", async
   await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
 });
 
+test("나갈지 묻는 창을 띄운 채 뒤로 갔다가 돌아오면 창이 닫혀 있다", async ({ page }) => {
+  await openLessonApp(page);
+  await page.getByRole("button", { name: "시작" }).click();
+  await page.getByRole("button", { name: "나가기" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+
+  await page.getByRole("button", { name: "이어서 풀기" }).click();
+  await expect(page.getByRole("button", { name: "제출" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
 /** 다음 시작·제출 요청 하나를 붙들어 둔다. 돌려받은 함수를 부르면 서버가 처리하고 응답한다. */
 const holdRequest = async (page: Page, action: "start" | "submit") => {
   let release = () => {};

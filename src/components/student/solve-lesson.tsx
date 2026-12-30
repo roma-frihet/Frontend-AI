@@ -11,7 +11,7 @@
 // - 시간을 넘기면 임시 저장해 둔 답으로 채점된다. 그래서 답을 고를 때마다 저장을 보낸다.
 // - 화면 복원은 GET .../attempt 하나로 된다. phase가 지금 어디인지 알려 준다.
 
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -58,6 +58,8 @@ export function SolveLesson({
   const [error, setError] = useState<string | null>(null);
   // 나갈지 묻고 있는 문제. 묻는 동안 시간이 끝나 문제가 넘어가면 창도 함께 닫힌다.
   const [leavingFrom, setLeavingFrom] = useState<number | null>(null);
+  // 창을 띄운 채 뒤로 가면 이 화면은 숨은 채 상태가 남는다. 다시 들어왔을 때 창이 떠 있지 않게 닫아 둔다.
+  useLayoutEffect(() => () => setLeavingFrom(null), []);
 
   const current = state?.current;
   const question = current?.question;
@@ -145,10 +147,7 @@ export function SolveLesson({
     void refetch({ cancelRefetch: false });
   }, [refetch]);
 
-  const leave = () => {
-    setLeavingFrom(null);
-    router.replace(`/classrooms/${roomId}`);
-  };
+  const leave = () => router.replace(`/classrooms/${roomId}`);
 
   if (attempt.isPending) {
     return (
