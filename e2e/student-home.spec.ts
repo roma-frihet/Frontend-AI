@@ -1044,7 +1044,7 @@ test("성적 그래프는 차시가 많아도 글자가 겹치지 않고 말풍�
     ];
     expect(problems, name).toEqual([]);
     await chart.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: testInfo.outputPath(`evidence-그래프-${count}차시.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`evidence-그래프-${name.replace(", ", "-").replaceAll(" ", "-")}.png`) });
   }
 });
 

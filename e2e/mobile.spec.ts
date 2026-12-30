@@ -120,13 +120,14 @@ const STUDENT_STUBS = {
   },
 };
 
-/** 경로를 열고 내용을 다 받은 뒤에 잰다. 로딩이나 오류 화면을 재면 넘침을 놓친다. */
-const openLoaded = async (page: Page, path: string) => {
+/** 경로를 열고 내용(shown)을 다 받은 뒤에 잰다. 로딩이나 오류 화면을 재면 넘침을 놓친다. */
+const openLoaded = async (page: Page, path: string, shown: string | RegExp) => {
   await page.goto(path);
   await page.waitForLoadState("networkidle");
   await expect(page.getByText("불러오는 중…").filter({ visible: true })).toHaveCount(0);
   await expect(page.getByRole("status", { name: "불러오는 중…" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "다시 불러오기" })).toHaveCount(0);
+  await expect(page.getByText(shown).filter({ visible: true }).first()).toBeVisible();
   // 로그인 화면으로 튕기면 다른 화면을 재게 된다.
   expect(new URL(page.url()).pathname).toBe(path.split(/[?#]/)[0]);
 };
@@ -147,25 +148,24 @@ test("학생 화면이 좁은 화면에서 넘치지 않는다", async ({ page }
   });
   await signInCookie(page);
 
-  for (const [name, path] of [
-    ["홈", "/"],
-    ["반 화면", "/classrooms/2"],
-    ["상점", "/shop"],
-    ["마이페이지", "/mypage"],
-    ["가입 정보", "/signup/profile"],
-    ["비밀번호 변경", "/password"],
-    ["문제 풀기", "/lessons/2/1"],
-    ["QR 참여", "/join#WWWWWW"],
-  ]) {
+  for (const [name, path, shown] of [
+    ["홈", "/", "문제 풀기"],
+    ["반 화면", "/classrooms/2", "1차시 · 광합성"],
+    ["상점", "/shop", "둥근 안경"],
+    ["마이페이지", "/mypage", "3학년 과학 5반"],
+    ["가입 정보", "/signup/profile", "kim_01"],
+    ["비밀번호 변경", "/password", "새 비밀번호를 정해 주세요"],
+    ["문제 풀기", "/lessons/2/1", "짧은 보기"],
+    ["QR 참여", "/join#WWWWWW", "학생으로 참여할까요?"],
+  ] as const) {
     await test.step(name, async () => {
-      await openLoaded(page, path);
+      await openLoaded(page, path, shown);
       await expectStudentNoOverflow(page, `학생 ${name}`);
     });
   }
 
   await mockApi(page, { ...STUDENT_STUBS, "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS });
-  await openLoaded(page, "/classrooms");
-  await expect(page.getByRole("heading", { name: "2025학년도" })).toBeVisible();
+  await openLoaded(page, "/classrooms", "2025학년도");
   await expectStudentNoOverflow(page, "학생 수업(카드 여러 개)");
 });
 
@@ -175,19 +175,19 @@ test("교사 화면이 좁은 화면에서 넘치지 않는다", async ({ page }
   await mockApi(page, teacherStubs());
   await signInAsTeacher(page);
 
-  for (const [name, path] of [
-    ["학급 관리", "/teacher"],
-    ["반 수업 진행", "/teacher/classrooms/2"],
-    ["차시 상세", "/teacher/classrooms/2?lesson=1"],
-    ["반 비교", "/teacher/classrooms/2?lesson=1&view=compare"],
-    ["학생", "/teacher/classrooms/2?tab=students"],
-    ["성적", "/teacher/classrooms/2?tab=scores"],
-    ["수업 중 화면", "/teacher/classrooms/2/live?lesson=1"],
-    ["차시·문제 준비", "/teacher/prepare"],
-    ["마이페이지", "/teacher/mypage"],
-  ]) {
+  for (const [name, path, shown] of [
+    ["학급 관리", "/teacher", "1차시까지 마감"],
+    ["반 수업 진행", "/teacher/classrooms/2", "문제 넣으러 가기"],
+    ["차시 상세", "/teacher/classrooms/2?lesson=1", "평균 맞힌 문제"],
+    ["반 비교", "/teacher/classrooms/2?lesson=1&view=compare", "반별 비교"],
+    ["학생", "/teacher/classrooms/2?tab=students", "김하늘"],
+    ["성적", "/teacher/classrooms/2?tab=scores", /전체 평균/],
+    ["수업 중 화면", "/teacher/classrooms/2/live?lesson=1", /모두 응답했어요|아직 \d+명/],
+    ["차시·문제 준비", "/teacher/prepare", /광합성이 일어나는 곳은/],
+    ["마이페이지", "/teacher/mypage", "다원중학교"],
+  ] as const) {
     await test.step(name, async () => {
-      await openLoaded(page, path);
+      await openLoaded(page, path, shown);
       await expectNoOverflow(page, `교사 ${name}`);
     });
   }
