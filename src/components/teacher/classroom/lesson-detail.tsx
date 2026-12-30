@@ -29,7 +29,7 @@ import {
 } from "@/components/teacher/lesson-status";
 import { StudentPreview } from "@/components/teacher/student-preview";
 import { useRun } from "@/components/teacher/use-run";
-import { ErrorText, LoadingState } from "@/components/states";
+import { ErrorText, LoadError, LoadingState } from "@/components/states";
 import { Chip, Panel } from "@/components/surface";
 import { TextLink, ToggleChip } from "@/components/text-action";
 import { LessonName } from "@/components/lesson-name";
@@ -156,6 +156,10 @@ export function LessonDetail({
 
       {!opened ? (
         <NotOpened courseId={courseId} lessonNumber={number} />
+      ) : stats.isLoadingError ? (
+        <Panel>
+          <LoadError error={stats.error} onRetry={() => void stats.refetch()} />
+        </Panel>
       ) : stats.isPending ? (
         <LoadingState />
       ) : (
@@ -263,7 +267,9 @@ function NotOpened({ courseId, lessonNumber }: { courseId: number; lessonNumber:
       <p className="text-muted-foreground">
         아직 열지 않은 차시예요. 열면 제출 현황과 정답률을 여기에서 볼 수 있어요.
       </p>
-      {questions.isPending ? (
+      {questions.isLoadingError ? (
+        <LoadError error={questions.error} onRetry={() => void questions.refetch()} />
+      ) : questions.isPending ? (
         <LoadingState />
       ) : list.length === 0 ? (
         <p>

@@ -13,7 +13,7 @@ import { AppButton } from "@/components/app-button";
 import { AppSelect } from "@/components/app-select";
 import { statusIn } from "@/components/teacher/classroom/lessons-tab";
 import { TableBox, td, th } from "@/components/teacher/panel";
-import { ErrorText } from "@/components/states";
+import { ErrorText, LoadError } from "@/components/states";
 import { Callout, Panel } from "@/components/surface";
 import { lessonLabel, LessonName } from "@/components/lesson-name";
 import { exportScores, getFindQuestionStatsQueryOptions } from "@/api/generated";
@@ -60,6 +60,8 @@ export function ScoresTab({
     ),
   });
 
+  const failed = results.filter((result) => result.isLoadingError);
+
   const [exportOpen, setExportOpen] = useState(false);
 
   return (
@@ -86,13 +88,22 @@ export function ScoresTab({
         />
       ) : null}
 
+      {failed.length > 0 ? (
+        <Panel>
+          <LoadError
+            error={failed[0].error}
+            onRetry={() => failed.forEach((result) => void result.refetch())}
+          />
+        </Panel>
+      ) : null}
+
       {opened.length === 0 ? (
         <Panel>
           <p className="text-muted-foreground">
             아직 이 반에서 연 차시가 없어요. 수업 진행에서 차시를 열면 여기에 결과가 모여요.
           </p>
         </Panel>
-      ) : (
+      ) : failed.length === results.length ? null : (
         <TableBox label="차시별 결과">
           <thead>
             <tr>

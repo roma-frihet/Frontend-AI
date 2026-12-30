@@ -18,7 +18,7 @@ import { CreateClassroomDialog } from "@/components/teacher/create-classroom-dia
 import { EditCourseYearDialog } from "@/components/teacher/edit-course-year-dialog";
 import { TeacherShell } from "@/components/teacher/teacher-shell";
 import { useRun } from "@/components/teacher/use-run";
-import { ErrorText, LoadingState } from "@/components/states";
+import { ErrorText, LoadError, LoadingState } from "@/components/states";
 import { Callout, Chip, Panel, panelClass } from "@/components/surface";
 import { IconButton } from "@/components/text-action";
 import { LessonName } from "@/components/lesson-name";
@@ -44,6 +44,8 @@ export default function TeacherHomePage() {
 
   const live = rooms.filter((room) => room.openLesson);
   const pending = mypage.isPending || summaries.isPending;
+  // 둘 중 하나라도 못 받으면 반이 없는 것처럼 보이므로 화면 전체를 실패로 알린다.
+  const failed = [mypage, summaries].filter((query) => query.isLoadingError);
 
   return (
     <TeacherShell
@@ -56,7 +58,14 @@ export default function TeacherHomePage() {
         </AppButton>
       }
     >
-      {pending ? (
+      {failed.length > 0 ? (
+        <Panel>
+          <LoadError
+            error={failed[0].error}
+            onRetry={() => failed.forEach((query) => void query.refetch())}
+          />
+        </Panel>
+      ) : pending ? (
         <LoadingState />
       ) : courses.length === 0 ? (
         <Panel>

@@ -107,7 +107,7 @@ export function TeacherShell({
           {mypage.isPending ? (
             <SkeletonBlock className="h-6 w-28" />
           ) : (
-            <p className="font-bold">{profile?.schoolName ?? "–"}</p>
+            <p className="font-bold">{mypage.data ? (profile?.schoolName ?? "–") : "불러오지 못했어요"}</p>
           )}
           {mypage.isPending ? (
             <SkeletonBlock className="h-5 w-20" />

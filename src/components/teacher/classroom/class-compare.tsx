@@ -6,7 +6,7 @@
 import { LOW_RATE, percent } from "@/components/teacher/lesson-status";
 import { TableBox, td, th } from "@/components/teacher/panel";
 import { Panel } from "@/components/surface";
-import { LoadingState } from "@/components/states";
+import { LoadError, LoadingState } from "@/components/states";
 import { useFindQuestionStats } from "@/api/generated";
 import { cn } from "cn";
 
@@ -47,7 +47,9 @@ export function ClassCompare({
         </span>
       </div>
 
-      {query.isPending ? (
+      {query.isLoadingError ? (
+        <LoadError error={query.error} onRetry={() => void query.refetch()} />
+      ) : query.isPending ? (
         <LoadingState />
       ) : rooms.length < 2 ? (
         <p className="text-muted-foreground">

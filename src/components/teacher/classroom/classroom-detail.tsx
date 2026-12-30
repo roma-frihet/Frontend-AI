@@ -107,7 +107,7 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
   const { run, busy, error } = useRun();
   const [deleting, setDeleting] = useState(false);
 
-  if (classrooms.isError) {
+  if (classrooms.isLoadingError) {
     return (
       <TeacherShell title="반">
         <Panel>
@@ -175,7 +175,7 @@ export function ClassroomDetail({ params }: { params: Promise<{ classroomId: str
 
         <AppTabsPanels tab={query.tab}>
           <AppTabsContent value="lessons" className="grid gap-gap">
-            {lessons.isError ? (
+            {lessons.isLoadingError ? (
               <Panel>
                 <LoadError error={lessons.error} onRetry={() => void lessons.refetch()} />
               </Panel>

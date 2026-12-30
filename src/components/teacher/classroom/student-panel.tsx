@@ -89,7 +89,7 @@ export function StudentPanel({
 
       {detail.isPending ? (
         <LoadingState />
-      ) : detail.isError ? (
+      ) : detail.isLoadingError ? (
         <ErrorText error={errorMessage(detail.error)} />
       ) : (
         <>
