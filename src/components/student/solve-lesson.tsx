@@ -136,9 +136,11 @@ export function SolveLesson({
   );
 
   // 시간이 다 되면 서버가 임시 저장된 답으로 확정해 준다. 다시 읽어 결과를 받는다.
+  // 확정될 때까지 되풀이해 불리므로, 앞 요청이 아직 안 끝났으면 취소하지 않고 기다린다.
+  const { refetch } = attempt;
   const onExpire = useCallback(() => {
-    void attempt.refetch();
-  }, [attempt]);
+    void refetch({ cancelRefetch: false });
+  }, [refetch]);
 
   const leave = () => router.replace(`/classrooms/${roomId}`);
 

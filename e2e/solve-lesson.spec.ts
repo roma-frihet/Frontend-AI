@@ -597,3 +597,60 @@ test("시작이 끝나기 전에 뒤로 가도 끝난 뒤에는 이어서 풀기
   release();
   await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
 });
+
+test("답을 고르지 않은 채 시간이 끝나도 새로고침 없이 넘어간다", async ({ page }) => {
+  const { state } = await mockAttempt(page, {
+    phase: "IN_QUESTION",
+    total: 2,
+    nextIndex: 0,
+    current: { questionIndex: 0, question: QUESTION, remainingMillis: 1000 },
+  });
+
+  await page.goto("/lessons/2/1");
+  // 서버는 마감 뒤 유예 시간이 지나야 확정한다. 0초 직후에 다시 읽으면 아직 푸는 중이다.
+  await expect(page.getByText("0초", { exact: true })).toBeVisible();
+  await page.waitForResponse((response) => response.url().endsWith("/attempt"));
+  await expect(page.getByText(QUESTION.content)).toBeVisible();
+
+  state.current = {
+    phase: "READY",
+    total: 2,
+    nextIndex: 1,
+    nextTimeLimitSec: 30,
+    last: { questionIndex: 0, byTimeout: true },
+  };
+
+  await expect(page.getByRole("heading", { name: "2번 문제" })).toBeVisible();
+  // 확정된 뒤에는 더 묻지 않는다.
+  let extra = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/attempt")) extra += 1;
+  });
+  await page.waitForTimeout(2500);
+  expect(extra).toBe(0);
+});
+
+test("시간이 끝난 뒤 응답이 느려도 요청을 겹쳐 보내지 않는다", async ({ page }) => {
+  await mockAttempt(page, {
+    phase: "IN_QUESTION",
+    total: 2,
+    nextIndex: 0,
+    current: { questionIndex: 0, question: QUESTION, remainingMillis: 1000 },
+  });
+  await page.goto("/lessons/2/1");
+  await expect(page.getByText(QUESTION.content)).toBeVisible();
+
+  let sent = 0;
+  await page.route("**/attempt", async (route) => {
+    sent += 1;
+    await new Promise((resolve) => setTimeout(resolve, 4000));
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ phase: "READY", total: 2, nextIndex: 1, nextTimeLimitSec: 30 }),
+    });
+  });
+
+  await expect(page.getByRole("heading", { name: "2번 문제" })).toBeVisible({ timeout: 10_000 });
+  expect(sent).toBe(1);
+});
