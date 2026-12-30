@@ -880,6 +880,7 @@ for (const [type, answer] of [
     await enter(page);
     await give(page);
     await page.getByRole("button", { name: /나가기/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "나가기" }).click();
     await expect(page).toHaveURL("/classrooms/2");
     await enter(page);
     await expectAnswer(page, true);

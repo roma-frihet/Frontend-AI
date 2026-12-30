@@ -4,7 +4,6 @@
 
 import { Mascot } from "@/components/student/mascot";
 import { StudentCard } from "@/components/student/student-card";
-import { STUDENT_POINTS } from "@/components/student/student-points";
 import { useFindMyStudentProfile } from "@/api/generated";
 
 export function GreetingCard() {
@@ -29,7 +28,7 @@ export function GreetingCard() {
           반가워요, {name ? `${name} ` : ""}학생!
         </h1>
         <div className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-st-butter-line bg-st-butter px-2.5 py-1">
-          <span className="st-text-13 font-extrabold text-st-point">{STUDENT_POINTS}P</span>
+          <span className="st-text-13 font-extrabold text-st-point">포인트 준비 중</span>
         </div>
       </div>
 
