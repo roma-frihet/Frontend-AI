@@ -21,9 +21,9 @@ import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 export const JOIN_CODE_LENGTH = 6;
 
-/** 참여하면 칸이 하나씩 이만큼 늦게 튄다. 다 튈 때까지 창을 닫지 않는다. */
+/** 참여하면 칸이 하나씩 이만큼 늦게 튄다. 칸과 마스코트가 다 뛸 때까지 창을 닫지 않는다. */
 const BOUNCE_STEP_MS = 40;
-const BOUNCE_ALL_MS = 500;
+const CELEBRATE_MS = 700;
 
 /** 입력한 글자를 수업 코드 모양으로 맞춘다. 코드는 영문 대문자와 숫자뿐이라 한글 등 다른 글자는 받지 않는다. */
 export const normalizeJoinCode = (value: string) =>
@@ -35,7 +35,7 @@ export const normalizeJoinCode = (value: string) =>
 export const JOIN_CODE_HINT = "선생님이 알려 준 6자리 수업 코드를 입력해 주세요.";
 
 /** 수업 코드 입력 상태와 제출. */
-function useJoinClassroom(onJoined?: () => void) {
+function useJoinClassroom(onJoined?: () => void, onAccepted?: () => void) {
   const queryClient = useQueryClient();
   const showToast = useStudentToast();
 
@@ -61,9 +61,10 @@ function useJoinClassroom(onJoined?: () => void) {
     try {
       await joinClassroom({ joinCode: code });
       showToast(`'${code}' 수업에 참여했어요!`);
+      onAccepted?.();
       if (!prefersReducedMotion()) {
         setJoined(true);
-        await new Promise((resolve) => setTimeout(resolve, BOUNCE_ALL_MS));
+        await new Promise((resolve) => setTimeout(resolve, CELEBRATE_MS));
         setJoined(false);
       }
       setCode("");
@@ -94,12 +95,19 @@ function useJoinClassroom(onJoined?: () => void) {
  */
 export function JoinCodeForm({
   autoFocus = false,
+  onAccepted,
   onJoined,
 }: {
   autoFocus?: boolean;
+  /** 서버가 코드를 받아 준 순간. 이때부터 칸이 튄다 */
+  onAccepted?: () => void;
+  /** 칸이 다 튄 뒤 */
   onJoined?: () => void;
 }) {
-  const { code, setCode, error, submitting, joined, onSubmit } = useJoinClassroom(onJoined);
+  const { code, setCode, error, submitting, joined, onSubmit } = useJoinClassroom(
+    onJoined,
+    onAccepted,
+  );
   const [focused, setFocused] = useState(autoFocus);
 
   return (

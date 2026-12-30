@@ -1,6 +1,6 @@
 "use client";
 
-// 홈 맨 위의 인사말. 상점에서 꾸민 마스코트가 손을 흔든다.
+// 홈 맨 위의 인사말. 상점에서 꾸민 마스코트가 손을 흔들고, 누르면 폴짝 뛴다.
 
 import { Mascot } from "@/components/student/mascot";
 import { StudentCard } from "@/components/student/student-card";
@@ -33,7 +33,7 @@ export function GreetingCard() {
       </div>
 
       <div className="relative -mr-1 -mb-2 flex h-16 w-18 shrink-0 items-end justify-center">
-        <Mascot wave className="size-full" />
+        <Mascot wave hopOnTap className="size-full" />
       </div>
     </StudentCard>
   );

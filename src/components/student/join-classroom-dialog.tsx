@@ -7,12 +7,13 @@
 // 수업 중에 선생님이 코드를 부르면 바로 찾아야 하고 코드는 5분 뒤 만료된다. 그래서 맨 위에 두되,
 // 한 학기에 몇 번 안 쓰는 기능이라 입력 칸은 숨기고 문구와 버튼 한 줄만 보인다.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 
 import { JoinCodeForm } from "@/components/student/join-classroom-card";
 import { Mascot } from "@/components/student/mascot";
+import { hopMascot } from "@/components/student/mascot-hop";
 import { StudentCard } from "@/components/student/student-card";
 import { StudentIcon } from "@/components/student/student-icon";
 import { STUDENT_SCOPE } from "@/components/student/student-scope";
@@ -20,6 +21,7 @@ import { useVisibleCenter } from "@/lib/use-visible-center";
 
 export function JoinClassroomDialog() {
   const [open, setOpen] = useState(false);
+  const mascotRef = useRef<SVGSVGElement>(null);
   // 키보드에 가리지 않게 키보드를 뺀 보이는 영역의 가운데에 둔다.
   const center = useVisibleCenter(open);
 
@@ -45,7 +47,7 @@ export function JoinClassroomDialog() {
         >
           {/* 창 위로 머리를 내민 봄이. */}
           <div className="absolute -top-10 left-1/2 size-20 -translate-x-1/2" aria-hidden>
-            <Mascot wave className="size-full" />
+            <Mascot ref={mascotRef} wave className="size-full" />
           </div>
           <DialogPrimitive.Close
             aria-label="닫기"
@@ -59,7 +61,11 @@ export function JoinClassroomDialog() {
           <DialogPrimitive.Description className="st-text-13 mt-1 text-st-ink-muted">
             선생님이 알려 준 영문·숫자 6자리 코드예요.
           </DialogPrimitive.Description>
-          <JoinCodeForm autoFocus onJoined={() => setOpen(false)} />
+          <JoinCodeForm
+            autoFocus
+            onAccepted={() => hopMascot(mascotRef.current)}
+            onJoined={() => setOpen(false)}
+          />
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
