@@ -70,6 +70,12 @@ export const renewAccessToken = async (rejected: Session | null): Promise<string
     const { data, error } = await getSupabaseClient().auth.refreshSession();
     if (error && ["connection", "unavailable"].includes(authErrorReason(error))) throw error;
     if (data.session?.user.id === now.user.id) return data.session.access_token;
+
+    // 다른 탭이 같은 때에 새로 받았으면 이 탭이 받은 것은 버려진다. 그 탭이 저장한 토큰을 쓴다.
+    const latest = await readSession();
+    if (latest?.user.id === now.user.id && latest.access_token !== now.access_token) {
+      return latest.access_token;
+    }
   }
 
   await endSession(rejected?.access_token ?? null);

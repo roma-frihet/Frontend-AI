@@ -37,6 +37,7 @@ import {
   normalizeLoginId,
 } from "@/lib/student-login";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
+import { useOnAccountChange } from "@/lib/use-session";
 
 const STEPS = ["아이디와 비밀번호", "학교", "학번과 이름"] as const;
 
@@ -86,6 +87,11 @@ export default function StudentSignupPage() {
     setPasswordAgain("");
     setError(null);
     setAccountCreated(false);
+  });
+
+  // 가입 정보를 저장하기 전에 로그인이 끝나거나 다른 사람으로 바뀌면, 적은 값을 그 계정에 저장하지 않게 떠난다.
+  useOnAccountChange((signedIn) => {
+    if (accountCreated) router.replace(signedIn ? "/" : "/login");
   });
 
   const canGoNext =

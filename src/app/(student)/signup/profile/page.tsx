@@ -20,6 +20,7 @@ import {
 import { LoadError, LoadingState } from "@/components/states";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
+import { useStudentReady } from "@/components/student/use-student-ready";
 import { Callout } from "@/components/surface";
 import { createStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
@@ -32,6 +33,8 @@ const EMPTY_PROFILE: StudentNumberValue = { grade: "", classNumber: "", seatNumb
 
 export default function StudentProfilePage() {
   const router = useRouter();
+  // 적는 동안 로그인이 끝나면 로그인으로 보낸다.
+  useStudentReady();
 
   const [loginId, setLoginId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);

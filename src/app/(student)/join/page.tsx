@@ -25,6 +25,7 @@ import { ApiError } from "@/lib/api-fetcher";
 import { JOIN_PATH, clearPendingJoin, readPendingJoin, savePendingJoin } from "@/lib/pending-join";
 import { readSession } from "@/lib/supabase/client";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
+import { useOnAccountChange } from "@/lib/use-session";
 
 /** 새 코드를 받아야 풀리는 오류. 새로 발급하면 앞 코드는 없는 코드가 된다. */
 const DEAD_CODE: Record<string, string> = {
@@ -58,6 +59,9 @@ export default function JoinPage() {
     setView({ kind: "loading" });
     setError(null);
   });
+
+  // 켜 둔 동안 로그인이 끝나면 앞 학생의 이름을 두지 않고 다시 읽는다.
+  useOnAccountChange(() => setRound((last) => last + 1));
 
   useEffect(() => {
     const load = async () => {

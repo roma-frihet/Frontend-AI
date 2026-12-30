@@ -57,7 +57,11 @@ export default function TeacherApplyPage() {
   if (!signedIn || role || mine.isPending) {
     return (
       <AuthShell badge="교사" title="교사 가입 신청">
-        <LoadingState />
+        {session.status === "offline" ? (
+          <ErrorText error="연결이 끊겼어요. 인터넷 연결을 확인해 주세요." />
+        ) : (
+          <LoadingState />
+        )}
       </AuthShell>
     );
   }

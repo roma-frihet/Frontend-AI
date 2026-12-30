@@ -133,6 +133,64 @@ test("다른 탭에서 다른 학생이 로그인하면 켜 둔 화면도 그 �
   await expect(page.locator("main:visible")).not.toContainText("김하늘");
 });
 
+/** 한 탭에서 김하늘이 쓰는 동안 다른 탭에서 이서준이 로그인한다. */
+const otherStudentSignsIn = async (page: Page, stubs: Record<string, unknown>) => {
+  stubs["/api/v1/student-profiles/me"] = {
+    profile: { ...STUDENT_PROFILE.profile, name: "이서준", loginId: "lee_02" },
+  };
+  const other = await page.context().newPage();
+  await mockSupabaseAuth(other);
+  await mockApi(other, stubs);
+  await other.goto("/login");
+  await signIn(other, "lee_02");
+  await expect(other).not.toHaveURL("/login");
+};
+
+test("참여를 묻는 동안 다른 탭에서 계정이 바뀌면 그 학생의 이름으로 다시 묻는다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  const stubs: Record<string, unknown> = { ...STUDENT };
+  await mockApi(page, stubs);
+  await page.goto("/login");
+  await signIn(page);
+  await expect(greeting(page)).toBeVisible();
+  await page.goto("/join#ABC234");
+  await expect(page.getByText("김하늘 학생으로 참여할까요?")).toBeVisible();
+
+  await otherStudentSignsIn(page, stubs);
+  await expect(page.getByText("이서준 학생으로 참여할까요?")).toBeVisible();
+  await expect(page.getByText("김하늘 학생으로 참여할까요?")).toHaveCount(0);
+});
+
+test("새 비밀번호를 적는 동안 다른 탭에서 계정이 바뀌면 적은 값이 남지 않는다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  const stubs: Record<string, unknown> = { ...STUDENT };
+  await mockApi(page, stubs);
+  await page.goto("/login");
+  await signIn(page);
+  await expect(greeting(page)).toBeVisible();
+  await page.goto("/password");
+  const password = page.getByLabel("새 비밀번호", { exact: true });
+  await password.fill("mine-1234");
+
+  await otherStudentSignsIn(page, stubs);
+  await expect(password).toHaveValue("");
+});
+
+test("가입 정보를 적는 동안 로그인이 끝나면 로그인으로 간다", async ({ page }) => {
+  await signInCookie(page);
+  await mockSupabaseAuth(page);
+  await mockApi(page, {});
+  await page.goto("/signup/profile");
+  await expect(page.getByText("kim_01")).toBeVisible();
+
+  const other = await page.context().newPage();
+  await mockSupabaseAuth(other);
+  await mockApi(other, STUDENT);
+  await other.goto("/mypage");
+  await other.getByRole("button", { name: "로그아웃" }).click();
+  await expect(page).toHaveURL("/login");
+});
+
 for (const path of ["/lessons/2/1", "/password"]) {
   test(`로그인하지 않고 ${path}로 들어오면 로그인으로 간다`, async ({ page }) => {
     await mockSupabaseAuth(page);
