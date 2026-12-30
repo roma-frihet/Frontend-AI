@@ -92,8 +92,8 @@ const STUBS = {
   })),
 };
 
-/** 디자인 원본에서 잰 홈 카드 높이 — 인사말, 수업 참여하기, 지금 열린 문제, 최근 정답 확인 */
-const HOME_CARD_HEIGHTS = [123.66, 130.25, 138.5, 152.25];
+/** 홈 카드 높이 — 수업 참여 한 줄, 인사말(한 줄), 지금 열린 문제(한 줄짜리 차시), 새 결과 */
+const HOME_CARD_HEIGHTS = [58, 87.94, 103.5, 231];
 
 const REPORT_PATH = "/api/v1/classrooms/2/report";
 
@@ -108,18 +108,8 @@ const HOME_SCENES: [string, string, string | RegExp, Record<string, unknown>][] 
       [REPORT_PATH]: { ...STUBS[REPORT_PATH], openLesson: null },
     },
   ],
-  [
-    "공개 전 점수",
-    "home-hidden-score",
-    "최근 차시 정답: 수업 후 공개",
-    {
-      [REPORT_PATH]: {
-        ...STUBS[REPORT_PATH],
-        latestScore: { ...LATEST_SCORE, correctCount: null, classAverageCorrect: null, isScoreVisible: false },
-      },
-    },
-  ],
-  ["반이 없을 때", "home-no-class", "푼 차시가 여기에 쌓여요.", { "/api/v1/classroom-memberships": [] }],
+  ["새 결과", "home-new-result", "새 결과가 나왔어요", {}],
+  ["반이 없을 때", "home-no-class", "수업 참여하기", { "/api/v1/classroom-memberships": [] }],
   [
     "열린 반이 둘일 때",
     "home-two-open",
@@ -455,26 +445,28 @@ for (const size of [
         expect(box.height).toBeCloseTo(HOME_CARD_HEIGHTS[index], 0);
         if (index > 0) {
           const above = boxes[index - 1];
-          expect(box.y - above.y - above.height).toBeCloseTo(10, 1);
+          // 인사 카드 위에는 말풍선 자리(12px)가 더 있다.
+          expect(box.y - above.y - above.height).toBeCloseTo(index === 1 ? 22 : 10, 1);
         }
       }
 
       const bubble = page.getByTestId("greeting-bubble");
       await expect(bubble).toBeInViewport({ ratio: 1 });
       await expect(bubble).toHaveCSS("font-size", "11px");
-      expect((await bubble.boundingBox())!.y).toBeLessThan(boxes[0].y);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "19px");
+      expect((await bubble.boundingBox())!.y).toBeLessThan(boxes[1].y);
+      // 열린 문제가 첫 화면에 들어오도록 인사는 한 줄로 줄였다.
+      await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "17px");
       await expect(page.getByText("120P", { exact: true })).toHaveCSS("font-size", "13px");
       for (const title of await page.getByRole("heading", { level: 2 }).all()) {
         await expect(title).toHaveCSS("font-size", "17px");
       }
       const mascot = (await page.getByTestId("mascot").boundingBox())!;
-      expect([mascot.width, mascot.height]).toEqual([104, 96]);
+      expect([mascot.width, mascot.height]).toEqual([72, 64]);
 
-      await expectField(page.getByLabel("수업 코드"));
-      await expect(page.getByLabel("수업 코드")).toHaveCSS("font-size", "15px");
-      await expectGreenButton(page.getByRole("button", { name: "참여하기" }), 44, "12px");
-      await expectGreenButton(solve, 46, "13px");
+      // 반이 있으면 수업 참여는 맨 위의 얇은 카드 한 줄이다.
+      await expectGreenButton(page.getByRole("button", { name: "참여하기" }), 36, "12px");
+      // 열린 문제 카드의 버튼은 줄 오른쪽에 붙는 기본 크기다.
+      await expectGreenButton(solve, 44, "12px");
       expect((await page.getByTestId("recent-score-bar").boundingBox())!.height).toBe(10);
 
       await shoot(page, testInfo, "home");
@@ -608,20 +600,19 @@ for (const size of [
       await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "18px");
       await expect(page.getByText(/^총 6차시/)).toHaveCSS("font-size", "12.5px");
 
+      // 차시별 기록은 탭 이름과 같아 카드 제목을 따로 두지 않는다.
       const list = page.getByRole("region", { name: "차시별 기록" });
-      await expect(list.getByRole("heading")).toHaveCSS("font-size", "16px");
+      await expect(list.getByRole("heading")).toHaveCount(0);
       await expect(list.getByText("5차시 · 광합성과 산물")).toHaveCSS("font-size", "14px");
       await expect(list.getByText("5차시 · 광합성과 산물")).toHaveCSS("font-weight", "600");
-      await expect(list.getByText("6차시 · 식물의 호흡")).toHaveCSS("font-weight", "700");
       await expect(list.getByText("5 / 5")).toHaveCSS("font-size", "12px");
-      await expect(list.getByText("진행 중")).toHaveCSS("background-color", "rgb(99, 179, 46)");
-      // 줄 높이: 위아래 10px + 칩 22px, 둘째 줄부터 위 선 1px
-      expect((await list.getByRole("listitem").nth(1).boundingBox())!.height).toBe(43);
+      // 손가락으로 누르기 좋게 줄마다 48px 이상
+      expect((await list.getByRole("listitem").nth(1).boundingBox())!.height).toBeGreaterThanOrEqual(48);
 
       await shoot(page, testInfo, "class");
     });
 
-    test("반 화면 탭 네 개", async ({ page }, testInfo) => {
+    test("반 화면 탭 세 개", async ({ page }, testInfo) => {
       await open(page, "/classrooms/2", {
         ...STUBS,
         "/api/v1/classrooms/2/report/wrong-questions": WRONG_QUESTIONS,
@@ -629,23 +620,24 @@ for (const size of [
       });
       const solve = page.getByRole("button", { name: "문제 풀기" });
       await expect(solve).toBeVisible();
-      await expectGreenButton(solve, 46, "13px");
-      const active = page.getByRole("tab", { name: "학습 리포트" });
-      expect((await active.boundingBox())!.height).toBe(40);
-      await expect(active).toHaveCSS("font-size", "12.5px");
-      await expect(active).toHaveCSS("color", "rgb(99, 179, 46)");
-      await expect(page.getByRole("tab", { name: "지난 차시" })).toHaveCSS("color", "rgb(141, 132, 119)");
-      const track = page.getByTestId("recent-score-bar");
-      expect((await track.boundingBox())!.height).toBe(10);
+      // 열린 문제 카드의 버튼은 줄 오른쪽에 붙는 기본 크기다.
+      await expectGreenButton(solve, 44, "12px");
+      // 같은 너비의 칸에 초록 글자와 밑줄(인스타그램 프로필 탭처럼)
+      const active = page.getByRole("tab", { name: "차시별 기록" });
+      expect((await active.boundingBox())!.height).toBe(44);
+      await expect(active).toHaveCSS("font-size", "14px");
+      await expect(active).toHaveCSS("color", "rgb(75, 141, 33)");
+      const growth = page.getByRole("tab", { name: "성적 변화" });
+      await expect(growth).toHaveCSS("color", "rgb(141, 132, 119)");
+      expect((await growth.boundingBox())!.width).toBeCloseTo((await active.boundingBox())!.width, 0);
       const heading = page.getByRole("heading", { name: "지금 열린 문제" });
       await expect(heading).toHaveCSS("font-size", "17px");
 
       await heading.evaluate((el) => el.scrollIntoView({ block: "start" }));
-      await shoot(page, testInfo, "class-tab-report");
+      await shoot(page, testInfo, "class-tab-lessons");
 
       for (const [tab, text, name] of [
-        ["차시별 기록", "내 정답과 반 평균", "scores"],
-        ["지난 차시", "결과 보기", "past"],
+        ["성적 변화", "반 평균을 함께 비교해요", "growth"],
         ["틀린 문제", "해설", "wrong"],
       ]) {
         await page.getByRole("tab", { name: tab }).click();
@@ -654,7 +646,7 @@ for (const size of [
         await shoot(page, testInfo, `class-tab-${name}`);
       }
 
-      await page.getByRole("tab", { name: "지난 차시" }).click();
+      await page.getByRole("tab", { name: "차시별 기록" }).click();
       await page.getByRole("button", { name: /5차시/ }).click();
       const option = page.getByRole("listitem").filter({ hasText: /^엽록체정답$/ });
       await expect(option).toHaveCSS("border-top-width", "2px");
@@ -675,9 +667,9 @@ for (const size of [
         isScoreVisible: true,
       }));
       const chart = page.getByRole("img", { name: "차시별 내 점수와 반 평균 꺾은선 그래프" });
-      const heading = page.getByRole("heading", { name: "나의 변화" });
+      const heading = chart;
 
-      await open(page, "/classrooms/2");
+      await open(page, "/classrooms/2?tab=growth");
       const few = await expectReadableChart(chart);
       for (const label of ["1차시", "2차시", "3차시", "4차시", "5차시", "6차시"]) {
         expect(few).toContain(label);
@@ -710,7 +702,7 @@ for (const size of [
           classAverageCorrect: index === count - 1 ? 3 : 5,
           isScoreVisible: true,
         }));
-        await open(page, "/classrooms/2", {
+        await open(page, "/classrooms/2?tab=growth", {
           ...STUBS,
           [REPORT_PATH]: { ...STUBS[REPORT_PATH], openLesson: null, scores },
         });
@@ -735,9 +727,7 @@ for (const size of [
         );
         expect(covered).toEqual([]);
 
-        await page
-          .getByRole("heading", { name: "나의 변화" })
-          .evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await chart.evaluate((el) => el.scrollIntoView({ block: "center" }));
         await shoot(page, testInfo, `chart-callout-${count}`);
       });
     }
@@ -872,27 +862,27 @@ for (const size of [
 
     test("풀이: 객관식", async ({ page }, testInfo) => {
       await openQuiz(page, { phase: "IN_QUESTION" });
+      // 문제 풀이는 학생 열 전체를 덮는 화면이다.
       const sheet = page.locator("main:visible");
-      await expect(sheet).toHaveCSS("border-radius", "24px");
-      await expect(sheet).toHaveCSS("background-color", "rgb(251, 247, 238)");
-      await expect(sheet).toHaveCSS("border-top-color", "rgb(239, 230, 213)");
+      await expect(sheet).toHaveCSS("border-radius", "0px");
+      await expect(sheet.locator("..")).toHaveCSS("background-color", "rgb(251, 247, 238)");
       const box = (await sheet.boundingBox())!;
-      expect([box.x, box.width]).toEqual([8, size.width - 16]);
-      expect(box.y + box.height).toBeCloseTo(size.height - 8, 0);
+      expect([box.x, box.width]).toEqual([0, size.width]);
+      expect(box.y + box.height).toBeCloseTo(size.height, 0);
 
       const chip = sheet.getByText("6차시 · 1 / 5문제");
       await expect(chip).toHaveCSS("font-size", "11px");
       await expect(chip).toHaveCSS("color", "rgb(75, 141, 33)");
       await expect(chip).toHaveCSS("background-color", "rgb(234, 246, 225)");
       const title = sheet.getByRole("heading", { level: 1, name: "광합성이 일어나는 곳은?" });
-      await expect(title).toHaveCSS("font-size", "17px");
+      await expect(title).toHaveCSS("font-size", "19px");
       await expect(title).toHaveCSS("font-weight", "800");
       const close = sheet.getByRole("button", { name: "나가기" });
       const closeBox = (await close.boundingBox())!;
-      expect([closeBox.width, closeBox.height]).toEqual([32, 32]);
+      expect([closeBox.width, closeBox.height]).toEqual([36, 36]);
       await expect(close).toHaveCSS("border-top-color", "rgb(229, 220, 201)");
 
-      // 디자인 원본에서 잰 값. 보기 52px 안팎, 사이 8px, 마지막 보기와 제출 사이 16px.
+      // 보기 52px 안팎, 사이 8px. 제출은 엄지가 닿는 맨 아래(아래 여백 24px)에 붙는다.
       const options = sheet.getByRole("listitem").getByRole("button");
       await expect(options).toHaveCount(4);
       const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await options.nth(i).boundingBox())!));
@@ -912,7 +902,8 @@ for (const size of [
 
       const submit = sheet.getByRole("button", { name: "제출" });
       const submitBox = (await submit.boundingBox())!;
-      expect(submitBox.y - boxes[3].y - boxes[3].height).toBeCloseTo(16, 1);
+      expect(submitBox.y - boxes[3].y - boxes[3].height).toBeGreaterThanOrEqual(16);
+      expect(submitBox.y + submitBox.height).toBeCloseTo(size.height - 24, 0);
       await expectGreenButton(submit, 48, "14px");
       await expect(submit).toHaveCSS("font-size", "15.5px");
       await shoot(page, testInfo, "quiz");
@@ -949,8 +940,8 @@ for (const size of [
       );
       await expect(page.getByRole("img", { name: "문제 사진" })).toHaveCSS("opacity", "1");
       const box = (await page.locator("main:visible").boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(8);
-      expect(box.y + box.height).toBeCloseTo(size.height - 8, 0);
+      expect(box.y).toBe(0);
+      expect(box.y + box.height).toBeCloseTo(size.height, 0);
       await shoot(page, testInfo, "quiz-photo");
     });
 
@@ -958,7 +949,7 @@ for (const size of [
       test(`풀이: ${name}`, async ({ page }, testInfo) => {
         await openQuiz(page, { current: null, ...attempt });
         await expect(page.locator("main:visible")).toContainText(text);
-        await expect(page.locator("main:visible")).toHaveCSS("border-radius", "24px");
+        await expect(page.locator("main:visible")).toHaveCSS("border-radius", "0px");
         await shoot(page, testInfo, scene);
       });
     }

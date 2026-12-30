@@ -15,7 +15,7 @@ type Piece = {
 };
 
 const PIECES: Piece[] = [
-  { name: "cloud", width: 90, height: 48, className: "top-9.5 -left-4.5 w-20 animate-st-cloud opacity-85" },
+  { name: "cloud", width: 90, height: 48, className: "top-3 -left-7 w-17 animate-st-cloud opacity-85" },
   { name: "flower", width: 40, height: 40, className: "top-25 -right-1.5 w-9 animate-st-float opacity-80" },
   { name: "butterfly", width: 36, height: 32, className: "top-60.5 left-0.5 w-7 animate-st-flutter opacity-85" },
   { name: "cloud", width: 90, height: 48, className: "top-75 -right-5.5 w-24 animate-st-cloud opacity-80", delay: "-3s" },

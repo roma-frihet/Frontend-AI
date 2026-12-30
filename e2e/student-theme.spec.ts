@@ -378,19 +378,18 @@ test("넓은 화면에서도 수업 목록과 반 화면의 카드가 겹치거�
   await page.getByRole("link", { name: /3학년 과학/ }).click();
   await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
   for (const [tab, content] of [
-    ["학습 리포트", "나의 변화"],
-    ["차시별 기록", "내 정답"],
-    ["지난 차시", "결과 보기"],
+    ["차시별 기록", "1차시 · 광합성"],
+    ["성적 변화", "차시별 점수 추이와 반 평균을 함께 비교해요."],
     ["틀린 문제", "이산화탄소입니다."],
   ]) {
     await page.getByRole("tab", { name: tab }).click();
-    await expect(page.getByRole("tabpanel").getByText(content, { exact: tab !== "차시별 기록" }).first()).toBeVisible();
+    await expect(page.getByRole("tabpanel").getByText(content, { exact: true }).first()).toBeVisible();
     expect(await layoutProblems(page), tab).toEqual({ cards: true, problems: [] });
   }
-  await page.getByRole("tab", { name: "학습 리포트" }).click();
+  await page.getByRole("tab", { name: "차시별 기록" }).click();
   await expect(page.getByRole("button", { name: "문제 풀기" })).toBeVisible();
   // 누른 뒤 마우스가 그대로 있어도 지금 탭은 초록이다.
-  await expect(page.getByRole("tab", { name: "학습 리포트" })).toHaveCSS("color", "rgb(99, 179, 46)");
+  await expect(page.getByRole("tab", { name: "차시별 기록" })).toHaveCSS("color", "rgb(75, 141, 33)");
   await page.screenshot({
     path: testInfo.outputPath("evidence-02-넓은-화면의-반-화면.png"),
     animations: "disabled",
@@ -400,7 +399,8 @@ test("넓은 화면에서도 수업 목록과 반 화면의 카드가 겹치거�
 test("초록 버튼은 키보드로 옮겨 왔을 때만 초점 테두리가 보인다", async ({ page }, testInfo) => {
   await openAsStudent(page, "/");
   const join = page.getByRole("button", { name: "참여하기" });
-  await page.getByLabel("수업 코드").focus();
+  // 반이 있으면 홈 맨 위 카드의 참여하기가 머리글 바로 다음 초점이다.
+  await page.getByRole("link", { name: /마이페이지/ }).focus();
   await page.keyboard.press("Tab");
   await expect(join).toBeFocused();
 
@@ -416,7 +416,11 @@ test("초록 버튼은 키보드로 옮겨 왔을 때만 초점 테두리가 보
   });
 
   await join.blur();
-  await join.click();
+  // 누르면 수업 코드 창이 열리므로, 마우스를 누른 순간의 초점만 보고 버튼 밖에서 뗀다.
+  await join.hover();
+  await page.mouse.down();
   await expect(join).toBeFocused();
   await expect(join).toHaveCSS("outline-style", "none");
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
 });

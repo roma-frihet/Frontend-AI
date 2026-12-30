@@ -12,9 +12,10 @@ import { AppField, AppInput } from "@/components/app-field";
 import { TeacherShell } from "@/components/teacher/teacher-shell";
 import { useRun } from "@/components/teacher/use-run";
 import { useSignOut } from "@/components/teacher/use-sign-out";
-import { ErrorText } from "@/components/states";
+import { ErrorText, LoadingSkeleton, SkeletonBlock } from "@/components/states";
 import { Panel } from "@/components/surface";
 import { saveTeacherProfile, useFindMyPage } from "@/api/generated";
+import type { TeacherResponseMyPage } from "@/api/generated/model";
 
 export default function TeacherMyPage() {
   const mypage = useFindMyPage();
@@ -71,10 +72,12 @@ export default function TeacherMyPage() {
             </form>
           ) : (
             <>
-              <dl className="grid gap-3">
-                <Row label="이름" value={profile?.name} />
-                <Row label="학교" value={profile?.schoolName} />
-              </dl>
+              {/* 값이 오기 전에는 "–" 대신 같은 높이의 스켈레톤을 둔다. "–"는 값이 정말 없을 때만 쓴다. */}
+              {mypage.isPending ? (
+                <LoadingSkeleton>{infoRows(undefined, true)}</LoadingSkeleton>
+              ) : (
+                infoRows(profile, false)
+              )}
               <div className="flex flex-wrap gap-2">
                 <AppButton
                   variant="outline"
@@ -101,11 +104,22 @@ export default function TeacherMyPage() {
   );
 }
 
-function Row({ label, value }: { label: string; value?: string | null }) {
+type Profile = TeacherResponseMyPage["profile"];
+
+function infoRows(profile: Profile | undefined, loading: boolean) {
+  return (
+    <dl className="grid gap-3">
+      <Row label="이름" value={profile?.name} loading={loading} />
+      <Row label="학교" value={profile?.schoolName} loading={loading} />
+    </dl>
+  );
+}
+
+function Row({ label, value, loading = false }: { label: string; value?: string | null; loading?: boolean }) {
   return (
     <div className="grid gap-0.5">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="m-0 font-bold">{value ?? "–"}</dd>
+      <dd className="m-0 font-bold">{loading ? <SkeletonBlock className="h-6 w-40" /> : (value ?? "–")}</dd>
     </div>
   );
 }

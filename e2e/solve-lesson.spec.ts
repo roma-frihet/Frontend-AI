@@ -337,7 +337,7 @@ test("주관식도 같은 시트에서 답을 적고 제출한다", async ({ pag
   await expect.poll(() => submits).toEqual([{ optionId: null, text: "이산화탄소" }]);
 });
 
-test("사진이 있는 긴 문제도 시트 안에서 스크롤해 제출할 수 있다", async ({ page }) => {
+test("사진이 있는 긴 문제도 풀이 화면 안에서 스크롤해 제출할 수 있다", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { calls } = await mockAttempt(
     page,
@@ -362,8 +362,9 @@ test("사진이 있는 긴 문제도 시트 안에서 스크롤해 제출할 수
   const sheet = page.getByRole("main");
   await expect(sheet.getByRole("img", { name: "문제 사진" })).toHaveCSS("opacity", "1");
   const box = (await sheet.boundingBox())!;
-  expect(box.y).toBeGreaterThanOrEqual(8);
-  expect(box.y + box.height).toBeLessThanOrEqual(836);
+  // 풀이 화면은 화면 전체를 쓴다.
+  expect(box.y).toBe(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
   const { content, height } = await sheet.evaluate((el) => ({
     content: el.scrollHeight,
     height: el.clientHeight,
@@ -512,7 +513,8 @@ test("다 풀고 돌아오면 반 화면과 홈에 문제 풀기가 남지 않�
   await page.getByRole("button", { name: "반으로 돌아가기" }).click();
 
   await expect(page).toHaveURL("/classrooms/2");
-  await expect(page.getByText("다 풀었어요.").filter({ visible: true })).toBeVisible();
+  // 반 화면은 다 푼 차시의 열린 문제 카드를 감춘다.
+  await expect(page.getByRole("heading", { name: "지금 열린 문제" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /문제 풀기|이어서 풀기/ })).toHaveCount(0);
 
   await page.getByRole("link", { name: "홈", exact: true }).click();
@@ -572,7 +574,7 @@ test("제출이 끝나기 전에 나가도 끝난 뒤에는 다 풀었다고 보
   await expect.poll(() => reads.report).toBeGreaterThan(0);
   await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
   release();
-  await expect(page.getByText("다 풀었어요.").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "지금 열린 문제" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /문제 풀기|이어서 풀기/ })).toHaveCount(0);
 
   await page.getByRole("link", { name: "홈", exact: true }).click();
