@@ -198,6 +198,25 @@ test("시간이 지나 채점되면 그렇다고 알려 준다", async ({ page }
   await expect(page.getByText("/ 2문제 맞혔어요")).toBeVisible();
 });
 
+test("긴 문제에서 제출에 실패하면 이유가 스크롤하지 않아도 보인다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await mockAttempt(page, inQuestion({ content: "광합성이 가장 활발한 곳은 어디인가요? ".repeat(12) }));
+  await page.route("**/attempt/questions/0/submit", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ status: 500, title: "Error", detail: "잠시 문제가 생겼어요.", code: "SV001" }),
+    }),
+  );
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "엽록체" }).click();
+  await page.getByRole("button", { name: "제출" }).click();
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toHaveText("잠시 문제가 생겼어요.");
+  await page.getByRole("main").evaluate((el) => el.scrollTo(0, 0));
+  await expect(alert).toBeInViewport({ ratio: 1 });
+});
+
 test("고르자마자 제출하면 늦은 임시 저장이 뒤따라 나가지 않는다", async ({ page }) => {
   const { calls } = await mockAttempt(page, {
     phase: "IN_QUESTION",
@@ -270,6 +289,66 @@ test("풀이 화면의 나가기는 그 반의 반 화면으로 간다", async (
   await expect(page).toHaveURL(/\/classrooms\/2$/);
 });
 
+test("공개 전에 시간이 끝나 넘어간 문제는 제출했다고 하지 않는다", async ({ page }, testInfo) => {
+  await mockAttempt(page, {
+    phase: "READY",
+    total: 2,
+    nextIndex: 1,
+    nextTimeLimitSec: 30,
+    last: { questionIndex: 0, byTimeout: true },
+  });
+  await page.goto("/lessons/2/1");
+
+  await expect(page.getByText("시간이 끝났어요")).toBeVisible();
+  await expect(page.getByText("정답은 수업이 끝나면 공개돼요")).toBeVisible();
+  await expect(page.getByText("제출했어요")).toHaveCount(0);
+  await expect(page.getByText(/정답이에요|오답이에요/)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-시간-초과.png") });
+});
+
+test("푸는 중에 나가려 하면 시간이 계속 흐른다고 알리고 한 번 묻는다", async ({ page }, testInfo) => {
+  await mockAttempt(page, inQuestion());
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "엽록체" }).click();
+  await page.getByRole("button", { name: "나가기" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "문제를 풀다가 나갈까요?" });
+  await expect(dialog).toContainText("나가 있는 동안에도 남은 시간은 계속 흘러요.");
+  await page.screenshot({
+    path: testInfo.outputPath("evidence-1-나가기-확인.png"),
+    animations: "disabled",
+  });
+  await dialog.getByRole("button", { name: "계속 풀기" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL("/lessons/2/1");
+  await expect(page.getByRole("button", { name: "엽록체" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "나가기" }).click();
+  await dialog.getByRole("button", { name: "나가기" }).click();
+  await expect(page).toHaveURL("/classrooms/2");
+});
+
+test("나갈지 묻는 동안 시간이 끝나면 창이 닫히고 다음 단계로 넘어간다", async ({ page }) => {
+  const { state } = await mockAttempt(page, {
+    ...inQuestion(),
+    current: { ...inQuestion().current, remainingMillis: 1500 },
+  });
+  await page.goto("/lessons/2/1");
+  // 문제가 뜨기 전의 나가기는 묻지 않고 바로 나간다. 문제가 보인 뒤에 누른다.
+  await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
+  await page.getByRole("button", { name: "나가기" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  state.current = {
+    phase: "READY",
+    total: 2,
+    nextIndex: 1,
+    nextTimeLimitSec: 30,
+    last: { questionIndex: 0, byTimeout: true },
+  };
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "2번 문제" })).toBeVisible();
+});
+
 test("다 풀었으면 반으로 돌아가기가 그 반의 반 화면으로 간다", async ({ page }) => {
   await mockAttempt(page, {
     phase: "DONE",
@@ -337,7 +416,7 @@ test("주관식도 같은 시트에서 답을 적고 제출한다", async ({ pag
   await expect.poll(() => submits).toEqual([{ optionId: null, text: "이산화탄소" }]);
 });
 
-test("사진이 있는 긴 문제도 풀이 화면 안에서 스크롤해 제출할 수 있다", async ({ page }) => {
+test("사진이 있는 긴 문제도 제출 버튼이 늘 보이고 마지막 보기를 가리지 않는다", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { calls } = await mockAttempt(
     page,
@@ -371,8 +450,17 @@ test("사진이 있는 긴 문제도 풀이 화면 안에서 스크롤해 제출
   }));
   expect(content).toBeGreaterThan(height);
 
-  await sheet.getByRole("button", { name: /세포막/ }).click();
-  await sheet.getByRole("button", { name: "제출" }).click();
+  const submit = sheet.getByRole("button", { name: "제출" });
+  const last = sheet.getByRole("button", { name: /세포막/ });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-긴-문제의-제출.png") });
+  await sheet.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  const lastBox = (await last.boundingBox())!;
+  expect(lastBox.y + lastBox.height).toBeLessThanOrEqual((await submit.boundingBox())!.y);
+
+  await last.click();
+  await submit.click();
   await expect.poll(() => calls.some((call) => call.includes("submit"))).toBe(true);
 });
 
@@ -536,8 +624,22 @@ test("풀다가 나가거나 뒤로 가면 이어서 풀기로 바뀐다", async
 
   await page.getByRole("button", { name: "이어서 풀기" }).click();
   await page.getByRole("button", { name: "나가기" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "나가기" }).click();
   await expect(page).toHaveURL("/classrooms/2");
   await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
+});
+
+test("나갈지 묻는 창을 띄운 채 뒤로 갔다가 돌아오면 창이 닫혀 있다", async ({ page }) => {
+  await openLessonApp(page);
+  await page.getByRole("button", { name: "시작" }).click();
+  await page.getByRole("button", { name: "나가기" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+
+  await page.getByRole("button", { name: "이어서 풀기" }).click();
+  await expect(page.getByRole("button", { name: "제출" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
 /** 다음 시작·제출 요청 하나를 붙들어 둔다. 돌려받은 함수를 부르면 서버가 처리하고 응답한다. */
@@ -569,6 +671,7 @@ test("제출이 끝나기 전에 나가도 끝난 뒤에는 다 풀었다고 보
   await page.getByRole("button", { name: "제출" }).click();
   await expect(page.getByRole("button", { name: "내는 중…" })).toBeVisible();
   await page.getByRole("button", { name: "나가기" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "나가기" }).click();
 
   await expect(page).toHaveURL("/classrooms/2");
   await expect.poll(() => reads.report).toBeGreaterThan(0);

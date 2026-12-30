@@ -30,8 +30,12 @@ export function AnswerResult({
       <div className={cn(BOX, "border-st-choice-line bg-white")}>
         {number}
         <p className={HEADLINE}>
-          <Check className="size-5 text-st-ink-muted" aria-hidden />
-          제출했어요
+          {last.byTimeout ? (
+            <Clock className="size-5 text-st-ink-muted" aria-hidden />
+          ) : (
+            <Check className="size-5 text-st-ink-muted" aria-hidden />
+          )}
+          {last.byTimeout ? "시간이 끝났어요" : "제출했어요"}
         </p>
         {showRevealNotice ? (
           <p className="text-st-ink-muted">정답은 수업이 끝나면 공개돼요</p>

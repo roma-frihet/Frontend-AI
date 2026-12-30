@@ -96,15 +96,20 @@ test("색과 장신구가 제목이 있는 묶음으로 읽힌다", async ({ pag
   ).toHaveCount(2);
 });
 
-test("포인트는 120P로 보이고 장신구를 써도 그대로다", async ({ page }) => {
+test("포인트와 가격은 준비 중이라고만 보이고 장신구는 바로 써 볼 수 있다", async ({ page }, testInfo) => {
   await openShop(page);
-  await expect(page.getByText("120P", { exact: true })).toBeVisible();
+  await expect(page.getByText("포인트 준비 중", { exact: true })).toBeVisible();
+
+  await expect(page.locator("main:visible").getByText(/\d+P/)).toHaveCount(0);
+  await expect(page.getByText("준비 중", { exact: true })).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-준비-중.png"), animations: "disabled" });
 
   await option(page, "둥근 안경").click();
   await option(page, "새싹 스카프").click();
   await expect(page.getByTestId("mascot-glasses")).toBeVisible();
   await expect(page.getByTestId("mascot-ribbon")).toBeVisible();
-  await expect(page.getByText("120P", { exact: true })).toBeVisible();
+  await expect(page.getByText("포인트 준비 중", { exact: true })).toBeVisible();
 });
 
 test("다른 탭에 다녀와도 남고 새로고침하면 처음 모습으로 돌아온다", async ({ page }) => {

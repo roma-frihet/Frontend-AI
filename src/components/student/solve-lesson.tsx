@@ -11,14 +11,15 @@
 // - 시간을 넘기면 임시 저장해 둔 답으로 채점된다. 그래서 답을 고를 때마다 저장을 보낸다.
 // - 화면 복원은 GET .../attempt 하나로 된다. phase가 지금 어디인지 알려 준다.
 
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { AppInput } from "@/components/app-field";
 import { AnswerResult } from "@/components/student/answer-result";
+import { LeaveQuizDialog } from "@/components/student/leave-quiz-dialog";
 import { QuestionTimer } from "@/components/student/question-timer";
-import { QuizSheet } from "@/components/student/quiz-sheet";
+import { QuizActionBar, QuizSheet } from "@/components/student/quiz-sheet";
 import { StudentButton } from "@/components/student/student-button";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ErrorText, LoadingState } from "@/components/states";
@@ -55,6 +56,10 @@ export function SolveLesson({
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 나갈지 묻고 있는 문제. 묻는 동안 시간이 끝나 문제가 넘어가면 창도 함께 닫힌다.
+  const [leavingFrom, setLeavingFrom] = useState<number | null>(null);
+  // 창을 띄운 채 뒤로 가면 이 화면은 숨은 채 상태가 남는다. 다시 들어왔을 때 창이 떠 있지 않게 닫아 둔다.
+  useLayoutEffect(() => () => setLeavingFrom(null), []);
 
   const current = state?.current;
   const question = current?.question;
@@ -168,6 +173,7 @@ export function SolveLesson({
   const answered =
     question?.type === "MULTIPLE_CHOICE" ? optionId != null : text.trim().length > 0;
 
+  const solvingIndex = state.phase === "IN_QUESTION" ? (questionIndex ?? null) : null;
   const label = `${lesson}차시 · ${Math.min((state.nextIndex ?? 0) + 1, state.total ?? 0)} / ${state.total}문제`;
   const title =
     state.phase === "READY"
@@ -177,7 +183,11 @@ export function SolveLesson({
         : question?.content;
 
   return (
-    <QuizSheet label={label} title={title} onClose={leave}>
+    <QuizSheet
+      label={label}
+      title={title}
+      onClose={() => (solvingIndex == null ? leave() : setLeavingFrom(solvingIndex))}
+    >
       <div className="flex flex-col gap-3">
         {/* 제출 직후 결과. 다음 문제를 시작하기 전까지 보여 준다. */}
         {state.phase !== "IN_QUESTION" && state.last ? (
@@ -279,23 +289,30 @@ export function SolveLesson({
       ) : null}
 
       {state.phase === "IN_QUESTION" && question && current ? (
-        <StudentButton
-          size="submit"
-          className="mt-4"
-          disabled={!answered || busy}
-          onClick={() => {
-            // 늦게 도착한 임시 저장이 제출 뒤에 가면 서버가 409로 거절한다. 제출 전에 지운다.
-            if (draftTimer.current) clearTimeout(draftTimer.current);
-            void run(() =>
-              submitAttemptAnswer(roomId, lesson, current.questionIndex ?? 0, {
-                optionId: question.type === "MULTIPLE_CHOICE" ? optionId : null,
-                text: question.type === "SHORT_ANSWER" ? text.trim() : null,
-              }),
-            );
-          }}
-        >
-          {busy ? "내는 중…" : "제출"}
-        </StudentButton>
+        <QuizActionBar>
+          {/* 스크롤 위치와 상관없이 보이게 버튼과 함께 둔다. */}
+          {error ? (
+            <div className="mb-3">
+              <ErrorText error={error} />
+            </div>
+          ) : null}
+          <StudentButton
+            size="submit"
+            disabled={!answered || busy}
+            onClick={() => {
+              // 늦게 도착한 임시 저장이 제출 뒤에 가면 서버가 409로 거절한다. 제출 전에 지운다.
+              if (draftTimer.current) clearTimeout(draftTimer.current);
+              void run(() =>
+                submitAttemptAnswer(roomId, lesson, current.questionIndex ?? 0, {
+                  optionId: question.type === "MULTIPLE_CHOICE" ? optionId : null,
+                  text: question.type === "SHORT_ANSWER" ? text.trim() : null,
+                }),
+              );
+            }}
+          >
+            {busy ? "내는 중…" : "제출"}
+          </StudentButton>
+        </QuizActionBar>
       ) : null}
 
       {state.phase === "DONE" ? (
@@ -304,11 +321,17 @@ export function SolveLesson({
         </StudentButton>
       ) : null}
 
-      {error ? (
+      {error && solvingIndex == null ? (
         <div className="mt-3">
           <ErrorText error={error} />
         </div>
       ) : null}
+
+      <LeaveQuizDialog
+        open={solvingIndex != null && leavingFrom === solvingIndex}
+        onStay={() => setLeavingFrom(null)}
+        onLeave={leave}
+      />
     </QuizSheet>
   );
 }

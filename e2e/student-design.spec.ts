@@ -389,8 +389,8 @@ const expectField = async (field: Locator) => {
 const expectGreenButton = async (button: Locator, height: number, radius: string) => {
   expect((await button.boundingBox())!.height).toBe(height);
   await expect(button).toHaveCSS("border-radius", radius);
-  await expect(button).toHaveCSS("background-color", "rgb(99, 179, 46)");
-  await expect(button).toHaveCSS("box-shadow", /rgb\(75, 141, 33\) 0px 3px 0px/);
+  await expect(button).toHaveCSS("background-color", "rgb(75, 141, 33)");
+  await expect(button).toHaveCSS("box-shadow", /rgb\(55, 106, 23\) 0px 3px 0px/);
 };
 
 const expectPlainButton = async (button: Locator) => {
@@ -456,7 +456,7 @@ for (const size of [
       expect((await bubble.boundingBox())!.y).toBeLessThan(boxes[1].y);
       // 열린 문제가 첫 화면에 들어오도록 인사는 한 줄로 줄였다.
       await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "17px");
-      await expect(page.getByText("120P", { exact: true })).toHaveCSS("font-size", "13px");
+      await expect(page.getByText("포인트 준비 중", { exact: true })).toHaveCSS("font-size", "13px");
       for (const title of await page.getByRole("heading", { level: 2 }).all()) {
         await expect(title).toHaveCSS("font-size", "17px");
       }
@@ -596,7 +596,7 @@ for (const size of [
 
       const chip = page.getByText("내 학급");
       await expect(chip).toHaveCSS("font-size", "11px");
-      await expect(chip).toHaveCSS("color", "rgb(99, 179, 46)");
+      await expect(chip).toHaveCSS("color", "rgb(75, 141, 33)");
       await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("font-size", "18px");
       await expect(page.getByText(/^총 6차시/)).toHaveCSS("font-size", "12.5px");
 
@@ -651,7 +651,7 @@ for (const size of [
       const option = page.getByRole("listitem").filter({ hasText: /^엽록체정답$/ });
       await expect(option).toHaveCSS("border-top-width", "2px");
       await expect(option).toHaveCSS("border-radius", "14px");
-      await expect(option).toHaveCSS("border-top-color", "rgb(99, 179, 46)");
+      await expect(option).toHaveCSS("border-top-color", "rgb(75, 141, 33)");
       await expect(option).toHaveCSS("background-color", "rgb(234, 246, 225)");
       await expect(page.getByText("내가 고른 답")).toBeVisible();
       await page.getByRole("tablist").evaluate((el) => el.scrollIntoView({ block: "start" }));
@@ -764,16 +764,16 @@ for (const size of [
 
       const mascot = (await page.getByTestId("mascot").boundingBox())!;
       expect([mascot.width, mascot.height]).toEqual([128, 128]);
-      const points = page.getByText("120P", { exact: true });
+      const points = page.getByText("포인트 준비 중", { exact: true });
       await expect(points).toHaveCSS("font-size", "12.5px");
       await expect(points).toHaveCSS("color", "rgb(91, 125, 32)");
 
       const basic = page.getByRole("button", { name: "기본" });
       await expect(basic).toHaveCSS("border-top-width", "2px");
       await expect(basic).toHaveCSS("border-radius", "14px");
-      await expect(basic).toHaveCSS("border-top-color", "rgb(99, 179, 46)");
+      await expect(basic).toHaveCSS("border-top-color", "rgb(75, 141, 33)");
       await expect(basic).toHaveCSS("background-color", "rgb(243, 251, 239)");
-      await expect(basic).toHaveCSS("box-shadow", /rgba\(99, 179, 46, 0\.2\) 0px 0px 0px 2px/);
+      await expect(basic).toHaveCSS("box-shadow", /rgba\(75, 141, 33, 0\.2\) 0px 0px 0px 2px/);
       await expect(page.getByRole("button", { name: "민트" })).toHaveCSS(
         "border-top-color",
         "rgb(234, 225, 207)",
@@ -909,7 +909,7 @@ for (const size of [
       await shoot(page, testInfo, "quiz");
 
       await first.click();
-      await expect(first).toHaveCSS("border-top-color", "rgb(99, 179, 46)");
+      await expect(first).toHaveCSS("border-top-color", "rgb(75, 141, 33)");
       await expect(first).toHaveCSS("background-color", "rgb(234, 246, 225)");
       await expect(submit).toBeEnabled();
       await shoot(page, testInfo, "quiz-selected");
