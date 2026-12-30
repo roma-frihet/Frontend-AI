@@ -18,6 +18,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AppInput } from "@/components/app-field";
 import { AnswerResult } from "@/components/student/answer-result";
 import { LeaveQuizDialog } from "@/components/student/leave-quiz-dialog";
+import { PhotoZoom } from "@/components/student/photo-zoom";
 import { QuestionTimer } from "@/components/student/question-timer";
 import { QuizActionBar, QuizSheet } from "@/components/student/quiz-sheet";
 import { StudentButton } from "@/components/student/student-button";
@@ -63,8 +64,18 @@ export function SolveLesson({
   const [error, setError] = useState<string | null>(null);
   // 나갈지 묻고 있는 문제. 묻는 동안 시간이 끝나 문제가 넘어가면 창도 함께 닫힌다.
   const [leavingFrom, setLeavingFrom] = useState<number | null>(null);
+  // 사진을 크게 보고 있는 문제. 문제가 넘어가면 사진도 함께 닫힌다.
+  const [zoomedFrom, setZoomedFrom] = useState<number | null>(null);
+  const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
+  const [zoomTimer, setZoomTimer] = useState<HTMLElement | null>(null);
   // 창을 띄운 채 떠나면 이 화면은 숨은 채 상태가 남는다. 다시 들어왔을 때 창이 떠 있지 않게 닫아 둔다.
-  useLayoutEffect(() => () => setLeavingFrom(null), []);
+  useLayoutEffect(
+    () => () => {
+      setLeavingFrom(null);
+      setZoomedFrom(null);
+    },
+    [],
+  );
 
   const current = state?.current;
   const question = current?.question;
@@ -184,9 +195,12 @@ export function SolveLesson({
   const solvingIndex =
     ready && !unavailable && state.phase === "IN_QUESTION" ? (questionIndex ?? null) : null;
 
-  // 푸는 중에는 뒤로 가기도 ✕처럼 한 번 묻는다. 묻는 창이 떠 있을 때 뒤로 가면 창만 닫는다.
+  // 푸는 중에는 뒤로 가기도 ✕처럼 한 번 묻는다. 묻는 창이나 큰 사진이 떠 있을 때 뒤로 가면 그것만 닫는다.
+  const zoomed = solvingIndex != null && zoomedFrom === solvingIndex;
   const leaveScreen = useBackGuard(solvingIndex != null, () =>
-    setLeavingFrom((asking) => (asking == null ? solvingIndex : null)),
+    zoomed
+      ? setZoomedFrom(null)
+      : setLeavingFrom((asking) => (asking == null ? solvingIndex : null)),
   );
   const leave = () => leaveScreen(() => router.replace(`/classrooms/${roomId}`));
 
@@ -250,6 +264,10 @@ export function SolveLesson({
   return (
     <QuizSheet
       label={label}
+      progress={{
+        done: state.phase === "DONE" ? (state.total ?? 0) : (state.nextIndex ?? 0),
+        total: state.total ?? 0,
+      }}
       title={title}
       onClose={() => (solvingIndex == null ? leave() : setLeavingFrom(solvingIndex))}
     >
@@ -278,10 +296,28 @@ export function SolveLesson({
               remainingMillis={current.remainingMillis ?? 0}
               totalSec={question.timeLimitSec ?? 0}
               onExpire={onExpire}
+              copyTo={zoomTimer}
             />
 
             {question.imageUrl ? (
-              <QuestionImage src={question.imageUrl} alt="문제 사진" onBroken={refreshImage} />
+              <>
+                <QuestionImage
+                  src={question.imageUrl}
+                  alt="문제 사진"
+                  onBroken={refreshImage}
+                  onZoom={(image) => {
+                    setPhoto(image);
+                    setZoomedFrom(solvingIndex);
+                  }}
+                />
+                <PhotoZoom
+                  key={current.questionIndex}
+                  photo={photo}
+                  open={zoomed}
+                  onClose={() => setZoomedFrom(null)}
+                  timerSlot={setZoomTimer}
+                />
+              </>
             ) : null}
 
             {question.type === "MULTIPLE_CHOICE" ? (
@@ -302,8 +338,9 @@ export function SolveLesson({
                           : "border-st-choice-line bg-white",
                       )}
                     >
-                      <span className="st-text-12 flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-st-choice-number">
+                      <span className="st-text-12 relative flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-st-choice-number">
                         {index + 1}
+                        <ChoiceCheck on={optionId === option.id} />
                       </span>
                       <span className="min-w-0 wrap-break-word">{option.content}</span>
                     </button>
@@ -402,5 +439,32 @@ export function SolveLesson({
         onLeave={leave}
       />
     </QuizSheet>
+  );
+}
+
+/** 고른 보기의 번호를 덮는 체크. 색을 구분하기 어려워도 무엇을 골랐는지 알 수 있다. */
+function ChoiceCheck({ on }: { on: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden
+      className={cn(
+        "absolute -inset-0.5 size-6 transition-transform duration-300 ease-st-spring motion-reduce:transition-none",
+        on ? "scale-100" : "scale-0",
+      )}
+    >
+      <circle cx="12" cy="12" r="12" className="fill-st-sprout" />
+      <path
+        d="M7 12.5L10.6 16L17 8.8"
+        pathLength={1}
+        strokeDasharray={1}
+        strokeDashoffset={on ? 0 : 1}
+        strokeWidth="2.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-white transition-[stroke-dashoffset] delay-100 duration-200 motion-reduce:transition-none"
+      />
+    </svg>
   );
 }

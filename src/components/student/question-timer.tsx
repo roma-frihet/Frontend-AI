@@ -8,6 +8,7 @@
 // 문제가 바뀌면 부모가 key로 다시 붙인다. 그래야 마감 시각이 새로 잡힌다.
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { cn } from "cn";
 
@@ -19,6 +20,7 @@ export function QuestionTimer({
   remainingMillis,
   totalSec,
   onExpire,
+  copyTo,
 }: {
   remainingMillis: number;
   totalSec: number;
@@ -27,6 +29,8 @@ export function QuestionTimer({
    * 서버는 늦게 도착하는 제출을 받으려고 마감 뒤 몇 초를 더 기다렸다가 확정한다.
    */
   onExpire: () => void;
+  /** 사진을 크게 보는 동안처럼 이 막대가 가려질 때 같은 시계를 한 번 더 그릴 자리 */
+  copyTo?: HTMLElement | null;
 }) {
   const [deadline] = useState(() => Date.now() + remainingMillis);
   const [now, setNow] = useState(() => Date.now());
@@ -51,7 +55,7 @@ export function QuestionTimer({
   const ratio = totalSec > 0 ? left / (totalSec * 1000) : 0;
   const hurry = seconds <= HURRY_SEC;
 
-  return (
+  const view = (
     <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between">
         <span className="st-text-12-5 font-bold text-st-ink-muted">남은 시간</span>
@@ -79,5 +83,12 @@ export function QuestionTimer({
         />
       </div>
     </div>
+  );
+
+  return (
+    <>
+      {view}
+      {copyTo ? createPortal(view, copyTo) : null}
+    </>
   );
 }

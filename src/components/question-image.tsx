@@ -7,6 +7,7 @@
 //   깨지면 onBroken으로 알려 주고, 부르는 쪽이 문제를 다시 받아 새 주소를 넘긴다.
 // - 사진이 늦게 뜨면 아래 보기가 밀려 잘못 누를 수 있다. 다 뜨기 전에는 자리를 잡아 둔다.
 // - 투명한 그림도 또렷하게 보이도록 흰 바탕(--image-backdrop)을 깐다.
+// - onZoom을 넘기면 다 뜬 사진을 눌러 크게 볼 수 있다. 문제 풀이에서만 쓴다.
 // - 서명 주소는 Next 이미지 최적화를 거치지 않는다(unoptimized).
 
 import { useCallback, useRef, useState } from "react";
@@ -42,16 +43,29 @@ export function QuestionImage({
   alt,
   size = "full",
   onBroken,
+  onZoom,
   className,
 }: {
   src: string;
   alt: string;
   size?: keyof typeof SIZES;
   onBroken?: () => void;
+  /** 사진을 눌렀을 때. 화면에 떠 있는 사진을 넘긴다. */
+  onZoom?: (image: HTMLImageElement) => void;
   className?: string;
 }) {
   // 주소가 바뀌면 처음부터 다시 그린다.
-  return <ImageFrame key={src} src={src} alt={alt} size={size} onBroken={onBroken} className={className} />;
+  return (
+    <ImageFrame
+      key={src}
+      src={src}
+      alt={alt}
+      size={size}
+      onBroken={onBroken}
+      onZoom={onZoom}
+      className={className}
+    />
+  );
 }
 
 function ImageFrame({
@@ -59,15 +73,18 @@ function ImageFrame({
   alt,
   size,
   onBroken,
+  onZoom,
   className,
 }: {
   src: string;
   alt: string;
   size: keyof typeof SIZES;
   onBroken?: () => void;
+  onZoom?: (image: HTMLImageElement) => void;
   className?: string;
 }) {
   const [state, setState] = useState<"loading" | "ready" | "broken">("loading");
+  const imageRef = useRef<HTMLImageElement>(null);
   const look = SIZES[size];
 
   return (
@@ -86,6 +103,7 @@ function ImageFrame({
       )}
       {state === "broken" ? null : (
         <Image
+          ref={imageRef}
           src={src}
           alt={alt}
           width={look.width}
@@ -104,6 +122,20 @@ function ImageFrame({
           )}
         />
       )}
+      {onZoom && state === "ready" ? (
+        <button
+          type="button"
+          aria-label={`${alt} 크게 보기`}
+          onClick={() => {
+            if (imageRef.current) onZoom(imageRef.current);
+          }}
+          className="absolute inset-0 cursor-zoom-in rounded-md"
+        >
+          <span className="absolute right-2 bottom-2 rounded-full bg-foreground/80 px-2.5 py-1 text-xs font-bold text-background">
+            크게 보기
+          </span>
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -151,6 +151,8 @@
   --blur-st-sheet: 2px;
   --spacing-st-col: 24.5625rem; /* 393px */
 
+  --ease-st-spring: cubic-bezier(0.3, 2, 0.5, 1); /* 살짝 넘쳤다가 돌아온다 */
+
   --animate-st-float: st-float 6s ease-in-out infinite;
   --animate-st-cloud: st-cloud 10s ease-in-out infinite;
   --animate-st-leaf: st-leaf 5s ease-in-out infinite;

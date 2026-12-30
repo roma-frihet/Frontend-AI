@@ -625,6 +625,100 @@ test("사진이 있는 긴 문제도 제출 버튼이 늘 보이고 마지막 �
   await expect.poll(() => calls.some((call) => call.includes("submit"))).toBe(true);
 });
 
+test("낸 문제 수만큼 진행 칸이 채워지고, 새로고침해도 그대로이며, 문제가 많아도 넘치지 않는다", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const last = { questionIndex: 1, byTimeout: true };
+  const { state } = await mockAttempt(page, { ...inQuestion(), total: 5, nextIndex: 1 });
+  await page.goto("/lessons/2/1");
+  await expect(page.getByRole("img", { name: "5문제 중 1문제를 냈어요" })).toBeVisible();
+  await page.getByRole("button", { name: "엽록체" }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-진행-칸과-보기-체크.png") });
+
+  state.current = { phase: "READY", total: 5, nextIndex: 2, nextTimeLimitSec: 30, last };
+  await page.getByRole("button", { name: "제출" }).click();
+  const progress = page.getByRole("img", { name: "5문제 중 2문제를 냈어요" });
+  await expect(progress).toBeVisible();
+  await page.reload();
+  await expect(progress).toBeVisible();
+
+  for (const total of [14, 20]) {
+    state.current = { phase: "READY", total, nextIndex: 7, nextTimeLimitSec: 30, last };
+    await page.reload();
+    await expect(page.getByRole("img", { name: `${total}문제 중 7문제를 냈어요` })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByRole("button", { name: "나가기" })).toBeInViewport({ ratio: 1 });
+  }
+});
+
+/** 사진이 있는 문제를 푸는 중. 사진을 몇 번 받았는지 센다. */
+const openPhotoQuestion = async (page: Page, remainingMillis = 30_000) => {
+  const attempt = inQuestion({ imageUrl: "https://images.test/leaf.svg" });
+  const { state } = await mockAttempt(page, {
+    ...attempt,
+    current: { ...attempt.current, remainingMillis },
+  });
+  const downloads = { count: 0 };
+  await page.route("https://images.test/**", (route) => {
+    downloads.count += 1;
+    return route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="green"/></svg>',
+    });
+  });
+  await page.goto("/lessons/2/1");
+  return { state, downloads };
+};
+
+test("사진을 크게 봐도 남은 시간이 보이고, 닫으면 고른 답이 그대로 있다", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { downloads } = await openPhotoQuestion(page);
+  await page.getByRole("button", { name: "엽록체" }).click();
+
+  const zoom = page.getByRole("dialog", { name: "문제 사진 크게 보기" });
+  const big = zoom.getByRole("img", { name: "문제 사진" });
+  for (const close of [
+    () => page.keyboard.press("Escape"),
+    () => zoom.getByRole("button", { name: "닫기" }).click(),
+    () => big.click(),
+    // 뒤로 가면 나갈지 묻지 않고 사진만 닫는다.
+    () => page.goBack(),
+  ]) {
+    await page.getByRole("button", { name: "문제 사진 크게 보기" }).click();
+    await expect(big).toBeInViewport({ ratio: 1 });
+    await expect(zoom.getByRole("timer")).toBeInViewport({ ratio: 1 });
+    await close();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "엽록체" })).toHaveAttribute("aria-pressed", "true");
+  }
+  // 사진 주소는 시간이 지나면 열리지 않는다. 크게 볼 때 새로 받지 않는다.
+  expect(downloads.count).toBe(1);
+
+  await page.getByRole("button", { name: "문제 사진 크게 보기" }).click();
+  await expect(big).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-사진-크게-보기.png") });
+});
+
+test("사진을 크게 보는 동안 시간이 끝나면 사진이 닫히고 다음 단계로 넘어간다", async ({ page }) => {
+  const { state } = await openPhotoQuestion(page, 2500);
+  await page.getByRole("button", { name: "문제 사진 크게 보기" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  state.current = {
+    phase: "READY",
+    total: 2,
+    nextIndex: 1,
+    nextTimeLimitSec: 30,
+    last: { questionIndex: 0, byTimeout: true },
+  };
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "시작" })).toBeEnabled();
+  await page.getByRole("button", { name: "시작" }).click({ trial: true });
+});
+
 test("공개 전에는 정답이라는 말도 포인트도 보이지 않는다", async ({ page }) => {
   const last = { questionIndex: 0, byTimeout: false, selectedOptionId: 102 };
   const { state } = await mockAttempt(page, { phase: "READY", total: 2, nextIndex: 1, last });
