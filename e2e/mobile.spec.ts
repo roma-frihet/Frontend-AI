@@ -5,8 +5,11 @@ import {
   MULTI_YEAR_MEMBERSHIPS,
   REPORT,
   SCHOOL_STUBS,
+  TEACHER_CLASSROOMS,
+  TEACHER_LESSONS,
   mockApi,
   mockSupabaseAuth,
+  signInAsTeacher,
   signInCookie,
   teacherStubs,
 } from "./fixtures";
@@ -15,6 +18,34 @@ import {
 // 교사 화면도 248px 사이드바를 그대로 두면 본문이 140px만 남는다.
 
 test.use({ viewport: { width: 390, height: 844 } });
+
+test("교사 수업 코드와 진행 중인 차시가 좁은 화면에서 넘치지 않는다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(
+    page,
+    teacherStubs({
+      "/api/v1/teacher/classrooms": [
+        {
+          ...TEACHER_CLASSROOMS[0],
+          joinCode: "WWWWWW",
+          joinCodeExpiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+        },
+      ],
+      "/api/v1/teacher/courses/2/lessons": [
+        { ...TEACHER_LESSONS[0], classrooms: [{ classroomId: 2, classNo: 5, status: "OPEN" }] },
+      ],
+    }),
+  );
+  await signInAsTeacher(page);
+
+  await page.goto("/teacher/classrooms/2");
+  await expect(page.getByRole("link", { name: "수업 화면 띄우기" })).toBeVisible();
+  await expectNoOverflow(page, "교사 반 수업 진행(코드, 진행 중)");
+
+  await page.getByRole("link", { name: "크게 보기" }).click();
+  await expect(page.getByRole("region", { name: "수업 코드" }).getByText("WWWWWW")).toBeVisible();
+  await expectNoOverflow(page, "교사 수업 코드 크게 보기");
+});
 
 /** 가로로 넘치는 만큼과, 넘치게 만든 요소를 함께 돌려준다. */
 const overflow = (page: Page) =>

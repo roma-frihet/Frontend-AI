@@ -11,13 +11,10 @@ import { Search } from "lucide-react";
 import { AppButton } from "@/components/app-button";
 import { AppInput } from "@/components/app-field";
 import { TableBox, td, th } from "@/components/teacher/panel";
-import { TemporaryPassword } from "@/components/teacher/classroom/student-panel";
-import { ConfirmDelete } from "@/components/teacher/confirm-delete";
-import { useRun } from "@/components/teacher/use-run";
 import { TextButton } from "@/components/text-action";
-import { ErrorText, LoadingState } from "@/components/states";
+import { LoadingState } from "@/components/states";
 import { Chip, Panel } from "@/components/surface";
-import { resetStudentPassword, useFindClassroomStudents } from "@/api/generated";
+import { useFindClassroomStudents } from "@/api/generated";
 import type { ClassroomResponseResult } from "@/api/generated/model";
 
 export const STATUS_TAG = {
@@ -41,10 +38,6 @@ export function StudentsTab({
   const list = students.data?.data.students ?? [];
   const watch = list.filter((student) => student.status && student.status in STATUS_TAG).length;
 
-  const { run, busy, error } = useRun();
-  const [resetting, setResetting] = useState<{ membershipId: number; name: string } | null>(null);
-  const [password, setPassword] = useState<{ name: string; value: string } | null>(null);
-
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -66,11 +59,6 @@ export function StudentsTab({
           <span className="text-sm font-bold">살펴볼 학생 {watch}명</span>
         ) : null}
       </div>
-
-      {password ? (
-        <TemporaryPassword name={password.name} value={password.value} />
-      ) : null}
-      <ErrorText error={error} />
 
       {students.isPending ? (
         <LoadingState />
@@ -120,28 +108,13 @@ export function StudentsTab({
                     {tag ? <Chip tone={tag.tone}>{tag.label}</Chip> : <span className="text-muted-foreground">–</span>}
                   </td>
                   <td className={td}>
-                    <span className="flex gap-2">
-                      <AppButton
-                        variant="outline"
-                        className="h-9 px-3"
-                        onClick={() => onOpen(student.membershipId ?? 0)}
-                      >
-                        상세
-                      </AppButton>
-                      <AppButton
-                        variant="outline"
-                        className="h-9 px-3"
-                        disabled={busy}
-                        onClick={() =>
-                          setResetting({
-                            membershipId: student.membershipId ?? 0,
-                            name: student.studentName ?? "",
-                          })
-                        }
-                      >
-                        비밀번호 초기화
-                      </AppButton>
-                    </span>
+                    <AppButton
+                      variant="outline"
+                      className="h-9 px-3"
+                      onClick={() => onOpen(student.membershipId ?? 0)}
+                    >
+                      상세
+                    </AppButton>
                   </td>
                 </tr>
               );
@@ -149,24 +122,6 @@ export function StudentsTab({
           </tbody>
         </TableBox>
       )}
-      <ConfirmDelete
-        open={resetting != null}
-        onOpenChange={() => setResetting(null)}
-        title={`${resetting?.name ?? ""} 학생의 비밀번호를 초기화할까요?`}
-        losses={[]}
-        note="지금 쓰는 비밀번호로는 더 로그인할 수 없어요. 새로 받은 임시 비밀번호를 학생에게 알려 주세요."
-        confirmLabel="초기화"
-        busy={busy}
-        onConfirm={() => {
-          const target = resetting;
-          setResetting(null);
-          if (!target) return;
-          void run(async () => {
-            const { data } = await resetStudentPassword(classroomId, target.membershipId);
-            setPassword({ name: target.name, value: data.temporaryPassword ?? "" });
-          });
-        }}
-      />
     </>
   );
 }

@@ -57,3 +57,22 @@ export function FinishDialog({
     </Dialog>
   );
 }
+
+/** 마감 버튼 자리. 되돌릴 수 없어서 자주 누르는 열기·닫기와 줄을 나눠 반대쪽(왼쪽)에 둔다. */
+export function FinishRow({ busy, onFinish }: { busy: boolean; onFinish: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3">
+      <AppButton
+        variant="outline"
+        className="h-9 px-3 text-destructive hover:bg-destructive-soft"
+        disabled={busy}
+        onClick={onFinish}
+      >
+        마감
+      </AppButton>
+      <span className="text-sm text-muted-foreground">
+        수업이 끝나면 마감해 주세요. 학생이 정답과 해설을 볼 수 있어요.
+      </span>
+    </div>
+  );
+}

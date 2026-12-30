@@ -11,7 +11,8 @@ import { useState } from "react";
 import { CalendarClock } from "lucide-react";
 
 import { AppButton } from "@/components/app-button";
-import { FinishDialog } from "@/components/teacher/classroom/finish-dialog";
+import { FinishDialog, FinishRow } from "@/components/teacher/classroom/finish-dialog";
+import { LiveLink } from "@/components/teacher/classroom/live-link";
 import {
   STATUS_LABEL,
   STATUS_TONE,
@@ -51,6 +52,10 @@ export function LessonsTab({
   const [finishing, setFinishing] = useState<number | null>(null);
   const [scheduling, setScheduling] = useState<number | null>(null);
 
+  // 수업 중에 바로 찾게 진행 중인 차시를 맨 위에 둔다. 나머지는 차시 순서 그대로다.
+  const isOpen = (lesson: LessonResponseResult) => statusIn(lesson, classroom.id)?.status === "OPEN";
+  const ordered = [...lessons.filter(isOpen), ...lessons.filter((lesson) => !isOpen(lesson))];
+
   return (
     <>
       <ErrorText error={error} />
@@ -71,7 +76,7 @@ export function LessonsTab({
             에서 만들 수 있어요.
           </p>
           <ul className="m-0 grid list-none gap-2.5 p-0">
-            {lessons.map((lesson) => {
+            {ordered.map((lesson) => {
               const number = lesson.lessonNumber ?? 0;
               return (
                 <LessonRow
@@ -169,6 +174,9 @@ function LessonRow({
         <Chip tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Chip>
 
         <span className="flex flex-wrap gap-2">
+          {status === "OPEN" ? (
+            <LiveLink classroomId={classroomId} lessonNumber={number} className="h-9 px-3" />
+          ) : null}
           <AppButton variant="outline" className="h-9 px-3" onClick={onView}>
             차시 보기
           </AppButton>
@@ -215,16 +223,6 @@ function LessonRow({
                   {status === "CLOSED" ? "다시 열기" : "지금 열기"}
                 </AppButton>
               )}
-              {status === "PLANNED" ? null : (
-                <AppButton
-                  variant="outline"
-                  className="h-9 px-3 text-destructive hover:bg-destructive-soft"
-                  disabled={busy}
-                  onClick={onFinish}
-                >
-                  마감
-                </AppButton>
-              )}
             </>
           )}
         </span>
@@ -239,6 +237,10 @@ function LessonRow({
             onRun(() => scheduleLesson(classroomId, number, { openAt, finishAt }))
           }
         />
+      ) : null}
+
+      {status === "OPEN" || status === "CLOSED" ? (
+        <FinishRow busy={busy} onFinish={onFinish} />
       ) : null}
     </Panel>
   );
