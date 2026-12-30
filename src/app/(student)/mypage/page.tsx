@@ -17,6 +17,7 @@ import { useStudentReady } from "@/components/student/use-student-ready";
 import { Callout } from "@/components/surface";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { useFindMyClassrooms, useFindMyStudentProfile } from "@/api/generated";
+import { clearPendingJoin } from "@/lib/pending-join";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 import { cn } from "cn";
 
@@ -192,8 +193,9 @@ export default function StudentMyPage() {
           className="block w-full"
           disabled={signingOut}
           onClick={() => {
-            // 학교 태블릿을 여러 학생이 쓴다. 다음 학생에게 꾸민 모습을 남기지 않는다.
+            // 학교 태블릿을 여러 학생이 쓴다. 다음 학생에게 꾸민 모습과 QR로 읽은 코드를 남기지 않는다.
             mascot.reset();
+            clearPendingJoin();
             void signOut();
           }}
         >

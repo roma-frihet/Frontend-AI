@@ -27,6 +27,7 @@ import {
 } from "@/components/auth/student-number-fields";
 import { createStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
+import { afterStudentSignIn } from "@/lib/pending-join";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import {
   MIN_PASSWORD_LENGTH,
@@ -145,7 +146,7 @@ export default function StudentSignupPage() {
       return;
     }
 
-    router.replace("/");
+    router.replace(afterStudentSignIn());
   };
 
   const onSubmit = async (event: React.FormEvent) => {

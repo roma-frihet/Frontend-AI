@@ -129,6 +129,7 @@ for (const [name, path] of [
   ["가입 정보", "/signup/profile"],
   ["비밀번호 변경", "/password"],
   ["문제 풀기", "/lessons/2/1"],
+  ["QR 참여", "/join#WWWWWW"],
 ] as const) {
   test(`학생 ${name}이 좁은 화면에서 넘치지 않는다`, async ({ page }) => {
     await mockSupabaseAuth(page);

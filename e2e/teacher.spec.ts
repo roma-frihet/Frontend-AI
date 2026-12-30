@@ -323,11 +323,15 @@ test("수업 코드를 칠판용 큰 화면에 남은 시간과 함께 띄우고
   const board = page.getByRole("region", { name: "수업 코드" });
   await expect(board.getByText("KJW76K")).toBeVisible();
   await expect(board.getByText(/^[45]:\d\d 남음$/)).toBeVisible();
+  const qr = board.getByRole("img", { name: "수업 참여 QR" });
+  await expect(qr).toBeVisible();
+  expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(384);
   await page.screenshot({ path: testInfo.outputPath("evidence-1-코드-크게-보기.png") });
 
   // 다른 기기에서 닫아도 칠판에서 저절로 사라진다.
   room = { ...live, joinCode: null, joinCodeExpiresAt: null };
   await expect(board.getByText("KJW76K")).toHaveCount(0);
+  await expect(qr).toHaveCount(0);
   await board.getByRole("button", { name: "새 코드 발급" }).click();
   await expect(board.getByText("NEW123")).toBeVisible();
 
@@ -353,7 +357,9 @@ test("큰 화면의 수업 코드는 시간이 지나면 사라진다", async ({
   await page.clock.install();
   await page.goto("/teacher/classrooms/2/code");
   await expect(page.getByText("KJW76K")).toBeVisible();
+  await expect(page.getByRole("img", { name: "수업 참여 QR" })).toBeVisible();
   await page.clock.fastForward(61_000);
+  await expect(page.getByRole("img", { name: "수업 참여 QR" })).toHaveCount(0);
   await expect(page.getByText("KJW76K")).toHaveCount(0);
   await expect(page.getByText("지금 쓸 수 있는 수업 코드가 없어요")).toBeVisible();
 });

@@ -23,6 +23,7 @@ import { StudentButton } from "@/components/student/student-button";
 import { Callout } from "@/components/surface";
 import { createStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
+import { afterStudentSignIn } from "@/lib/pending-join";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { gradeMaxFor, loginIdFromEmail } from "@/lib/student-login";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
@@ -85,7 +86,7 @@ export default function StudentProfilePage() {
         name: profile.name.trim(),
       });
 
-      router.replace("/");
+      router.replace(afterStudentSignIn());
     } catch (caught) {
       if (!shown.current) return;
       setError(
