@@ -185,7 +185,7 @@ test("마감하지 않은 반에 푼 학생이 있어 서버가 거절하면 이
   await expect(page.getByText(detail)).toBeVisible();
 });
 
-test("반에서 내보낼 때 푼 기록이 사라진다고 알리고 취소하면 요청이 나가지 않는다", async ({ page }) => {
+test("반에서 내보낼 때 푼 기록이 사라진다고 알리고 취소하면 요청이 나가지 않는다", async ({ page }, testInfo) => {
   await mockSupabaseAuth(page, "teacher");
   await mockApi(
     page,
@@ -212,6 +212,10 @@ test("반에서 내보낼 때 푼 기록이 사라진다고 알리고 취소하�
   await expect(dialog).toContainText(
     "이 반에서 푼 기록이 함께 사라져요. 다시 들어오려면 수업 코드를 새로 받아야 해요. 되돌릴 수 없어요.",
   );
+  await page.screenshot({
+    path: testInfo.outputPath("evidence-1-확인-창.png"),
+    animations: "disabled",
+  });
   await dialog.getByRole("button", { name: "취소" }).click();
   await expect(dialog).toHaveCount(0);
   expect(removals).toBe(0);

@@ -50,7 +50,7 @@ const fillThreeOptions = async (page: Page) => {
 
 const add = (page: Page) => page.getByRole("button", { name: "문제 추가" });
 
-test("문제 추가에 실패하면 입력한 내용이 남고 다시 눌러 저장할 수 있다", async ({ page }) => {
+test("문제 추가에 실패하면 입력한 내용이 남고 다시 눌러 저장할 수 있다", async ({ page }, testInfo) => {
   await openNewQuestion(page);
   const saves = await watchSaves(page, 1);
   await fillThreeOptions(page);
@@ -65,6 +65,7 @@ test("문제 추가에 실패하면 입력한 내용이 남고 다시 눌러 저
   await expect(page.getByLabel("보기 2", { exact: true })).toHaveValue("엽록체");
   await expect(page.getByLabel("2번을 정답으로")).toBeChecked();
   await expect(page.getByLabel("해설 (선택)")).toHaveValue("엽록체에서 일어나요.");
+  await form.screenshot({ path: testInfo.outputPath("evidence-1-저장-실패.png") });
 
   await add(page).click();
   await expect(page.getByLabel("문제", { exact: true })).toHaveValue("");
@@ -88,7 +89,7 @@ test("문제 수정에 실패해도 고친 내용이 남는다", async ({ page }
   await expect(form.getByLabel("보기 2", { exact: true })).toHaveValue("세포막");
 });
 
-test("정답인 보기를 지우면 정답을 다시 고르기 전에는 저장할 수 없다", async ({ page }) => {
+test("정답인 보기를 지우면 정답을 다시 고르기 전에는 저장할 수 없다", async ({ page }, testInfo) => {
   await openNewQuestion(page);
   const saves = await watchSaves(page);
   await fillThreeOptions(page);
@@ -99,6 +100,10 @@ test("정답인 보기를 지우면 정답을 다시 고르기 전에는 저장�
   await expect(notice).toBeVisible();
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
   await expect(add(page)).toBeDisabled();
+  await page
+    .locator("form")
+    .filter({ has: add(page) })
+    .screenshot({ path: testInfo.outputPath("evidence-1-정답-다시-고르기.png") });
 
   await page.getByLabel("2번을 정답으로").check();
   await expect(notice).toHaveCount(0);
@@ -129,7 +134,7 @@ for (const { removed, left } of [
   });
 }
 
-test("쉼표가 든 주관식 정답을 하나로 저장하고 답을 여러 개 넣을 수 있다", async ({ page }) => {
+test("쉼표가 든 주관식 정답을 하나로 저장하고 답을 여러 개 넣을 수 있다", async ({ page }, testInfo) => {
   await openNewQuestion(page);
   const saves = await watchSaves(page);
   await chooseShortAnswer(page);
@@ -138,6 +143,10 @@ test("쉼표가 든 주관식 정답을 하나로 저장하고 답을 여러 개
   await page.getByRole("button", { name: "다른 답 추가" }).click();
   await page.getByLabel("정답 2", { exact: true }).fill("1000");
   await expect(page.getByText("2개 답을 모두 정답으로 인정해요.")).toBeVisible();
+  await page
+    .locator("form")
+    .filter({ has: add(page) })
+    .screenshot({ path: testInfo.outputPath("evidence-1-답마다-한-칸.png") });
   await add(page).click();
 
   await expect.poll(() => saves.length).toBe(1);
