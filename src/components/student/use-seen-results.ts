@@ -35,6 +35,7 @@ function read(key: string): string {
 function write(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value);
+    memory.delete(key);
   } catch {
     memory.set(key, value);
   }

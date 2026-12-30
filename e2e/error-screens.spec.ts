@@ -60,6 +60,46 @@ test("학생 화면에서 오류가 나면 다시 시도하거나 처음 화면�
   await expect(page.getByRole("heading", { level: 1, name: /김하늘 학생!/ })).toBeVisible();
 });
 
+test("문제를 풀다 오류가 나도 다시 시도해 이어서 풀고, 나간 뒤 풀이로 돌아오지 않는다", async ({ page }) => {
+  const attempt = (options: unknown) => ({
+    phase: "IN_QUESTION",
+    total: 1,
+    nextIndex: 0,
+    current: {
+      questionIndex: 0,
+      remainingMillis: 30_000,
+      question: { id: 1, type: "MULTIPLE_CHOICE", content: "광합성이 일어나는 곳은?", timeLimitSec: 30, options },
+    },
+  });
+  const good = attempt([{ id: 1, displayOrder: 0, content: "엽록체" }]);
+  const path = "/api/v1/classrooms/2/lessons/1/attempt";
+  await signInCookie(page);
+  await mockSupabaseAuth(page);
+  const stubs: Record<string, unknown> = {
+    ...STUDENT,
+    "/api/v1/classroom-memberships": [{ ...MEMBERSHIPS[0], openLessonNumber: 1 }],
+    "/api/v1/classrooms/2/report": { ...REPORT, openLesson: { ...REPORT.openLesson, phase: "IN_QUESTION" } },
+    [path]: good,
+  };
+  await mockApi(page, stubs);
+  await page.goto("/");
+  await button(page, "이어서 풀기").click();
+  await page.getByRole("button", { name: /엽록체/ }).click();
+
+  stubs[path] = attempt(BROKEN);
+  await button(page, "제출").click();
+  await expect(errorTitle(page)).toBeVisible();
+  stubs[path] = good;
+  await button(page, "다시 시도").click();
+  await expect(page.getByRole("button", { name: /엽록체/ })).toBeVisible();
+
+  await page.goBack();
+  await page.getByRole("dialog").getByRole("button", { name: "나가기" }).click();
+  await expect(page).toHaveURL("/classrooms/2");
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+});
+
 test("교사 화면에서 오류가 나면 교사 첫 화면으로 갈 수 있다", async ({ page }, testInfo) => {
   await mockSupabaseAuth(page, "teacher");
   const stubs: Record<string, unknown> = { ...TEACHER };
