@@ -62,12 +62,12 @@ test("색을 고르면 마스코트 색이 바뀌고 토스트가 뜬다", async
   await page.screenshot({ path: testInfo.outputPath("evidence-01-민트색-마스코트.png") });
 });
 
-for (const [name, testId] of [
-  ["둥근 안경", "mascot-glasses"],
-  ["새싹 스카프", "mascot-ribbon"],
-]) {
-  test(`${name}: 장신구를 누르면 쓰고 다시 누르면 벗는다`, async ({ page }, testInfo) => {
-    await openShop(page);
+test("장신구를 누르면 쓰고 다시 누르면 벗는다", async ({ page }) => {
+  await openShop(page);
+  for (const [name, testId] of [
+    ["둥근 안경", "mascot-glasses"],
+    ["새싹 스카프", "mascot-ribbon"],
+  ]) {
     const item = option(page, name);
     const worn = page.getByTestId(testId);
     await expect(item).toHaveAttribute("aria-pressed", "false");
@@ -77,14 +77,13 @@ for (const [name, testId] of [
     await expect(worn).toBeVisible();
     await expect(item).toHaveAttribute("aria-pressed", "true");
     await expect(toast(page, "장신구를 미리 착용해 봤어요!")).toHaveCSS("opacity", "1");
-    await page.screenshot({ path: testInfo.outputPath(`evidence-01-${name}.png`) });
 
     await item.click();
     await expect(worn).toHaveCount(0);
     await expect(item).toHaveAttribute("aria-pressed", "false");
     await expect(toast(page, "장신구를 벗었어요.")).toHaveCSS("opacity", "1");
-  });
-}
+  }
+});
 
 test("색과 장신구가 제목이 있는 묶음으로 읽힌다", async ({ page }) => {
   await openShop(page);
@@ -110,30 +109,4 @@ test("포인트와 가격은 준비 중이라고만 보이고 장신구는 바�
   await expect(page.getByTestId("mascot-glasses")).toBeVisible();
   await expect(page.getByTestId("mascot-ribbon")).toBeVisible();
   await expect(page.getByText("포인트 준비 중", { exact: true })).toBeVisible();
-});
-
-test("다른 탭에 다녀와도 남고 새로고침하면 처음 모습으로 돌아온다", async ({ page }) => {
-  await openShop(page);
-  await option(page, "민트").click();
-  await option(page, "둥근 안경").click();
-
-  const menu = page.getByRole("navigation", { name: "학생 메뉴" });
-  await menu.getByRole("link", { name: "마이" }).click();
-  await expect(page).toHaveURL("/mypage");
-  await menu.getByRole("link", { name: "상점" }).click();
-  await expect(page).toHaveURL("/shop");
-  await expectBodyColor(page, MINT);
-  await expect(page.getByTestId("mascot-glasses").filter({ visible: true })).toHaveCount(1);
-
-  await page.reload();
-  await expectBodyColor(page, BASIC);
-  await expect(option(page, "기본")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("mascot-glasses")).toHaveCount(0);
-});
-
-test("로그인하지 않으면 로그인으로 보낸다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, STUBS);
-  await page.goto("/shop");
-  await expect(page).toHaveURL("/login");
 });

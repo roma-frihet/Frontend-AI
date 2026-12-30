@@ -120,70 +120,75 @@ const STUDENT_STUBS = {
   },
 };
 
-for (const [name, path] of [
-  ["홈", "/"],
-  ["수업", "/classrooms"],
-  ["반 화면", "/classrooms/2"],
-  ["상점", "/shop"],
-  ["마이페이지", "/mypage"],
-  ["가입 정보", "/signup/profile"],
-  ["비밀번호 변경", "/password"],
-  ["문제 풀기", "/lessons/2/1"],
-  ["QR 참여", "/join#WWWWWW"],
-] as const) {
-  test(`학생 ${name}이 좁은 화면에서 넘치지 않는다`, async ({ page }) => {
-    await mockSupabaseAuth(page);
-    await mockApi(page, STUDENT_STUBS);
-    await signInCookie(page);
+/** 경로를 열고 내용을 다 받은 뒤에 잰다. 로딩이나 오류 화면을 재면 넘침을 놓친다. */
+const openLoaded = async (page: Page, path: string) => {
+  await page.goto(path);
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("불러오는 중…").filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "불러오는 중…" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "다시 불러오기" })).toHaveCount(0);
+  // 로그인 화면으로 튕기면 다른 화면을 재게 된다.
+  expect(new URL(page.url()).pathname).toBe(path.split(/[?#]/)[0]);
+};
 
-    await page.goto(path);
-    // 로그인 화면으로 튕겨 다른 화면을 검사하지 않게 가입 정보 화면이 보이는지 본다.
-    if (path === "/signup/profile") {
-      await expect(page.getByRole("heading", { name: "가입 정보를 알려 주세요" })).toBeVisible();
-      // 세션을 읽은 뒤에만 보인다. 로그인으로 튕기기 전의 껍데기와 구분한다.
-      await expect(page.getByText("kim_01", { exact: true }).first()).toBeVisible();
-    }
-    await page.waitForTimeout(1200);
-
-    await expectStudentNoOverflow(page, `학생 ${name}`);
-  });
-}
-
-test("수업 탭이 카드가 여러 개여도 좁은 화면에서 넘치지 않는다", async ({ page }) => {
+test("학생 화면이 좁은 화면에서 넘치지 않는다", async ({ page }) => {
+  test.slow();
   await mockSupabaseAuth(page);
-  await mockApi(page, { ...STUDENT_STUBS, "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS });
+  await mockApi(page, {
+    ...STUDENT_STUBS,
+    // 열린 반이 둘이면 홈의 줄이 가장 길다.
+    "/api/v1/classroom-memberships": [2, 7].map((classroomId) => ({
+      ...MEMBERSHIPS[0],
+      id: classroomId,
+      classroomId,
+      openLessonNumber: 1,
+    })),
+    "/api/v1/classrooms/7/report": REPORT,
+  });
   await signInCookie(page);
 
-  await page.goto("/classrooms");
-  await expect(page.getByRole("heading", { name: "2025학년도" })).toBeVisible();
+  for (const [name, path] of [
+    ["홈", "/"],
+    ["반 화면", "/classrooms/2"],
+    ["상점", "/shop"],
+    ["마이페이지", "/mypage"],
+    ["가입 정보", "/signup/profile"],
+    ["비밀번호 변경", "/password"],
+    ["문제 풀기", "/lessons/2/1"],
+    ["QR 참여", "/join#WWWWWW"],
+  ]) {
+    await test.step(name, async () => {
+      await openLoaded(page, path);
+      await expectStudentNoOverflow(page, `학생 ${name}`);
+    });
+  }
 
+  await mockApi(page, { ...STUDENT_STUBS, "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS });
+  await openLoaded(page, "/classrooms");
+  await expect(page.getByRole("heading", { name: "2025학년도" })).toBeVisible();
   await expectStudentNoOverflow(page, "학생 수업(카드 여러 개)");
 });
 
-for (const [name, path] of [
-  ["학급 관리", "/teacher"],
-  ["반 수업 진행", "/teacher/classrooms/2"],
-  ["차시 상세", "/teacher/classrooms/2?lesson=1"],
-  ["반 비교", "/teacher/classrooms/2?lesson=1&view=compare"],
-  ["학생", "/teacher/classrooms/2?tab=students"],
-  ["성적", "/teacher/classrooms/2?tab=scores"],
-  ["수업 중 화면", "/teacher/classrooms/2/live?lesson=1"],
-  ["차시·문제 준비", "/teacher/prepare"],
-  ["마이페이지", "/teacher/mypage"],
-] as const) {
-  test(`교사 ${name}가 좁은 화면에서 넘치지 않는다`, async ({ page }) => {
-    await mockSupabaseAuth(page, "teacher");
-    await mockApi(page, teacherStubs());
+test("교사 화면이 좁은 화면에서 넘치지 않는다", async ({ page }) => {
+  test.slow();
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherStubs());
+  await signInAsTeacher(page);
 
-    await page.goto("/teacher/login");
-    await page.getByLabel("이메일").fill("teacher1@example.com");
-    await page.getByLabel("비밀번호").fill("test1234");
-    await page.getByRole("button", { name: "로그인" }).click();
-    await page.waitForURL("/teacher");
-
-    await page.goto(path);
-    await page.waitForTimeout(1200);
-
-    await expectNoOverflow(page, `교사 ${name}`);
-  });
-}
+  for (const [name, path] of [
+    ["학급 관리", "/teacher"],
+    ["반 수업 진행", "/teacher/classrooms/2"],
+    ["차시 상세", "/teacher/classrooms/2?lesson=1"],
+    ["반 비교", "/teacher/classrooms/2?lesson=1&view=compare"],
+    ["학생", "/teacher/classrooms/2?tab=students"],
+    ["성적", "/teacher/classrooms/2?tab=scores"],
+    ["수업 중 화면", "/teacher/classrooms/2/live?lesson=1"],
+    ["차시·문제 준비", "/teacher/prepare"],
+    ["마이페이지", "/teacher/mypage"],
+  ]) {
+    await test.step(name, async () => {
+      await openLoaded(page, path);
+      await expectNoOverflow(page, `교사 ${name}`);
+    });
+  }
+});

@@ -569,7 +569,10 @@ test("주관식도 같은 시트에서 답을 적고 제출한다", async ({ pag
   const submit = sheet.getByRole("button", { name: "제출" });
   await expect(submit).toBeDisabled();
 
-  await sheet.getByLabel("답", { exact: true }).fill(" 이산화탄소 ");
+  const answer = sheet.getByLabel("답", { exact: true });
+  // 16px보다 작으면 아이폰이 누를 때 화면을 확대해 문제와 제출 버튼이 밀려난다.
+  expect(await answer.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  await answer.fill(" 이산화탄소 ");
   await submit.click();
   await expect.poll(() => submits).toEqual([{ optionId: null, text: "이산화탄소" }]);
 });
