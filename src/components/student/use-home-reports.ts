@@ -32,7 +32,9 @@ export function useHomeReports(
 
   const results = useQueries({
     queries: targets.map((item) =>
-      getFindMyReportQueryOptions(item.classroomId!, { query: { enabled: ready } }),
+      getFindMyReportQueryOptions(item.classroomId!, {
+        query: { enabled: ready, refetchOnWindowFocus: "always" },
+      }),
     ),
   });
   const reports = targets.map((membership, index) => {

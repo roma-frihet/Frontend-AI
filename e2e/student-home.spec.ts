@@ -1500,19 +1500,22 @@ test("다른 화면에서 반 목록만 새로 받고 홈에 들어가도 새로
   await signInCookie(page);
   await page.clock.install();
 
-  // 홈을 거치지 않고 수업 탭에서 시작한다. 반 목록을 받고 30초 뒤에 리포트를 받는다.
+  // 홈을 거치지 않고 수업 탭에서 시작한다. 반 목록을 받고 5초 뒤에 리포트를 받는다.
   await page.goto("/classrooms");
   const card = page.getByRole("link", { name: /3학년 과학/ });
   await expect(card).toBeVisible();
-  await page.clock.fastForward(30_000);
+  await page.clock.fastForward(5_000);
   await card.click();
   await expect(page.getByText("내 학급")).toBeVisible();
   await expect.poll(() => reads).toEqual({ list: 1, report: 1 });
+  // 수업 탭과 홈은 반 목록을 저절로 다시 받으므로, 다시 받지 않는 상점에서 시간을 보낸다.
+  await studentNav(page).getByRole("link", { name: "상점", exact: true }).click();
+  await expect(page).toHaveURL("/shop");
 
   // 6차시가 열린다. 반 목록은 60초가 지나 마이 화면에서 새로 받고, 리포트는 아직 60초가 안 됐다.
   live.list = [{ ...MEMBERSHIPS[0], openLessonNumber: 6 }, MULTI_YEAR_MEMBERSHIPS[1]];
   live.report = SIX_REPORT;
-  await page.clock.fastForward(35_000);
+  await page.clock.fastForward(57_000);
   await studentNav(page).getByRole("link", { name: "마이", exact: true }).click();
   await expect(page).toHaveURL("/mypage");
   await expect.poll(() => reads).toEqual({ list: 2, report: 1 });
