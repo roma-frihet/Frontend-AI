@@ -8,6 +8,7 @@ import {
   mockBannedSignIn,
   mockSupabaseAuth,
   pickSchool,
+  signInCookie,
 } from "./fixtures";
 
 const pickOption = async (
@@ -145,6 +146,112 @@ test("비밀번호가 6자 미만이면 가입할 수 없다", async ({ page }) 
 
   await page.getByLabel("비밀번호", { exact: true }).fill("123456");
   await expect(submit).toBeEnabled();
+});
+
+const PROFILE_STUBS = {
+  ...SCHOOL_STUBS,
+  "POST /api/v1/student-profiles": {},
+  "/api/v1/student-profiles/me": {
+    profile: { schoolId: 1, grade: 3, classNumber: 5, seatNumber: 12, name: "김하늘", mustChangePassword: false },
+  },
+  "/api/v1/student-profiles/me/password": {},
+  "/api/v1/classroom-memberships": [],
+};
+
+/** 화면이 백엔드에 보낸, 값을 바꾸는 요청을 모은다. */
+const collectWrites = (page: import("@playwright/test").Page) => {
+  const writes: { method: string; path: string; body: unknown }[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "GET" || !path.startsWith("/api/v1/student-profiles")) return;
+    writes.push({ method: request.method(), path, body: request.postDataJSON() });
+  });
+  return writes;
+};
+
+test("가입하기를 누르면 계정과 가입 정보를 만들고 홈으로 간다", async ({ page }) => {
+  const authRequests = await mockSupabaseAuth(page);
+  await mockApi(page, PROFILE_STUBS);
+  const writes = collectWrites(page);
+  await page.goto("/signup");
+
+  await pickSchool(page);
+  await page.getByRole("button", { name: "다음" }).click();
+  await pickOption(page, "grade", "3학년");
+  await pickOption(page, "class", "5반");
+  await pickOption(page, "seat", "12번");
+  await page.getByLabel("이름").fill(" 김하늘 ");
+  await page.getByRole("button", { name: "다음" }).click();
+
+  const submit = page.getByRole("button", { name: "가입하기" });
+  await page.getByLabel("비밀번호", { exact: true }).fill("test1234");
+  await page.getByLabel("비밀번호 확인").fill("test9999");
+  await submit.click();
+  await expect(page.getByText("비밀번호가 서로 달라요.")).toBeVisible();
+  expect(authRequests).toEqual([]);
+  expect(writes).toEqual([]);
+
+  await page.getByLabel("비밀번호 확인").fill("test1234");
+  await submit.click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { level: 1, name: /김하늘 학생!/ })).toBeVisible();
+
+  expect(authRequests).toHaveLength(1);
+  expect(new URL(authRequests[0].url).pathname).toBe("/auth/v1/signup");
+  expect(authRequests[0].body).toMatchObject({
+    email: "s1-30512@students.roma-frihet.app",
+    password: "test1234",
+  });
+  expect(writes).toEqual([
+    {
+      method: "POST",
+      path: "/api/v1/student-profiles",
+      body: { schoolId: 1, grade: 3, classNumber: 5, seatNumber: 12, name: "김하늘" },
+    },
+  ]);
+});
+
+test("저장하고 시작하기를 누르면 계정의 학번으로 가입 정보를 저장하고 홈으로 간다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, PROFILE_STUBS);
+  await signInCookie(page);
+  const writes = collectWrites(page);
+  await page.goto("/signup/profile");
+
+  await page.getByLabel("이름").fill("김하늘");
+  await page.getByRole("button", { name: "저장하고 시작하기" }).click();
+  await expect(page).toHaveURL("/");
+
+  expect(writes).toEqual([
+    {
+      method: "POST",
+      path: "/api/v1/student-profiles",
+      body: { schoolId: 1, grade: 3, classNumber: 5, seatNumber: 12, name: "김하늘" },
+    },
+  ]);
+});
+
+test("비밀번호 바꾸고 시작하기를 누르면 새 비밀번호를 저장하고 홈으로 간다", async ({ page }) => {
+  await mockSupabaseAuth(page);
+  await mockApi(page, PROFILE_STUBS);
+  await signInCookie(page);
+  const writes = collectWrites(page);
+  await page.goto("/password");
+
+  const submit = page.getByRole("button", { name: "비밀번호 바꾸고 시작하기" });
+  await page.getByLabel("새 비밀번호", { exact: true }).fill("newpass1");
+  await page.getByLabel("새 비밀번호 확인").fill("newpass2");
+  await submit.click();
+  await expect(page.getByText("비밀번호가 서로 달라요.")).toBeVisible();
+  await expect(page).toHaveURL("/password");
+  expect(writes).toEqual([]);
+
+  await page.getByLabel("새 비밀번호 확인").fill("newpass1");
+  await submit.click();
+  await expect(page).toHaveURL("/");
+  expect(writes).toEqual([
+    { method: "PUT", path: "/api/v1/student-profiles/me/password", body: { password: "newpass1" } },
+  ]);
 });
 
 test("학교는 두 글자 이상 적어 찾고, 고르면 NEIS 코드로 학교를 정한다", async ({ page }) => {

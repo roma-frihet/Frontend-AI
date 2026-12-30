@@ -17,3 +17,7 @@ export const isPendingOpenLesson = (
   openLesson != null &&
   score?.lessonNumber === openLesson.lessonNumber &&
   openLesson.phase !== "DONE";
+
+/** 잘한 점수인지. 초록 칩과 칭찬 문구를 가르는 기준이다. */
+export const isGoodScore = (correctCount: number, questionCount?: number) =>
+  Boolean(questionCount) && correctCount / questionCount! >= 0.8;

@@ -5,9 +5,9 @@ import {
   MULTI_YEAR_MEMBERSHIPS,
   REPORT,
   SCHOOL_STUBS,
-  fakeAccessToken,
   mockApi,
   mockSupabaseAuth,
+  signInCookie,
   teacherStubs,
 } from "./fixtures";
 
@@ -36,23 +36,14 @@ const expectNoOverflow = async (page: Page, name: string) => {
   );
 };
 
-const signInCookie = (page: Page) =>
-  page.addInitScript((token) => {
-    const session = {
-      access_token: token,
-      refresh_token: "test-refresh-token",
-      token_type: "bearer",
-      expires_in: 3600,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
-      user: {
-        id: "test-user",
-        aud: "authenticated",
-        email: "s1-30512@students.roma-frihet.app",
-        app_metadata: {},
-      },
-    };
-    document.cookie = `sb-127-auth-token=base64-${btoa(JSON.stringify(session))}; path=/`;
-  }, fakeAccessToken());
+/** 학생 화면은 본문이 안쪽에서 스크롤돼 문서 너비만으로는 넘침을 못 잡는다. 본문 너비도 본다. */
+const expectStudentNoOverflow = async (page: Page, name: string) => {
+  await expectNoOverflow(page, name);
+  const main = await page
+    .locator("main:visible")
+    .evaluate((el) => ({ content: el.scrollWidth, box: el.clientWidth }));
+  expect(main.content, `${name} 본문`).toBeLessThanOrEqual(main.box);
+};
 
 // 긴 글이 들어가야 진짜로 밀리는지 알 수 있다.
 const LONG = "아주 긴 문장이 들어왔을 때도 줄이 바뀌어야 합니다 ".repeat(4);
@@ -100,7 +91,10 @@ const STUDENT_STUBS = {
 
 for (const [name, path] of [
   ["홈", "/"],
+  ["수업", "/classrooms"],
   ["반 화면", "/classrooms/2"],
+  ["상점", "/shop"],
+  ["마이페이지", "/mypage"],
   ["가입 정보", "/signup/profile"],
   ["비밀번호 변경", "/password"],
   ["문제 풀기", "/lessons/2/1"],
@@ -113,19 +107,19 @@ for (const [name, path] of [
     await page.goto(path);
     await page.waitForTimeout(1200);
 
-    await expectNoOverflow(page, `학생 ${name}`);
+    await expectStudentNoOverflow(page, `학생 ${name}`);
   });
 }
 
-test("학생 홈이 카드가 여러 개여도 좁은 화면에서 넘치지 않는다", async ({ page }) => {
+test("수업 탭이 카드가 여러 개여도 좁은 화면에서 넘치지 않는다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, { ...STUDENT_STUBS, "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS });
   await signInCookie(page);
 
-  await page.goto("/");
+  await page.goto("/classrooms");
   await expect(page.getByRole("heading", { name: "2025학년도" })).toBeVisible();
 
-  await expectNoOverflow(page, "학생 홈(카드 여러 개)");
+  await expectStudentNoOverflow(page, "학생 수업(카드 여러 개)");
 });
 
 for (const [name, path] of [

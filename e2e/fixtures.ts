@@ -73,6 +73,25 @@ export const mockSupabaseAuth = async (
   return requests;
 };
 
+/** 로그인 화면을 거치지 않고 학생 세션 쿠키를 심는다. */
+export const signInCookie = (page: Page) =>
+  page.addInitScript((token) => {
+    const session = {
+      access_token: token,
+      refresh_token: "test-refresh-token",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: {
+        id: "test-user",
+        aud: "authenticated",
+        email: "s1-30512@students.roma-frihet.app",
+        app_metadata: {},
+      },
+    };
+    document.cookie = `sb-127-auth-token=base64-${btoa(JSON.stringify(session))}; path=/`;
+  }, fakeAccessToken());
+
 type ApiStubs = Record<string, unknown>;
 
 /**

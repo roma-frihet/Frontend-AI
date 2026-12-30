@@ -1,45 +1,38 @@
 "use client";
 
-// 학생 반 화면 — 한 반의 학습 리포트와 탭 네 개.
+// 학생 반 화면 — 내 학급, 차시별 기록, 탭 네 개.
 //
+// 주소가 정한 반을 보는 ClassroomReport와, 반이 하나뿐일 때 수업 탭이 바로 보여 주는 ClassroomView로 나뉜다.
 // 어느 탭을 보고 있는지는 주소(`?tab=`)에 둔다. 새로고침해도 같은 탭이 열린다.
 // 내 반이 아니거나 없는 반이면 서버가 오류를 돌려주므로 그것을 "반을 찾을 수 없어요"로 보여 준다.
 
-import { use, useEffect, useState } from "react";
+import { use } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  BarChart3,
-  BookOpen,
-  CalendarDays,
-  FileText,
-  KeyRound,
-  Target,
-  TrendingUp,
-} from "lucide-react";
 
-import { AppButton } from "@/components/app-button";
-import {
-  AppTabs,
-  AppTabsContent,
-  AppTabsList,
-  AppTabsTrigger,
-} from "@/components/app-tabs";
-import { BackLink } from "@/components/back-link";
-import { StudentHeader } from "@/components/student/student-header";
+import { LessonRecordsCard } from "@/components/student/lesson-records-card";
+import { OpenLessonCard } from "@/components/student/open-lesson-card";
 import { PastLessonsTab } from "@/components/student/past-lessons-tab";
+import { RecentScoreCard } from "@/components/student/recent-score-card";
 import { ScoreChart } from "@/components/student/score-chart";
-import { HIDDEN_SCORE_LABEL, isPendingOpenLesson, isScoreHidden } from "@/components/student/score-label";
 import { ScoreTable } from "@/components/student/score-table";
-import { StatCard } from "@/components/student/stat-card";
+import { StudentCard, StudentCardTitle } from "@/components/student/student-card";
+import { StudentChip } from "@/components/student/student-chip";
+import { StudentScreen } from "@/components/student/student-screen";
+import {
+  StudentTabs,
+  StudentTabsContent,
+  StudentTabsList,
+  StudentTabsTrigger,
+} from "@/components/student/student-tabs";
+import { useStudentReady } from "@/components/student/use-student-ready";
 import { WrongQuestionsTab } from "@/components/student/wrong-questions-tab";
 import { LoadError, LoadingState } from "@/components/states";
-import { Panel } from "@/components/surface";
 import { TextLink } from "@/components/text-action";
-import { useFindMyClassrooms, useFindMyReport } from "@/api/generated";
+import { useFindMyClassrooms, useFindMyLessons, useFindMyReport } from "@/api/generated";
+import type { StudentReportResponseResult } from "@/api/generated/model";
 import { ApiError } from "@/lib/api-fetcher";
 import { schoolYearLabel } from "@/lib/course-label";
 import { toId } from "@/lib/id";
-import { getSupabaseClient } from "@/lib/supabase/client";
 
 const TABS = ["report", "scores", "past", "wrong"] as const;
 type ReportTab = (typeof TABS)[number];
@@ -49,31 +42,28 @@ const isMissingClassroom = (error: unknown) =>
   error instanceof ApiError && (error.status === 404 || error.status === 403);
 
 export function ClassroomReport({ params }: { params: Promise<{ classroomId: string }> }) {
-  const { classroomId: raw } = use(params);
-  const classroomId = toId(raw);
+  const { classroomId } = use(params);
+  const ready = useStudentReady();
+
+  if (!ready) return null;
+
+  return (
+    <StudentScreen tab="class">
+      <ClassroomView classroomId={toId(classroomId)} />
+    </StudentScreen>
+  );
+}
+
+/** 한 반의 내용. 로그인을 확인한 뒤 StudentScreen 안에서 그린다. */
+export function ClassroomView({ classroomId }: { classroomId: number | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [ready, setReady] = useState(false);
-
-  // 로그인하지 않았으면 볼 것이 없다.
-  useEffect(() => {
-    const check = async () => {
-      const { data } = await getSupabaseClient().auth.getSession();
-      if (!data.session) {
-        router.replace("/login");
-        return;
-      }
-      setReady(true);
-    };
-
-    void check();
-  }, [router]);
 
   const tabParam = searchParams.get("tab") as ReportTab | null;
   const tab: ReportTab = tabParam && TABS.includes(tabParam) ? tabParam : "report";
 
-  // 탭을 옮길 때마다 기록이 쌓이면 뒤로 가기가 탭 사이를 맴돈다. 뒤로 가기는 홈으로 가야 한다.
+  // 탭을 옮길 때마다 기록이 쌓이면 뒤로 가기가 탭 사이를 맴돈다. 뒤로 가기는 들어오기 전 화면으로 가야 한다.
   const changeTab = (next: string) => {
     const params = new URLSearchParams(searchParams.toString());
     if (next === "report") params.delete("tab");
@@ -83,295 +73,206 @@ export function ClassroomReport({ params }: { params: Promise<{ classroomId: str
   };
 
   // 리포트에는 학년도가 없어 내 반 목록에서 찾는다.
-  const classrooms = useFindMyClassrooms({ query: { enabled: ready } });
+  const classrooms = useFindMyClassrooms();
   const membership = classrooms.data?.data.find((item) => item.classroomId === classroomId);
 
   // id는 음수·0일 수도 있어 양수로 거르지 않는다. 숫자로 읽히지 않을 때만 요청하지 않는다.
   const report = useFindMyReport(classroomId ?? 0, {
-    query: { enabled: ready && classroomId != null, retry: false },
+    query: { enabled: classroomId != null, retry: false },
+  });
+  const lessons = useFindMyLessons(classroomId ?? 0, {
+    query: { enabled: classroomId != null },
   });
   const data = report.data?.data;
-
-  const latest = data?.latestScore;
+  const lessonList = lessons.data?.data;
   const openLesson = data?.openLesson;
-  const questionCount = latest?.questionCount ?? 0;
-  const latestHidden = isScoreHidden(latest);
-  const latestPending = isPendingOpenLesson(latest, openLesson);
 
-  // 최근 차시는 많이 보여 줄 필요가 없다. 전체는 "차시별 기록" 탭에 있다.
-  const recentScores = [...(data?.scores ?? [])].reverse().slice(0, 5);
+  if (classroomId == null || (report.isError && isMissingClassroom(report.error))) {
+    return (
+      <StudentCard className="grid gap-1">
+        <StudentCardTitle as="h1">반을 찾을 수 없어요</StudentCardTitle>
+        <p className="st-text-14 text-st-ink-muted">
+          내 반이 아니거나 지워진 반이에요. 수업 탭에서 반을 다시 골라 주세요.
+        </p>
+        <TextLink href="/classrooms" className="st-text-14">
+          수업 탭으로 가기
+        </TextLink>
+      </StudentCard>
+    );
+  }
 
-  if (!ready) return null;
-
-  const missing = classroomId == null || (report.isError && isMissingClassroom(report.error));
+  if (report.isLoadingError) {
+    return (
+      <StudentCard>
+        <h1 className="sr-only">내 수업</h1>
+        <LoadError error={report.error} onRetry={() => void report.refetch()} />
+      </StudentCard>
+    );
+  }
 
   // 리포트와 목록이 둘 다 와야 제목을 그린다. 목록이 늦게 와서 제목이 바뀌는 깜빡임을 막는다.
   const title =
     data && !classrooms.isPending
       ? `${membership?.schoolYear != null ? `${schoolYearLabel(membership.schoolYear)} ` : ""}${data.grade}학년 ${data.subjectName} ${data.classNo}반`
       : null;
+  const summary = data && !lessons.isPending ? classSummary(data, lessonList) : null;
 
   return (
-    <div className="flex flex-1 flex-col">
-      <StudentHeader />
+    <>
+      <StudentCard pad="lg">
+        <div className="flex items-center justify-between">
+          <div>
+            <StudentChip tone="sprout">내 학급</StudentChip>
+            <h1 className="st-text-18 mt-1 font-extrabold text-st-ink">
+              {title ?? (
+                // 받기 전에도 한 줄 높이를 잡아 아래 카드가 밀리지 않게 한다.
+                <>
+                  <span className="sr-only">내 수업</span>
+                  {"\u00a0"}
+                </>
+              )}
+            </h1>
+          </div>
+          <span className="text-2xl" aria-hidden>
+            📘
+          </span>
+        </div>
+        <p className="st-text-12-5 mt-1 text-st-ink-muted">{summary ?? "\u00a0"}</p>
+      </StudentCard>
 
-      <main className="mx-auto grid w-full max-w-(--container-page) gap-gap px-4 py-6">
-        <BackLink href="/" className="-mt-3 -mb-2 justify-self-start">
-          홈
-        </BackLink>
+      <LessonRecordsCard
+        classroomId={classroomId}
+        lessons={lessonList ?? []}
+        scores={data?.scores ?? []}
+        openLesson={openLesson}
+        loading={report.isPending || lessons.isPending}
+      />
 
-        {missing ? (
-          <Panel>
-            <h1 className="text-lg font-bold">반을 찾을 수 없어요</h1>
-            <p className="text-muted-foreground">
-              내 반이 아니거나 지워진 반이에요. 홈에서 반을 다시 골라 주세요.
-            </p>
-            <TextLink href="/">홈으로 가기</TextLink>
-          </Panel>
-        ) : report.isError ? (
-          <Panel>
-            <LoadError error={report.error} onRetry={() => void report.refetch()} />
-          </Panel>
+      <StudentTabs value={tab} onValueChange={changeTab}>
+        <StudentTabsList>
+          <StudentTabsTrigger value="report">학습 리포트</StudentTabsTrigger>
+          <StudentTabsTrigger value="scores">차시별 기록</StudentTabsTrigger>
+          <StudentTabsTrigger value="past">지난 차시</StudentTabsTrigger>
+          <StudentTabsTrigger value="wrong">틀린 문제</StudentTabsTrigger>
+        </StudentTabsList>
+
+        <StudentTabsContent value="report">
+          {data ? (
+            <ReportTabCards classroomId={classroomId} report={data} />
+          ) : (
+            <StudentCard>
+              <LoadingState className="st-text-14 text-st-ink-muted" />
+            </StudentCard>
+          )}
+        </StudentTabsContent>
+
+        <StudentTabsContent value="scores">
+          <StudentCard>
+            <StudentCardTitle className="mb-1">내 정답과 반 평균</StudentCardTitle>
+            {report.isPending ? (
+              <LoadingState className="st-text-14 text-st-ink-muted" />
+            ) : data?.scores?.length ? (
+              <ScoreTable scores={data.scores} openLesson={openLesson} />
+            ) : (
+              <p className="st-text-12-5 text-st-ink-muted">
+                문제를 풀면 차시마다 기록이 여기에 쌓여요.
+              </p>
+            )}
+          </StudentCard>
+        </StudentTabsContent>
+
+        <StudentTabsContent value="past">
+          <PastLessonsTab classroomId={classroomId} />
+        </StudentTabsContent>
+
+        <StudentTabsContent value="wrong">
+          <WrongQuestionsTab classroomId={classroomId} />
+        </StudentTabsContent>
+      </StudentTabs>
+    </>
+  );
+}
+
+/** "총 6차시 중 5차시 완료 · 평균 정답률 68%". 모르는 부분은 뺀다. */
+function classSummary(
+  report: StudentReportResponseResult,
+  lessons?: { lessonNumber?: number; status?: string }[],
+) {
+  const { totalCorrectCount = 0, totalQuestionCount = 0, scores = [] } = report;
+  // 닫았지만 마감하지 않은 차시는 차시 목록에 없고 점수 기록에만 있다.
+  const total = new Set([...(lessons ?? []), ...scores].map((item) => item.lessonNumber)).size;
+  const finished = lessons?.filter((lesson) => lesson.status === "FINISHED").length;
+
+  return [
+    lessons ? `총 ${total}차시 중 ${finished}차시 완료` : null,
+    totalQuestionCount
+      ? `평균 정답률 ${Math.round((totalCorrectCount / totalQuestionCount) * 100)}%`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function ReportTabCards({
+  classroomId,
+  report,
+}: {
+  classroomId: number;
+  report: StudentReportResponseResult;
+}) {
+  const { openLesson, latestScore, scores, recentWrongQuestions } = report;
+
+  return (
+    <>
+      <OpenLessonCard
+        lessons={
+          openLesson?.lessonNumber != null
+            ? [
+                {
+                  classroomId,
+                  lessonNumber: openLesson.lessonNumber,
+                  title: openLesson.title,
+                  phase: openLesson.phase,
+                },
+              ]
+            : []
+        }
+      />
+
+      <RecentScoreCard score={latestScore} openLesson={openLesson} />
+
+      <StudentCard>
+        <StudentCardTitle>나의 변화</StudentCardTitle>
+        <p className="st-text-12-5 mt-0.5 mb-2.5 text-st-ink-muted">
+          차시별 점수 추이와 반 평균을 함께 비교해요.
+        </p>
+        {scores?.length ? (
+          <ScoreChart scores={scores} />
         ) : (
-          <>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <h1 className="min-h-8 text-2xl font-extrabold">{title}</h1>
-            </div>
-
-            <AppTabs value={tab} onValueChange={changeTab} className="min-w-0 gap-gap">
-              <AppTabsList>
-                <AppTabsTrigger value="report">
-                  <Target className="size-4.5" aria-hidden />
-                  학습 리포트
-                </AppTabsTrigger>
-                <AppTabsTrigger value="scores">
-                  <TrendingUp className="size-4.5" aria-hidden />
-                  차시별 기록
-                </AppTabsTrigger>
-                <AppTabsTrigger value="past">
-                  <BookOpen className="size-4.5" aria-hidden />
-                  지난 차시
-                </AppTabsTrigger>
-                <AppTabsTrigger value="wrong">
-                  <FileText className="size-4.5" aria-hidden />
-                  틀린 문제
-                </AppTabsTrigger>
-              </AppTabsList>
-
-              <AppTabsContent value="report" className="grid gap-gap">
-                {report.isPending ? (
-                  <LoadingState />
-                ) : (
-                  <div className="grid gap-gap md:grid-cols-3">
-                    <StatCard
-                      icon={<Target className="size-5.5" aria-hidden />}
-                      title="최근 차시 정답"
-                      value={
-                        latestPending
-                          ? "–"
-                          : latestHidden
-                            ? HIDDEN_SCORE_LABEL
-                            : latest?.correctCount == null
-                              ? "–"
-                              : String(latest.correctCount)
-                      }
-                      unit={
-                        latestHidden
-                          ? undefined
-                          : questionCount
-                            ? `/ ${questionCount}문제`
-                            : "아직 기록이 없어요"
-                      }
-                      ratio={
-                        !latestHidden && latest?.correctCount != null && questionCount
-                          ? latest.correctCount / questionCount
-                          : null
-                      }
-                    />
-                    <StatCard
-                      icon={<BarChart3 className="size-5.5" aria-hidden />}
-                      title="반 평균 정답"
-                      tone="compare"
-                      value={
-                        latestPending
-                          ? "–"
-                          : latestHidden
-                            ? HIDDEN_SCORE_LABEL
-                            : latest?.classAverageCorrect == null
-                              ? "–"
-                              : latest.classAverageCorrect.toFixed(1)
-                      }
-                      unit={
-                        !latestHidden && questionCount
-                          ? `/ ${questionCount}문제`
-                          : undefined
-                      }
-                      ratio={
-                        !latestHidden && latest?.classAverageCorrect != null && questionCount
-                          ? latest.classAverageCorrect / questionCount
-                          : null
-                      }
-                    />
-
-                    <Panel className="content-between gap-3">
-                      <div className="flex items-center gap-2.5 font-bold">
-                        <KeyRound
-                          className="size-5.5 text-primary"
-                          aria-hidden
-                        />
-                        <span>지금 열린 문제</span>
-                      </div>
-                      {openLesson ? (
-                        <>
-                          <div className="grid gap-0.5">
-                            <p className="font-bold text-primary-deep">
-                              {openLesson.lessonNumber}차시
-                            </p>
-                            <p className="text-muted-foreground">
-                              {openLesson.title}
-                            </p>
-                          </div>
-                          {openLesson.phase === "DONE" ? (
-                            <p className="text-muted-foreground">
-                              다 풀었어요.
-                            </p>
-                          ) : (
-                            <AppButton
-                              block
-                              onClick={() =>
-                                router.push(
-                                  `/lessons/${classroomId}/${openLesson.lessonNumber}`,
-                                )
-                              }
-                            >
-                              {openLesson.phase === "IN_QUESTION" ? "이어서 풀기" : "문제 풀기"}
-                            </AppButton>
-                          )}
-                        </>
-                      ) : (
-                        <p className="text-muted-foreground">
-                          지금은 풀 문제가 없어요. 선생님이 열어 주면 여기에
-                          보여요.
-                        </p>
-                      )}
-                    </Panel>
-                  </div>
-                )}
-
-                {/* 목업의 grid-main — 왼쪽은 추이, 오른쪽은 최근 기록 */}
-                <div className="grid gap-gap lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)] lg:items-start">
-                  <Panel>
-                    <div className="grid gap-1">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <TrendingUp className="size-5 text-primary" aria-hidden />
-                        <h2 className="text-lg font-bold">나의 변화</h2>
-                      </div>
-                      <p className="text-muted-foreground">
-                        차시별 점수 추이와 반 평균을 함께 비교해요.
-                      </p>
-                    </div>
-                    {data?.scores?.length ? (
-                      <ScoreChart scores={data.scores} />
-                    ) : (
-                      <p className="text-muted-foreground">
-                        두 번 이상 풀면 그래프로 볼 수 있어요.
-                      </p>
-                    )}
-                  </Panel>
-
-                  <div className="grid gap-gap">
-                    <Panel>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <CalendarDays
-                          className="size-5 text-accent-deep"
-                          aria-hidden
-                        />
-                        <h2 className="text-lg font-bold">최근 차시</h2>
-                      </div>
-                      {recentScores.length ? (
-                        <ol className="m-0 grid list-none gap-2 p-0">
-                          {recentScores.map((score) => (
-                            <li
-                              key={score.lessonNumber}
-                              className="flex items-center justify-between gap-3"
-                            >
-                              <span className="font-medium">
-                                {score.lessonNumber}차시
-                              </span>
-                              <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-sm font-bold text-primary-deep tabular-nums">
-                                {isPendingOpenLesson(score, openLesson)
-                                  ? "풀 차례"
-                                  : isScoreHidden(score)
-                                    ? HIDDEN_SCORE_LABEL
-                                    : score.correctCount != null
-                                      ? `${score.correctCount} / ${score.questionCount}`
-                                      : score.lessonNumber === openLesson?.lessonNumber
-                                        ? "풀 차례"
-                                        : "응답 안 함"}
-                              </span>
-                            </li>
-                          ))}
-                        </ol>
-                      ) : (
-                        <p className="text-muted-foreground">
-                          푼 차시가 여기에 쌓여요.
-                        </p>
-                      )}
-                    </Panel>
-
-                    <Panel>
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <FileText className="size-5 text-destructive" aria-hidden />
-                        <h2 className="text-lg font-bold">최근 틀린 문제</h2>
-                      </div>
-                      {data?.recentWrongQuestions?.length ? (
-                        <ol className="m-0 grid list-none gap-2.5 p-0">
-                          {data.recentWrongQuestions.map((wrong) => (
-                            <li
-                              key={`${wrong.lessonNumber}-${wrong.questionIndex}`}
-                              className="grid gap-0.5"
-                            >
-                              <span className="text-sm text-muted-foreground">
-                                {wrong.lessonNumber}차시
-                              </span>
-                              <span className="font-medium">{wrong.content}</span>
-                            </li>
-                          ))}
-                        </ol>
-                      ) : (
-                        <p className="text-muted-foreground">
-                          수업이 끝나면 틀린 문제를 여기에서 다시 볼 수 있어요.
-                        </p>
-                      )}
-                    </Panel>
-                  </div>
-                </div>
-              </AppTabsContent>
-
-              <AppTabsContent value="scores">
-                <Panel>
-                  <h2 className="text-lg font-bold">차시별 기록</h2>
-                  {data?.scores?.length ? (
-                    <ScoreTable scores={data.scores} openLesson={openLesson} />
-                  ) : (
-                    <p className="text-muted-foreground">
-                      문제를 풀면 차시마다 기록이 여기에 쌓여요.
-                    </p>
-                  )}
-                </Panel>
-              </AppTabsContent>
-
-              <AppTabsContent value="past">
-                {classroomId != null ? <PastLessonsTab classroomId={classroomId} /> : null}
-              </AppTabsContent>
-
-              <AppTabsContent value="wrong">
-                {classroomId != null ? <WrongQuestionsTab classroomId={classroomId} /> : null}
-              </AppTabsContent>
-            </AppTabs>
-          </>
+          <p className="st-text-12-5 text-st-ink-muted">두 번 이상 풀면 그래프로 볼 수 있어요.</p>
         )}
-      </main>
-    </div>
+      </StudentCard>
+
+      <StudentCard>
+        <StudentCardTitle>최근 틀린 문제</StudentCardTitle>
+        {recentWrongQuestions?.length ? (
+          <ol className="divide-y divide-st-divider">
+            {recentWrongQuestions.map((wrong) => (
+              <li
+                key={`${wrong.lessonNumber}-${wrong.questionIndex}`}
+                className="grid gap-0.5 py-2.5 last:pb-0"
+              >
+                <span className="st-text-12-5 text-st-ink-muted">{wrong.lessonNumber}차시</span>
+                <span className="st-text-14 font-semibold text-st-ink">{wrong.content}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="st-text-12-5 mt-0.5 text-st-ink-muted">
+            수업이 끝나면 틀린 문제를 여기에서 다시 볼 수 있어요.
+          </p>
+        )}
+      </StudentCard>
+    </>
   );
 }

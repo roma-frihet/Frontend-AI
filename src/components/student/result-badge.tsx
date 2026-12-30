@@ -12,9 +12,9 @@ const LABEL: Record<Result, string> = {
 };
 
 const TONE: Record<Result, string> = {
-  RIGHT: "bg-success-soft text-success",
+  RIGHT: "bg-st-sprout-light text-st-sprout-deep",
   WRONG: "bg-destructive-soft text-destructive",
-  NONE: "bg-secondary text-muted-foreground",
+  NONE: "bg-st-track text-st-ink-muted",
 };
 
 export function ResultBadge({
@@ -29,7 +29,7 @@ export function ResultBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-bold whitespace-nowrap",
+        "st-text-12 shrink-0 rounded-full px-2 py-0.5 font-bold whitespace-nowrap",
         TONE[result],
         className,
       )}

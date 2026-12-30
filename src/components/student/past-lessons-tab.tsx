@@ -10,8 +10,8 @@ import { useState } from "react";
 import { BackLink } from "@/components/back-link";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ResultBadge } from "@/components/student/result-badge";
-import { LoadingState } from "@/components/states";
-import { Panel, panelClass } from "@/components/surface";
+import { LoadError, LoadingState } from "@/components/states";
+import { StudentCard, studentCardClass } from "@/components/student/student-card";
 import { useFindMyLessonResult, useFindMyLessons } from "@/api/generated";
 import { cn } from "cn";
 
@@ -34,33 +34,48 @@ export function PastLessonsTab({ classroomId }: { classroomId: number }) {
   }
 
   if (lessons.isPending) {
-    return <LoadingState />;
+    return (
+      <StudentCard>
+        <LoadingState className="st-text-14 text-st-ink-muted" />
+      </StudentCard>
+    );
+  }
+
+  if (lessons.isLoadingError) {
+    return (
+      <StudentCard>
+        <LoadError error={lessons.error} onRetry={() => void lessons.refetch()} />
+      </StudentCard>
+    );
   }
 
   if (finished.length === 0) {
     return (
-      <Panel>
-        <p className="text-muted-foreground">
+      <StudentCard>
+        <p className="st-text-12-5 text-st-ink-muted">
           수업이 끝나면 정답과 해설을 여기에서 볼 수 있어요.
         </p>
-      </Panel>
+      </StudentCard>
     );
   }
 
   return (
-    <ul className="m-0 grid list-none gap-2 p-0">
+    <ul className="grid gap-2.5">
       {finished.map((lesson) => (
         <li key={lesson.lessonNumber}>
           <button
             type="button"
             onClick={() => setOpenLessonNumber(lesson.lessonNumber ?? null)}
-            className={cn(panelClass({ interactive: true }), "flex w-full items-center justify-between")}
+            className={cn(
+              studentCardClass(),
+              "flex w-full items-center justify-between gap-2 text-left",
+            )}
           >
             <span className="grid gap-0.5">
-              <span className="font-bold">{lesson.lessonNumber}차시</span>
-              <span className="text-sm text-muted-foreground">{lesson.title}</span>
+              <span className="st-text-14 font-bold text-st-ink">{lesson.lessonNumber}차시</span>
+              <span className="st-text-12-5 text-st-ink-muted">{lesson.title}</span>
             </span>
-            <span className="text-sm font-medium text-primary-deep">결과 보기</span>
+            <span className="st-text-12-5 font-bold whitespace-nowrap text-st-sprout-deep">결과 보기</span>
           </button>
         </li>
       ))}
@@ -82,19 +97,19 @@ function LessonResult({
   const refreshImages = useImageRefresh(result.refetch);
 
   return (
-    <div className="grid gap-gap">
+    <div className="grid gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <BackLink onClick={onBack}>차시 목록</BackLink>
         {data ? (
           <p className="flex items-baseline gap-1.5">
             {data.correctCount == null ? (
-              <b className="text-lg font-extrabold text-muted-foreground">응답 안 함</b>
+              <b className="st-text-17 font-extrabold text-st-ink-muted">응답 안 함</b>
             ) : (
               <>
-                <b className="text-2xl font-extrabold tabular-nums text-primary-deep">
+                <b className="st-text-20 font-extrabold tabular-nums text-st-sprout-deep">
                   {data.correctCount}
                 </b>
-                <span className="text-muted-foreground">/ {data.questionCount}문제</span>
+                <span className="st-text-14 text-st-ink-muted">/ {data.questionCount}문제</span>
               </>
             )}
           </p>
@@ -102,12 +117,18 @@ function LessonResult({
       </div>
 
       {result.isPending ? (
-        <LoadingState />
+        <StudentCard>
+          <LoadingState className="st-text-14 text-st-ink-muted" />
+        </StudentCard>
+      ) : result.isLoadingError ? (
+        <StudentCard>
+          <LoadError error={result.error} onRetry={() => void result.refetch()} />
+        </StudentCard>
       ) : (
-        <ul className="m-0 grid list-none gap-gap p-0">
+        <ul className="grid gap-2.5">
           {data?.questions?.map((question, index) => (
             <li key={question.questionId}>
-              <Panel>
+              <StudentCard className="st-text-14 grid gap-2.5 text-st-ink">
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-bold whitespace-pre-wrap">
                     {index + 1}. {question.content}
@@ -119,7 +140,7 @@ function LessonResult({
                     src={question.imageUrl}
                     alt={`${index + 1}번 문제 사진`}
                     onBroken={refreshImages}
-                    className="mt-3 max-w-xl"
+                    className="max-w-xl"
                   />
                 ) : null}
 
@@ -131,7 +152,7 @@ function LessonResult({
                     <ReviewRow label="정답" value={question.correctAnswer} />
                   </div>
                 ) : question.options?.length ? (
-                  <ul className="m-0 grid list-none gap-1.5 p-0">
+                  <ul className="grid gap-1.5">
                     {question.options.map((option) => {
                       const mine = option.id === question.selectedOptionId;
                       const answer = option.id === question.correctOptionId;
@@ -140,17 +161,18 @@ function LessonResult({
                         <li
                           key={option.id}
                           className={cn(
-                            "flex items-center justify-between gap-3 rounded-md border px-4 py-2.5",
+                            "flex items-center justify-between gap-3 rounded-st-option border-2 px-3.5 py-2.5",
                             answer
-                              ? "border-success bg-success-soft font-bold text-success"
+                              ? "border-st-sprout bg-st-sprout-light font-bold text-st-sprout-deep"
                               : mine
                                 ? "border-destructive bg-destructive-soft text-destructive"
-                                : "border-border",
+                                : "border-st-choice-line",
                           )}
                         >
                           {option.content}
+                          {answer ? <span className="sr-only">정답</span> : null}
                           {mine ? (
-                            <span className="text-sm font-medium">내가 고른 답</span>
+                            <span className="st-text-12-5 shrink-0 font-medium">내가 고른 답</span>
                           ) : null}
                         </li>
                       );
@@ -161,7 +183,7 @@ function LessonResult({
                 )}
 
                 {question.result === "NONE" ? (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="st-text-12-5 text-st-ink-muted">
                     시간 안에 답하지 못한 문제예요.
                   </p>
                 ) : null}
@@ -169,7 +191,7 @@ function LessonResult({
                 {question.explanation ? (
                   <ReviewRow label="해설" value={question.explanation} />
                 ) : null}
-              </Panel>
+              </StudentCard>
             </li>
           ))}
         </ul>
@@ -183,7 +205,7 @@ function ReviewRow({ label, value }: { label: string; value?: string | null }) {
 
   return (
     <div className="grid gap-1">
-      <span className="text-sm font-bold text-muted-foreground">{label}</span>
+      <span className="st-text-12-5 font-bold text-st-ink-muted">{label}</span>
       <p className="whitespace-pre-wrap">{value}</p>
     </div>
   );
