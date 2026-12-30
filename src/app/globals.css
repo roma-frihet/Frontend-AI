@@ -67,7 +67,7 @@
 @theme {
   --color-st-outside: #ede6d6;
   --color-st-cream: #fbf7ee;
-  --color-st-sprout: #63b32e;
+  --color-st-sprout: #4b8d21;
   --color-st-sprout-deep: #4b8d21;
   --color-st-sprout-light: #eaf6e1;
   --color-st-selected: #f3fbef;
@@ -142,7 +142,7 @@
   --radius-st-sheet: 1.5rem; /* 24px */
 
   --shadow-st-card: 0 4px 14px rgb(107 87 56 / 0.08), 0 1px 2px rgb(107 87 56 / 0.04);
-  --shadow-st-selected: 0 0 0 2px rgb(99 179 46 / 0.2);
+  --shadow-st-selected: 0 0 0 2px rgb(75 141 33 / 0.2);
   --blur-st-sheet: 2px;
   --spacing-st-col: 24.5625rem; /* 393px */
 
@@ -308,18 +308,18 @@
 
 /* 누르면 내려앉는 초록 버튼 */
 @utility st-btn {
-  background-color: #63b32e;
-  box-shadow: 0 3px 0 #4b8d21;
+  background-color: #4b8d21;
+  box-shadow: 0 3px 0 #376a17;
   transition:
     transform 0.1s ease,
     background-color 0.15s ease,
     box-shadow 0.1s ease;
   &:hover {
-    background-color: #59a328;
+    background-color: #437e1d;
   }
   &:active {
     transform: translateY(2px);
-    box-shadow: 0 1px 0 #4b8d21;
+    box-shadow: 0 1px 0 #376a17;
   }
   /* 아래 3px 그림자와 겹치지 않게 그만큼 띄운다. */
   &:focus-visible {
@@ -342,9 +342,9 @@
   --card-foreground: #2d261e;
   --popover: #ffffff;
   --popover-foreground: #2d261e;
-  --primary: #63b32e;
+  --primary: #4b8d21;
   --primary-foreground: #ffffff;
-  --primary-deep: #4b8d21;
+  --primary-deep: #376a17;
   --primary-soft: #eaf6e1;
   --secondary: #e9e4d8;
   --secondary-foreground: #2d261e;
@@ -362,7 +362,7 @@
   --destructive-soft: oklch(96.5% 0.025 25);
   --border: #efe6d5;
   --input: #ded5c3;
-  --ring: #63b32e;
+  --ring: #4b8d21;
   --image-backdrop: #ffffff;
   --radius: 0.9375rem; /* rounded-md가 입력 칸 곡률 12px이 된다 */
   --shadow-card: 0 4px 14px rgb(107 87 56 / 0.08), 0 1px 2px rgb(107 87 56 / 0.04);
@@ -393,8 +393,8 @@
   letter-spacing: normal;
 }
 .student-app :is([data-slot="input"], [data-slot="select-trigger"]):focus-visible {
-  border-color: #63b32e;
-  box-shadow: 0 0 0 2px rgb(99 179 46 / 0.2);
+  border-color: #4b8d21;
+  box-shadow: 0 0 0 2px rgb(75 141 33 / 0.2);
 }
 
 /* 탭 전환 크로스페이드 — React ViewTransition이 붙인 tab-swap 클래스만 다룬다. */

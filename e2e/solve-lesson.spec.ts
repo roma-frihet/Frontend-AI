@@ -198,6 +198,25 @@ test("시간이 지나 채점되면 그렇다고 알려 준다", async ({ page }
   await expect(page.getByText("/ 2문제 맞혔어요")).toBeVisible();
 });
 
+test("긴 문제에서 제출에 실패하면 이유가 스크롤하지 않아도 보인다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await mockAttempt(page, inQuestion({ content: "광합성이 가장 활발한 곳은 어디인가요? ".repeat(12) }));
+  await page.route("**/attempt/questions/0/submit", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ status: 500, title: "Error", detail: "잠시 문제가 생겼어요.", code: "SV001" }),
+    }),
+  );
+  await page.goto("/lessons/2/1");
+  await page.getByRole("button", { name: "엽록체" }).click();
+  await page.getByRole("button", { name: "제출" }).click();
+  const alert = page.getByRole("main").getByRole("alert");
+  await expect(alert).toHaveText("잠시 문제가 생겼어요.");
+  await page.getByRole("main").evaluate((el) => el.scrollTo(0, 0));
+  await expect(alert).toBeInViewport({ ratio: 1 });
+});
+
 test("고르자마자 제출하면 늦은 임시 저장이 뒤따라 나가지 않는다", async ({ page }) => {
   const { calls } = await mockAttempt(page, {
     phase: "IN_QUESTION",
@@ -395,7 +414,7 @@ test("주관식도 같은 시트에서 답을 적고 제출한다", async ({ pag
   await expect.poll(() => submits).toEqual([{ optionId: null, text: "이산화탄소" }]);
 });
 
-test("사진이 있는 긴 문제도 풀이 화면 안에서 스크롤해 제출할 수 있다", async ({ page }) => {
+test("사진이 있는 긴 문제도 제출 버튼이 늘 보이고 마지막 보기를 가리지 않는다", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { calls } = await mockAttempt(
     page,
@@ -429,8 +448,17 @@ test("사진이 있는 긴 문제도 풀이 화면 안에서 스크롤해 제출
   }));
   expect(content).toBeGreaterThan(height);
 
-  await sheet.getByRole("button", { name: /세포막/ }).click();
-  await sheet.getByRole("button", { name: "제출" }).click();
+  const submit = sheet.getByRole("button", { name: "제출" });
+  const last = sheet.getByRole("button", { name: /세포막/ });
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-긴-문제의-제출.png") });
+  await sheet.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  const lastBox = (await last.boundingBox())!;
+  expect(lastBox.y + lastBox.height).toBeLessThanOrEqual((await submit.boundingBox())!.y);
+
+  await last.click();
+  await submit.click();
   await expect.poll(() => calls.some((call) => call.includes("submit"))).toBe(true);
 });
 

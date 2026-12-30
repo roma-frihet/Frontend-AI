@@ -19,7 +19,7 @@ import { AppInput } from "@/components/app-field";
 import { AnswerResult } from "@/components/student/answer-result";
 import { LeaveQuizDialog } from "@/components/student/leave-quiz-dialog";
 import { QuestionTimer } from "@/components/student/question-timer";
-import { QuizSheet } from "@/components/student/quiz-sheet";
+import { QuizActionBar, QuizSheet } from "@/components/student/quiz-sheet";
 import { StudentButton } from "@/components/student/student-button";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ErrorText, LoadingState } from "@/components/states";
@@ -289,23 +289,30 @@ export function SolveLesson({
       ) : null}
 
       {state.phase === "IN_QUESTION" && question && current ? (
-        <StudentButton
-          size="submit"
-          className="mt-4"
-          disabled={!answered || busy}
-          onClick={() => {
-            // 늦게 도착한 임시 저장이 제출 뒤에 가면 서버가 409로 거절한다. 제출 전에 지운다.
-            if (draftTimer.current) clearTimeout(draftTimer.current);
-            void run(() =>
-              submitAttemptAnswer(roomId, lesson, current.questionIndex ?? 0, {
-                optionId: question.type === "MULTIPLE_CHOICE" ? optionId : null,
-                text: question.type === "SHORT_ANSWER" ? text.trim() : null,
-              }),
-            );
-          }}
-        >
-          {busy ? "내는 중…" : "제출"}
-        </StudentButton>
+        <QuizActionBar>
+          {/* 스크롤 위치와 상관없이 보이게 버튼과 함께 둔다. */}
+          {error ? (
+            <div className="mb-3">
+              <ErrorText error={error} />
+            </div>
+          ) : null}
+          <StudentButton
+            size="submit"
+            disabled={!answered || busy}
+            onClick={() => {
+              // 늦게 도착한 임시 저장이 제출 뒤에 가면 서버가 409로 거절한다. 제출 전에 지운다.
+              if (draftTimer.current) clearTimeout(draftTimer.current);
+              void run(() =>
+                submitAttemptAnswer(roomId, lesson, current.questionIndex ?? 0, {
+                  optionId: question.type === "MULTIPLE_CHOICE" ? optionId : null,
+                  text: question.type === "SHORT_ANSWER" ? text.trim() : null,
+                }),
+              );
+            }}
+          >
+            {busy ? "내는 중…" : "제출"}
+          </StudentButton>
+        </QuizActionBar>
       ) : null}
 
       {state.phase === "DONE" ? (
@@ -314,7 +321,7 @@ export function SolveLesson({
         </StudentButton>
       ) : null}
 
-      {error ? (
+      {error && solvingIndex == null ? (
         <div className="mt-3">
           <ErrorText error={error} />
         </div>

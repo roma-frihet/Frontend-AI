@@ -179,7 +179,7 @@ test("하단 탭 네 개가 정한 경로를 가리키고 지금 탭을 알린�
   const current = nav(page).locator("[aria-current=page]");
   await expect(current).toHaveCount(1);
   await expect(current).toHaveText("홈");
-  await expect(current).toHaveCSS("color", "rgb(99, 179, 46)");
+  await expect(current).toHaveCSS("color", "rgb(75, 141, 33)");
 
   await nav(page).getByRole("link", { name: "마이", exact: true }).click();
   await expect(page).toHaveURL("/mypage");
@@ -406,10 +406,10 @@ test("초록 버튼은 키보드로 옮겨 왔을 때만 초점 테두리가 보
 
   await expect(join).toHaveCSS("outline-style", "solid");
   await expect(join).toHaveCSS("outline-width", "2px");
-  await expect(join).toHaveCSS("outline-color", "rgb(99, 179, 46)");
+  await expect(join).toHaveCSS("outline-color", "rgb(75, 141, 33)");
   // 버튼 아래 3px 그림자와 겹치지 않게 그만큼 띄운다.
   await expect(join).toHaveCSS("outline-offset", "3px");
-  await expect(join).toHaveCSS("box-shadow", "rgb(75, 141, 33) 0px 3px 0px 0px");
+  await expect(join).toHaveCSS("box-shadow", "rgb(55, 106, 23) 0px 3px 0px 0px");
   await page.screenshot({
     path: testInfo.outputPath("evidence-focus-button.png"),
     animations: "disabled",

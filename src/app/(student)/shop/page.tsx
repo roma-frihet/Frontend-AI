@@ -11,7 +11,6 @@ import {
   type MascotColor,
 } from "@/components/student/mascot-context";
 import { StudentCard, StudentCardTitle } from "@/components/student/student-card";
-import { STUDENT_POINTS } from "@/components/student/student-points";
 import { StudentScreen } from "@/components/student/student-screen";
 import { useStudentToast } from "@/components/student/student-toast";
 import { useStudentReady } from "@/components/student/use-student-ready";
@@ -24,9 +23,9 @@ const COLORS: { id: MascotColor; label: string; swatch: string }[] = [
   { id: "sky", label: "하늘", swatch: "bg-st-body-sky" },
 ];
 
-const ACCESSORIES: { id: MascotAccessory; label: string; icon: string; price: number }[] = [
-  { id: "glasses", label: "둥근 안경", icon: "👓", price: 50 },
-  { id: "ribbon", label: "새싹 스카프", icon: "🎀", price: 40 },
+const ACCESSORIES: { id: MascotAccessory; label: string; icon: string }[] = [
+  { id: "glasses", label: "둥근 안경", icon: "👓" },
+  { id: "ribbon", label: "새싹 스카프", icon: "🎀" },
 ];
 
 export default function ShopPage() {
@@ -47,7 +46,7 @@ export default function ShopPage() {
             <span className="st-text-12" aria-hidden>
               🌱
             </span>
-            <span className="st-text-12-5 font-extrabold text-st-point">{STUDENT_POINTS}P</span>
+            <span className="st-text-12-5 font-extrabold text-st-point">포인트 준비 중</span>
           </div>
         </div>
         <div className="my-1 flex h-32 w-36 items-center justify-center">
@@ -104,8 +103,8 @@ export default function ShopPage() {
                 </span>
                 <span className="st-text-13 font-bold">{item.label}</span>
               </span>
-              <span className="st-text-11 rounded-full bg-st-butter px-2 py-0.5 font-extrabold text-st-point">
-                {item.price}P
+              <span className="st-text-11 shrink-0 whitespace-nowrap rounded-full bg-st-butter px-2 py-0.5 font-extrabold text-st-point">
+                준비 중
               </span>
             </OptionButton>
           ))}

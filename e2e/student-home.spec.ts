@@ -812,7 +812,7 @@ test("홈에 인사말과 카드 네 개가 순서대로 보인다", async ({ pa
     /새 결과가 나왔어요$/,
   ]);
   await expect(page.locator("main:visible .shadow-st-card")).toHaveCount(4);
-  await expect(page.getByText("120P", { exact: true })).toBeVisible();
+  await expect(page.getByText("포인트 준비 중", { exact: true })).toBeVisible();
   await expect(resultCard(page)).toContainText("최근 차시 정답: 5 / 5문제");
   await page.screenshot({ path: testInfo.outputPath("evidence-06-홈.png") });
 });
