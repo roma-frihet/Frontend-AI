@@ -740,24 +740,39 @@ test("수업 코드를 적다 홈을 떠나면 코드와 오류가 남지 않는
     await openByLink(page, "홈", "/");
   };
 
-  await field(page, "join-code").fill("7K3QPA");
-  await button(page, "참여하기").click();
-  await expect(page.getByText(wrong)).toBeVisible();
+  // 반이 있으면 수업 코드는 홈 맨 위 카드의 참여하기가 여는 창에서 적는다.
+  const dialog = page.getByRole("dialog", { name: "수업 코드를 입력해 주세요" });
+  const code = dialog.getByLabel("수업 코드");
+  const openJoin = async () => {
+    await button(page, "참여하기").click();
+    await expect(dialog).toBeVisible();
+  };
+
+  await openJoin();
+  await code.fill("7K3QPA");
+  await dialog.getByRole("button", { name: "참여하기", exact: true }).click();
+  await expect(dialog.getByText(wrong)).toBeVisible();
   // 틀렸을 때는 고쳐 적을 수 있게 남는다.
-  await expect(field(page, "join-code")).toHaveValue("7K3QPA");
+  await expect(code).toHaveValue("7K3QPA");
+  await page.keyboard.press("Escape");
   await comeBack();
-  await expect(field(page, "join-code")).toHaveValue("");
+  await openJoin();
+  await expect(code).toHaveValue("");
   await expect(page.getByText(wrong)).toHaveCount(0);
 
-  await field(page, "join-code").fill("7K3QPA");
+  await code.fill("7K3QPA");
   await answerAfterLeaving(
     page,
     "/api/v1/classroom-memberships",
-    () => button(page, "참여하기").click(),
-    () => openByLink(page, "마이", "/mypage"),
+    () => dialog.getByRole("button", { name: "참여하기", exact: true }).click(),
+    async () => {
+      await page.keyboard.press("Escape");
+      await openByLink(page, "마이", "/mypage");
+    },
   );
   await openByLink(page, "홈", "/");
-  await expect(field(page, "join-code")).toHaveValue("");
+  await openJoin();
+  await expect(code).toHaveValue("");
   await expect(page.getByText(wrong)).toHaveCount(0);
 });
 
