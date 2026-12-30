@@ -24,6 +24,7 @@ import { StudentButton } from "@/components/student/student-button";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ErrorText, LoadingState } from "@/components/states";
 import {
+  getFindMyAttemptQueryKey,
   getFindMyClassroomsQueryKey,
   getFindMyReportQueryKey,
   saveAttemptDraft,
@@ -106,23 +107,40 @@ export function SolveLesson({
     };
   }, []);
 
-  const run = async (task: () => Promise<unknown>) => {
+  // 시작과 제출의 응답은 응시 상태 읽기와 같은 모양이다. 다시 읽지 않고 그대로 써야, 서버에서는 시간이
+  // 흐르는데 읽기에 실패해 문제가 안 보이는 일이 없다.
+  const run = async (task: () => ReturnType<typeof startAttemptQuestion>) => {
+    const queryKey = getFindMyAttemptQueryKey(roomId, lesson);
     setBusy(true);
     setError(null);
     try {
-      await task();
-      // 요청이 끝나기 전에 나갔으면 돌아간 화면은 그 전 상태를 읽었다. 한 번 더 읽게 한다.
-      if (left.current) refreshScreens("active");
-      // 서버는 같은 문제의 시작과 제출을 다시 받아도 같은 결과를 준다. 같은 버튼을 다시 누르게 한다.
-      const { error: readError } = await attempt.refetch();
-      if (readError && isTemporaryError(readError)) {
-        setError("다음 화면을 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.");
+      const result = await task();
+      if (left.current) {
+        // 요청이 끝나기 전에 나갔으면 돌아간 화면은 그 전 상태를 읽었다. 한 번 더 읽게 한다.
+        // 그사이 다른 학생이 로그인했을 수 있으므로 응답을 캐시에 넣지 않는다.
+        refreshScreens("active");
+        void queryClient.invalidateQueries({ queryKey, refetchType: "active" });
+        return;
       }
+      // 먼저 보낸 읽기가 늦게 도착해 옛 상태로 덮지 않게 한다.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, result);
     } catch (caught) {
+      // 앞 요청의 응답을 놓쳤거나 그사이 시간이 끝나면 화면이 서버보다 뒤처져 거절된다(LS013, LS016).
+      // 다시 읽어 넘어갔으면 알릴 것이 없다.
+      if (caught instanceof ApiError && caught.status === 409) {
+        const latest = await attempt.refetch();
+        if (latest.error && isTemporaryError(latest.error)) {
+          setError("다음 화면을 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.");
+          return;
+        }
+        const now = latest.data?.data;
+        if (now?.phase !== state?.phase || now?.nextIndex !== state?.nextIndex) return;
+      }
       setError(
         caught instanceof ApiError
           ? caught.message
-          : "제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+          : "보내지 못했어요. 연결을 확인하고 다시 눌러 주세요.",
       );
     } finally {
       setBusy(false);
