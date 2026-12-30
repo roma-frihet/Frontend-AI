@@ -30,7 +30,7 @@ export function RecentScoreCard({
 
   return (
     <StudentCard as="section" aria-labelledby={titleId}>
-      <StudentCardTitle id={titleId} icon="🎯">
+      <StudentCardTitle id={titleId} icon="score">
         최근 정답 확인
       </StudentCardTitle>
       {notice ? (
@@ -94,7 +94,7 @@ export function ScoreSummary({
       <p className="st-text-14 mt-2.5 font-bold text-st-ink">{`반 평균: ${average}`}</p>
       {opened != null && isGoodScore(opened, questionCount) ? (
         <p className="st-text-12-5 mt-0.5 font-medium text-st-ink-muted">
-          오늘의 학습도 참 잘했어요! 👍
+          오늘의 학습도 참 잘했어요!
         </p>
       ) : null}
     </>

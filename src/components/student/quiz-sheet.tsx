@@ -3,6 +3,8 @@
 // 아래에 붙는 시트는 문제가 화면 아래쪽에 몰려 위가 비었다. 전체 화면으로 문제를 위에서부터 놓고,
 // 시작·제출 같은 버튼은 엄지가 닿는 맨 아래에 둔다. children의 첫 요소가 남는 높이를 채워 버튼을 아래로 민다.
 
+import { X } from "lucide-react";
+
 import { StudentChip } from "@/components/student/student-chip";
 
 export function QuizSheet({
@@ -27,9 +29,9 @@ export function QuizSheet({
             type="button"
             aria-label="나가기"
             onClick={onClose}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-st-close-line bg-white font-bold text-st-ink-muted"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-st-close-line bg-white text-st-ink-muted"
           >
-            ✕
+            <X className="size-4" aria-hidden />
           </button>
         </div>
         <h1 className="st-text-19 mt-1 mb-4 font-extrabold wrap-break-word whitespace-pre-wrap text-st-ink">

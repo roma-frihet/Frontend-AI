@@ -6,6 +6,7 @@
 // 학기가 지나면 수십 차시가 되므로 최근 몇 차시만 보이고 나머지는 더 보기로 편다.
 
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 
 import {
   HIDDEN_SCORE_LABEL,
@@ -90,9 +91,7 @@ export function LessonRecordsCard({
                     className="flex min-h-12 w-full items-center gap-2 py-2 text-left"
                   >
                     {body}
-                    <span className="st-text-14 text-st-ink-muted" aria-hidden>
-                      ›
-                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-st-ink-muted" aria-hidden />
                   </button>
                 ) : (
                   <div className="flex min-h-12 items-center gap-2 py-2">{body}</div>

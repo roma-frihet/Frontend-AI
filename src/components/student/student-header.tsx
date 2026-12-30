@@ -68,7 +68,7 @@ export function StudentHeader() {
             showToast(
               openLessonNumber == null
                 ? "새 알림이 없어요."
-                : `🔔 ${openLessonNumber}차시 새 문제가 열렸어요!`,
+                : `${openLessonNumber}차시 새 문제가 열렸어요!`,
             )
           }
         >
