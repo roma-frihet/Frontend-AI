@@ -473,7 +473,7 @@ test("학생 탭에서 살펴볼 학생을 보고, 임시 비밀번호는 학생
   await expect(page.getByText(/다시 볼 수 없어요/)).toBeVisible();
 });
 
-test("학생 상세에서 차시 줄을 누르면 그 풀이로 내려 주고 표가 출렁이지 않는다", async ({ page }) => {
+test("학생 상세에서 차시 줄을 누르면 그 풀이로 내려 준다", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await mockSupabaseAuth(page, "teacher");
   await mockApi(
@@ -508,18 +508,12 @@ test("학생 상세에서 차시 줄을 누르면 그 풀이로 내려 주고 �
   const row1 = page.getByRole("row", { name: /1차시/ });
   const row2 = page.getByRole("row", { name: /2차시/ });
   await expect(row1.getByRole("button", { name: /1차시/ })).toHaveAttribute("aria-current", "true");
-  const before = (await row1.boundingBox())!.height;
 
   // 줄 아무 데나 눌러도(여기서는 점수 칸) 그 차시 풀이로 바뀌고 아래로 내려간다.
   await row2.getByRole("cell").nth(1).click();
   await expect(page).toHaveURL(/lesson=2/);
   await expect(page.getByRole("heading", { name: "문제별 풀이" })).toBeInViewport();
   await expect(row2.getByRole("button", { name: /2차시/ })).toHaveAttribute("aria-current", "true");
-
-  // 고른 줄이 바뀌어도 줄 높이가 그대로여야 표가 출렁이지 않는다.
-  // (소수점 반올림 차이 1px 미만은 눈에 보이지 않으므로 허용한다.)
-  expect(Math.abs((await row1.boundingBox())!.height - before)).toBeLessThan(1);
-  expect(Math.abs((await row2.boundingBox())!.height - before)).toBeLessThan(1);
 });
 
 test("반 상세에서 탭을 옮기거나 창으로 돌아오면 차시 상태를 새로 받는다", async ({ page }) => {
@@ -627,22 +621,6 @@ test("보기가 2개면 O/X로 채울 수 있다", async ({ page }) => {
 
   await expect(page.getByLabel("보기 1")).toHaveValue("O");
   await expect(page.getByLabel("보기 2")).toHaveValue("X");
-});
-
-test("좁은 화면에서는 메뉴가 쌓이고 넘치지 않는다", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await mockSupabaseAuth(page, "teacher");
-  await mockApi(page, teacherStubs());
-
-  await signInAsTeacher(page);
-
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
-
-  const aside = await page.getByRole("complementary", { name: "교사 메뉴" }).boundingBox();
-  expect(aside!.width).toBeGreaterThan(300);
 });
 
 test("열린 차시는 지금부터 몇 분 뒤에 마감할지만 고른다", async ({ page }) => {

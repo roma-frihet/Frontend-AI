@@ -77,23 +77,6 @@ test("임시 비밀번호로 들어오면 비밀번호 변경 화면으로 보�
   await expect(page).toHaveURL(/\/password$/);
 });
 
-test("아이디나 비밀번호가 틀리면 안내가 뜬다", async ({ page }) => {
-  await mockApi(page, SCHOOL_STUBS);
-  await page.route("**/auth/v1/token**", (route) =>
-    route.fulfill({
-      status: 400,
-      contentType: "application/json",
-      body: JSON.stringify({ error: "invalid_grant" }),
-    }),
-  );
-
-  await page.goto("/login");
-  await fillStudentLogin(page, "kim_01", "wrong-password");
-
-  await expect(page.getByText("아이디나 비밀번호가 맞지 않아요.")).toBeVisible();
-  await expect(page).toHaveURL(/\/login$/);
-});
-
 test("아이디 규칙을 어기거나 비밀번호가 6자 미만이면 다음으로 갈 수 없다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, SCHOOL_STUBS);

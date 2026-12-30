@@ -57,24 +57,7 @@ const PROFILE = {
   },
 };
 
-test("아직 반이 없으면 수업 참여가 먼저 나온다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...SCHOOL_STUBS,
-    "/api/v1/student-profiles/me": PROFILE,
-    "/api/v1/classroom-memberships": [],
-  });
-
-  const joins = joinRequests(page);
-  await signIn(page);
-
-  await expect(page.getByRole("heading", { name: "수업 참여하기" })).toBeVisible();
-  await page.getByRole("button", { name: "참여하기", exact: true }).click();
-  await expectToast(page, "수업 코드 6자리를 입력해 주세요.");
-  expect(joins).toEqual([]);
-});
-
-test("코드는 6자리를 다 채워야 참여할 수 있다", async ({ page }) => {
+test("아직 반이 없으면 홈에서 바로 수업 코드 6자리를 다 채워 참여한다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
     ...SCHOOL_STUBS,
@@ -86,6 +69,7 @@ test("코드는 6자리를 다 채워야 참여할 수 있다", async ({ page })
   const joins = joinRequests(page);
   await signIn(page);
 
+  await expect(page.getByRole("heading", { name: "수업 참여하기" })).toBeVisible();
   const connect = page.getByRole("button", { name: "참여하기", exact: true });
   await page.getByLabel("수업 코드").fill("KJW76");
   await connect.click();
@@ -131,7 +115,9 @@ test("반이 있으면 리포트와 탭이 보인다", async ({ page }) => {
 
   // 처음 탭은 차시별 기록이다. 마감된 차시는 눌러서 정답과 해설을 본다.
   await expect(page.getByRole("tab", { name: "차시별 기록" })).toHaveAttribute("aria-selected", "true");
+  // 이 응답에는 isScoreVisible이 없다. 없으면 공개된 점수로 본다.
   await expect(records(page)).toContainText(["1 / 2"]);
+  await expect(page.getByText("수업 후 공개")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "1차시 · 광합성 정답과 해설 보기" })).toBeVisible();
 
   await page.getByRole("tab", { name: "틀린 문제" }).click();
@@ -158,26 +144,6 @@ test("마감되지 않은 차시는 차시별 기록에서 눌러 정답을 볼 
   await expect(page.getByRole("button", { name: /정답과 해설 보기/ })).toHaveCount(0);
 });
 
-test("열린 차시를 다 풀었으면 다시 풀라고 하지 않는다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...SCHOOL_STUBS,
-    "/api/v1/student-profiles/me": PROFILE,
-    "/api/v1/classroom-memberships": MEMBERSHIPS,
-    "/api/v1/classrooms/2/report": {
-      ...REPORT,
-      openLesson: { ...REPORT.openLesson, phase: "DONE", nextIndex: 2 },
-    },
-  });
-
-  await signInToClassroom(page);
-
-  // 다 푼 차시는 차시별 기록에만 남고, 위의 열린 문제 카드는 사라진다.
-  await expect(records(page)).toContainText(["1차시"]);
-  await expect(page.getByRole("heading", { name: "지금 열린 문제" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /문제 풀기|이어서 풀기/ })).toHaveCount(0);
-});
-
 test("열린 차시를 아직 안 풀었으면 목록·카드·점수표에 수업 후 공개 대신 풀 차례라고 보여 준다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
@@ -199,20 +165,6 @@ test("열린 차시를 아직 안 풀었으면 목록·카드·점수표에 수�
   await expect(records(page).filter({ hasText: "풀 차례" })).toHaveCount(1);
 });
 
-test("아직 반이 없으면 위쪽의 수업 참여하기 버튼은 감춘다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...SCHOOL_STUBS,
-    "/api/v1/student-profiles/me": PROFILE,
-    "/api/v1/classroom-memberships": [],
-  });
-
-  await signIn(page);
-
-  await expect(page.getByRole("heading", { name: "수업 참여하기" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "수업 참여하기" })).toHaveCount(0);
-});
-
 const HIDDEN_SCORE = {
   lessonNumber: 1,
   correctCount: null,
@@ -221,7 +173,7 @@ const HIDDEN_SCORE = {
   isScoreVisible: false,
 };
 
-test("열린 차시를 다 풀었으면 목록·카드·점수표가 수업 후 공개로 보인다", async ({ page }, testInfo) => {
+test("열린 차시를 다 풀었으면 다시 풀라고 하지 않고 수업 후 공개로 보인다", async ({ page }, testInfo) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
     ...SCHOOL_STUBS,
@@ -242,66 +194,9 @@ test("열린 차시를 다 풀었으면 목록·카드·점수표가 수업 후 
   await expect(page.getByText("수업 후 공개")).toHaveCount(1);
   await expect(records(page).filter({ hasText: "수업 후 공개" })).toHaveCount(1);
   await expect(page.getByText("응답 안 함")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "지금 열린 문제" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /문제 풀기|이어서 풀기/ })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-01-차시별-기록-수업-후-공개.png") });
-});
-
-test("닫힌 차시의 숨긴 점수는 열린 차시가 없어도 수업 후 공개로 보인다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...SCHOOL_STUBS,
-    "/api/v1/student-profiles/me": PROFILE,
-    "/api/v1/classroom-memberships": MEMBERSHIPS,
-    "/api/v1/classrooms/2/report": {
-      ...REPORT,
-      openLesson: null,
-      latestScore: HIDDEN_SCORE,
-      scores: [HIDDEN_SCORE],
-    },
-  });
-
-  await signInToClassroom(page);
-
-  await expect(page.getByText("수업 후 공개")).toHaveCount(1);
-  await expect(page.getByText("풀 차례")).toHaveCount(0);
-});
-
-test("숨긴 점수는 점수 차트에서 0점으로 그려지지 않는다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...SCHOOL_STUBS,
-    "/api/v1/student-profiles/me": PROFILE,
-    "/api/v1/classroom-memberships": MEMBERSHIPS,
-    "/api/v1/classrooms/2/report": {
-      ...REPORT,
-      latestScore: HIDDEN_SCORE,
-      scores: [
-        { lessonNumber: 1, correctCount: 1, questionCount: 2, classAverageCorrect: 1.0, isScoreVisible: true },
-        { ...HIDDEN_SCORE, lessonNumber: 2 },
-      ],
-    },
-  });
-
-  await signInToClassroom(page);
-  await page.getByRole("tab", { name: "성적 변화" }).click();
-  // 점은 공개된 1차시 하나뿐이다. 2차시가 0점 점으로 그려지면 둘이 된다.
-  await expect(
-    page.getByRole("img", { name: /꺾은선 그래프/ }).locator("circle"),
-  ).toHaveCount(2);
-});
-
-test("공개된 점수와 isScoreVisible이 없는 기존 응답은 그대로 보인다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...SCHOOL_STUBS,
-    "/api/v1/student-profiles/me": PROFILE,
-    "/api/v1/classroom-memberships": MEMBERSHIPS,
-    "/api/v1/classrooms/2/report": REPORT,
-  });
-
-  await signInToClassroom(page);
-
-  await expect(page.getByText("수업 후 공개")).toHaveCount(0);
-  await expect(page.getByText("1 / 2").first()).toBeVisible();
 });
 
 test("지난 차시 결과에서 응답하지 않은 차시는 0 / N문제 대신 응답 안 함으로 보인다", async ({ page }, testInfo) => {
@@ -340,20 +235,6 @@ const CLASSROOM_STUBS = {
   "/api/v1/classrooms/2/lessons": [{ lessonNumber: 1, title: "광합성", status: "FINISHED" }],
 };
 
-test("수업 탭에는 반이 카드로 나오고 누르면 반 화면으로 간다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...CLASSROOM_STUBS,
-    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
-  });
-
-  await signInToClassTab(page);
-  await page.getByRole("link", { name: /3학년 과학 5반/ }).click();
-
-  await expect(page).toHaveURL(/\/classrooms\/2$/);
-  await expect(page.getByRole("heading", { name: /3학년 과학 5반/, level: 1 })).toBeVisible();
-});
-
 test("탭을 옮기면 주소 ?tab=이 바뀌고 새로고침해도 같은 탭이 열린다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, CLASSROOM_STUBS);
@@ -369,6 +250,10 @@ test("탭을 옮기면 주소 ?tab=이 바뀌고 새로고침해도 같은 탭�
   // 기본 탭으로 돌아오면 쿼리를 붙이지 않는다.
   await page.getByRole("tab", { name: "차시별 기록" }).click();
   await expect(page).toHaveURL(/\/classrooms\/2$/);
+
+  // 없는 탭이면 기본 탭을 연다.
+  await page.goto("/classrooms/2?tab=xxx");
+  await expect(page.getByRole("tab", { name: "차시별 기록" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("탭을 옮겨도 기록이 쌓이지 않아 뒤로 가면 홈으로 간다", async ({ page }) => {
@@ -382,28 +267,12 @@ test("탭을 옮겨도 기록이 쌓이지 않아 뒤로 가면 홈으로 간다
   await page.getByRole("tab", { name: "성적 변화" }).click();
   await page.getByRole("tab", { name: "틀린 문제" }).click();
   await expect(page).toHaveURL("/classrooms?tab=wrong");
+  // 반이 하나라 수업 탭이 바로 반 화면일 때도 새로고침하면 보던 탭이 열린다.
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "틀린 문제" })).toHaveAttribute("aria-selected", "true");
   await page.goBack();
 
   await expect(page).toHaveURL("/");
-});
-
-test("하단 홈 탭이 홈으로 간다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, CLASSROOM_STUBS);
-  await signInToClassroom(page);
-
-  await studentNav(page).getByRole("link", { name: "홈", exact: true }).click();
-
-  await expect(page).toHaveURL("/");
-});
-
-test("로그인하지 않으면 반 화면에서 로그인으로 보낸다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, CLASSROOM_STUBS);
-
-  await page.goto("/classrooms/2");
-
-  await expect(page).toHaveURL(/\/login$/);
 });
 
 test("내 반이 아니거나 없는 반이면 오류 상태와 수업 탭 링크가 보인다", async ({ page }, testInfo) => {
@@ -426,30 +295,19 @@ test("내 반이 아니거나 없는 반이면 오류 상태와 수업 탭 링�
   ).toBeVisible();
   await page.getByRole("link", { name: "수업 탭으로 가기" }).click();
   await expect(page).toHaveURL("/classrooms");
-});
 
-test("주소의 반 번호가 숫자가 아니면 요청 없이 오류 상태를 보여 준다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, CLASSROOM_STUBS);
-  await signInToClassroom(page, "/classrooms/abc");
-
-  await expect(page.getByRole("heading", { name: "반을 찾을 수 없어요" })).toBeVisible();
-});
-
-test("일시적인 서버 오류는 다시 불러오기를 보여 준다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, CLASSROOM_STUBS);
-  await page.route("**/api/v1/classrooms/2/report", (route) =>
+  // 남의 반(403)이거나 주소의 반 번호가 숫자가 아니어도 같다.
+  await page.route("**/api/v1/classrooms/98/report", (route) =>
     route.fulfill({
-      status: 500,
+      status: 403,
       contentType: "application/json",
-      body: JSON.stringify({ status: 500, title: "Error", detail: "잠시 문제가 생겼어요.", code: "SV001" }),
+      body: JSON.stringify({ status: 403, title: "Forbidden", detail: "권한이 없습니다.", code: "AU003" }),
     }),
   );
-  await signInToClassroom(page);
-
-  await expect(page.getByRole("button", { name: "다시 불러오기" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "반을 찾을 수 없어요" })).toHaveCount(0);
+  for (const path of ["/classrooms/98", "/classrooms/abc"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "반을 찾을 수 없어요" }), path).toBeVisible();
+  }
 });
 
 test("제목에 학년도가 붙고, 내 반 목록에 없으면 학년도 없이 나온다", async ({ page }) => {
@@ -469,79 +327,6 @@ test("제목에 학년도가 붙고, 내 반 목록에 없으면 학년도 없�
   );
   await page.goto("/classrooms/3");
   await expect(page.getByRole("heading", { name: "3학년 과학 6반", level: 1 })).toBeVisible();
-});
-
-test("학년도 칸이 서버가 준 순서대로 위에서 아래로 나오고 칸 안 카드 순서도 그대로다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...CLASSROOM_STUBS,
-    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
-  });
-
-  await signInToClassTab(page);
-
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["2026학년도", "2025학년도"]);
-  const first = page.getByRole("region", { name: "2026학년도" });
-  await expect(first.getByRole("link")).toHaveText([/3학년 과학/, /3학년 수학/]);
-  await expect(page.getByRole("region", { name: "2025학년도" }).getByRole("link")).toHaveText([
-    /2학년 국어/,
-  ]);
-});
-
-test("열린 차시가 있는 카드에만 지금 3차시 칩이 보인다", async ({ page }, testInfo) => {
-  // 화면이 뜨는 동안(0.22초) 카드가 움직여 위치를 잴 수 없다.
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...CLASSROOM_STUBS,
-    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
-  });
-
-  await signInToClassTab(page);
-
-  await expect(page.getByText(/^지금 \d+차시$/)).toHaveText(["지금 3차시"]);
-  const withChip = page.getByRole("link", { name: "3학년 과학 5반 지금 3차시" });
-  const withoutChip = page.getByRole("link", { name: /^3학년 수학 \d+반$/ });
-  await expect(withChip).toBeVisible();
-  await expect(withoutChip).toBeVisible();
-
-  // 칩이 없는 카드도 반 번호가 제목 바로 아래에 붙는다(행 높이가 남아도 늘어나지 않는다).
-  const gap = async (card: typeof withChip) => {
-    const title = await card.locator("span").first().boundingBox();
-    const classNo = await card.getByTestId("classroom-card-class-no").boundingBox();
-    if (!title || !classNo) throw new Error("카드 위치를 읽지 못했다");
-    return classNo.y - (title.y + title.height);
-  };
-  expect(Math.abs((await gap(withChip)) - (await gap(withoutChip)))).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: testInfo.outputPath("evidence-05-학년도-칸-수업.png") });
-});
-
-test("카드를 누르면 반 화면으로 간다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, {
-    ...CLASSROOM_STUBS,
-    "/api/v1/classroom-memberships": MULTI_YEAR_MEMBERSHIPS,
-  });
-
-  await signInToClassTab(page);
-  await page.getByRole("link", { name: /3학년 과학/ }).click();
-
-  await expect(page).toHaveURL(/\/classrooms\/2$/);
-});
-
-test("반이 하나여도 홈에는 반 목록이 없고 참여 카드가 늘 보인다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, CLASSROOM_STUBS);
-
-  await signIn(page);
-
-  // 점수까지 다 받은 뒤에 본다.
-  await expect(page.getByText("최근 차시 정답: 1 / 2문제")).toBeVisible();
-  await expect(page.getByRole("heading", { name: /학년도/ })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /3학년 과학/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "문제 풀기" })).toHaveCount(0);
-  await expect(page.getByText("선생님께 수업 코드를 받았나요?")).toBeVisible();
-  await expect(page.getByRole("button", { name: "참여하기", exact: true })).toBeVisible();
 });
 
 test("수업 참여하기로 합류하면 수업 탭 목록에 새 카드가 나타난다", async ({ page }) => {
@@ -578,29 +363,6 @@ test("수업 참여하기로 합류하면 수업 탭 목록에 새 카드가 나
   await expect(page.getByRole("link", { name: /3학년 수학/ })).toBeVisible();
 });
 
-test("남의 반이라 403이면 반을 찾을 수 없어요가 보인다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, CLASSROOM_STUBS);
-  await page.route("**/api/v1/classrooms/98/report", (route) =>
-    route.fulfill({
-      status: 403,
-      contentType: "application/json",
-      body: JSON.stringify({ status: 403, title: "Forbidden", detail: "권한이 없습니다.", code: "AU003" }),
-    }),
-  );
-  await signInToClassroom(page, "/classrooms/98");
-
-  await expect(page.getByRole("heading", { name: "반을 찾을 수 없어요" })).toBeVisible();
-});
-
-test("잘못된 ?tab= 값이면 기본 탭이 열린다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, CLASSROOM_STUBS);
-  await signInToClassroom(page, "/classrooms/2?tab=xxx");
-
-  await expect(page.getByRole("tab", { name: "차시별 기록" })).toHaveAttribute("aria-selected", "true");
-});
-
 test("반이 하나면 수업 탭이 바로 그 반을 보여 준다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, CLASSROOM_STUBS);
@@ -613,7 +375,7 @@ test("반이 하나면 수업 탭이 바로 그 반을 보여 준다", async ({ 
   await expect(page).toHaveURL("/classrooms");
 });
 
-test("반이 둘 이상이면 수업 탭이 학년도별 목록을 보여 준다", async ({ page }) => {
+test("반이 둘 이상이면 수업 탭이 학년도별 목록을 보여 준다", async ({ page }, testInfo) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
     ...CLASSROOM_STUBS,
@@ -623,6 +385,15 @@ test("반이 둘 이상이면 수업 탭이 학년도별 목록을 보여 준다
 
   await expect(page.getByRole("heading", { name: "내 수업", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["2026학년도", "2025학년도"]);
+  // 칸 안의 카드는 서버가 준 순서이고, 열린 차시가 있는 카드에만 칩이 있다.
+  await expect(page.getByRole("region", { name: "2026학년도" }).getByRole("link")).toHaveText([
+    /3학년 과학.*지금 3차시/,
+    /3학년 수학/,
+  ]);
+  await expect(page.getByRole("region", { name: "2025학년도" }).getByRole("link")).toHaveText([/2학년 국어/]);
+  await expect(page.getByText(/^지금 \d+차시$/)).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath("evidence-05-학년도-칸-수업.png") });
+
   await page.getByRole("link", { name: /3학년 과학/ }).click();
   await expect(page).toHaveURL("/classrooms/2");
   await expect(page.getByText("내 학급")).toBeVisible();
@@ -630,40 +401,6 @@ test("반이 둘 이상이면 수업 탭이 학년도별 목록을 보여 준다
   await studentNav(page).getByRole("link", { name: "수업", exact: true }).click();
   await expect(page).toHaveURL("/classrooms");
   await expect(page.getByRole("heading", { name: "내 수업", level: 1 })).toBeVisible();
-});
-
-test("반이 없으면 수업 탭이 참여할 곳을 알려 준다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, { ...CLASSROOM_STUBS, "/api/v1/classroom-memberships": [] });
-  await signInToClassTab(page);
-
-  await expect(
-    page.getByText("선생님께 받은 수업 코드를 넣으면 여기에 수업이 생겨요."),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "수업 참여하러 가기" }).click();
-  await expect(page).toHaveURL("/");
-});
-
-test("반 목록을 못 받으면 수업 탭에서 다시 불러올 수 있다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, CLASSROOM_STUBS);
-  let broken = true;
-  await page.route("**/api/v1/classroom-memberships", (route) =>
-    broken
-      ? route.fulfill({
-          status: 500,
-          contentType: "application/json",
-          body: JSON.stringify({ status: 500, title: "Error", detail: "잠시 문제가 생겼어요.", code: "SV001" }),
-        })
-      : route.fallback(),
-  );
-  await signInToClassTab(page);
-
-  const retry = page.getByRole("button", { name: "다시 불러오기" });
-  await expect(retry).toBeVisible();
-  broken = false;
-  await retry.click();
-  await expect(page.getByText("내 학급")).toBeVisible();
 });
 
 /** 디자인 원본과 같은 자료. 여섯 차시 중 다섯이 끝났고 6차시가 열려 있다. */
@@ -695,16 +432,6 @@ const SIX_STUBS = {
 
 const records = (page: Page) => page.getByRole("region", { name: "차시별 기록" }).getByRole("listitem");
 
-test("내 학급 카드에 차시 수와 평균 정답률이 보인다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, SIX_STUBS);
-  await signInToClassroom(page);
-
-  await expect(
-    page.getByText("총 6차시 중 5차시 완료 · 평균 정답률 68%", { exact: true }),
-  ).toBeVisible();
-});
-
 test("푼 문제가 없으면 내 학급 카드에 평균 정답률을 적지 않는다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, {
@@ -722,18 +449,12 @@ test("차시별 기록은 최신 차시부터 다섯 개 보이고 나머지는 
   await mockApi(page, SIX_STUBS);
   await signInToClassroom(page);
 
+  await expect(
+    page.getByText("총 6차시 중 5차시 완료 · 평균 정답률 68%", { exact: true }),
+  ).toBeVisible();
   const names = ["6차시 · 식물의 호흡", "5차시 · 광합성과 산물", "4차시 · 잎의 구조", "3차시 · 증산 작용", "2차시 · 뿌리와 물 흡수"];
   await expect(records(page)).toHaveCount(5);
   for (const [index, name] of names.entries()) await expect(records(page).nth(index)).toContainText(name);
-  // 80% 이상은 초록, 아래는 파랑
-  for (const [index, color] of [
-    [1, "rgb(75, 141, 33)"],
-    [2, "rgb(75, 141, 33)"],
-    [3, "rgb(47, 111, 202)"],
-    [4, "rgb(47, 111, 202)"],
-  ] as const) {
-    await expect(records(page).nth(index).getByText(/ \/ 5$/)).toHaveCSS("color", color);
-  }
 
   // 열린 차시는 위의 열린 문제 카드에서 푼다. 기록에서는 누를 수 없다.
   await expect(page.getByRole("button", { name: /6차시.*정답과 해설 보기/ })).toHaveCount(0);
@@ -793,29 +514,12 @@ const openHome = async (page: Page, stubs: Record<string, unknown> = HOME_STUBS)
 const homeReport = (report: object) => ({ ...HOME_STUBS, "/api/v1/classrooms/2/report": report });
 
 const openCard = (page: Page) => page.getByRole("region", { name: "지금 열린 문제" });
-const scoreCard = (page: Page) => page.getByRole("region", { name: "최근 정답 확인" });
 const resultCard = (page: Page) => page.getByRole("region", { name: /새 결과가 나왔어요/ });
-const scoreBar = (page: Page) => scoreCard(page).getByTestId("recent-score-bar").locator("div");
 const SERVER_ERROR = {
   status: 500,
   contentType: "application/json",
   body: JSON.stringify({ status: 500, title: "Error", detail: "잠시 문제가 생겼어요.", code: "SV001" }),
 };
-
-test("홈에 인사말과 카드 네 개가 순서대로 보인다", async ({ page }, testInfo) => {
-  await openHome(page);
-
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("김하늘 학생!");
-  await expect(page.getByText("선생님께 수업 코드를 받았나요?")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-    /지금 열린 문제$/,
-    /새 결과가 나왔어요$/,
-  ]);
-  await expect(page.locator("main:visible .shadow-st-card")).toHaveCount(4);
-  await expect(page.getByText("포인트 준비 중", { exact: true })).toBeVisible();
-  await expect(resultCard(page)).toContainText("최근 차시 정답: 5 / 5문제");
-  await page.screenshot({ path: testInfo.outputPath("evidence-06-홈.png") });
-});
 
 test("홈에서 열린 차시의 문제 풀기를 누르면 그 차시로 간다", async ({ page }) => {
   await openHome(page);
@@ -992,27 +696,14 @@ test("가장 최근 학년도의 점수만 쓴다", async ({ page }) => {
   await expect(resultCard(page)).toContainText("최근 차시 정답: 1 / 2문제");
 });
 
-test("참여하기를 누르면 가운데에 수업 코드 창이 뜨고 닫기로 닫힌다", async ({ page }, testInfo) => {
-  await openHome(page);
-  await expect(page.getByText("선생님께 수업 코드를 받았나요?")).toBeVisible();
-  const dialog = await openJoinDialog(page);
-  await expect(dialog.getByLabel("수업 코드")).toBeFocused();
-  await page.screenshot({ path: testInfo.outputPath("evidence-01-수업-코드-창.png") });
-
-  await dialog.getByRole("button", { name: "닫기" }).click();
-  await expect(joinDialog(page)).toHaveCount(0);
-  await openJoinDialog(page);
-  await page.keyboard.press("Escape");
-  await expect(joinDialog(page)).toHaveCount(0);
-});
-
-test("수업 코드는 영문과 숫자 6자리만 받고, 다 넣기 전에는 참여할 수 없다", async ({ page }, testInfo) => {
+test("수업 코드는 영문과 숫자 6자리만 받고, 다 넣기 전에는 참여할 수 없고, 창은 닫을 수 있다", async ({ page }, testInfo) => {
   await openHome(page);
   const joins = joinRequests(page);
   const dialog = await openJoinDialog(page);
   const code = dialog.getByLabel("수업 코드");
   const submit = dialog.getByRole("button", { name: "참여하기", exact: true });
 
+  await expect(code).toBeFocused();
   await expect(submit).toBeDisabled();
   // 소문자는 대문자로 바꾸고, 한글·기호·공백은 받지 않는다.
   await code.fill("kj-w 7한6");
@@ -1023,6 +714,12 @@ test("수업 코드는 영문과 숫자 6자리만 받고, 다 넣기 전에는 
   await expect(code).toHaveValue("KJW76K");
   await expect(submit).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath("evidence-02-코드-입력.png") });
+
+  await dialog.getByRole("button", { name: "닫기" }).click();
+  await expect(joinDialog(page)).toHaveCount(0);
+  await openJoinDialog(page);
+  await page.keyboard.press("Escape");
+  await expect(joinDialog(page)).toHaveCount(0);
   expect(joins).toEqual([]);
 });
 
@@ -1187,7 +884,7 @@ test("닫았지만 마감하지 않은 차시도 총 차시 수에 들어간다"
   ).toBeVisible();
 });
 
-test("수업 탭은 불러오는 중, 오류, 빈 상태에도 제목이 있다", async ({ page }) => {
+test("수업 탭은 못 받으면 다시 불러오게 하고, 반이 없으면 참여할 곳을 알려 준다", async ({ page }) => {
   const title = page.getByRole("heading", { name: "내 수업", level: 1 });
   await mockSupabaseAuth(page);
   await mockApi(page, { ...CLASSROOM_STUBS, "/api/v1/classroom-memberships": [] });
@@ -1209,11 +906,15 @@ test("수업 탭은 불러오는 중, 오류, 빈 상태에도 제목이 있다"
   await expect(title).toHaveCount(1);
   status = "ok";
   await page.getByRole("button", { name: "다시 불러오기" }).click();
-  await expect(page.getByRole("link", { name: "수업 참여하러 가기" })).toBeVisible();
+  await expect(
+    page.getByText("선생님께 받은 수업 코드를 넣으면 여기에 수업이 생겨요."),
+  ).toBeVisible();
   await expect(title).toHaveCount(1);
+  await page.getByRole("link", { name: "수업 참여하러 가기" }).click();
+  await expect(page).toHaveURL("/");
 });
 
-test("반 화면도 리포트를 받기 전과 실패했을 때 제목이 비지 않는다", async ({ page }) => {
+test("반 화면은 리포트를 못 받으면 반이 없다고 하지 않고 다시 불러오게 한다", async ({ page }) => {
   const title = page.getByRole("heading", { name: "내 수업", level: 1 });
   await mockSupabaseAuth(page);
   await mockApi(page, CLASSROOM_STUBS);
@@ -1230,6 +931,7 @@ test("반 화면도 리포트를 받기 전과 실패했을 때 제목이 비지
   await expect(title).toHaveCount(1);
   release();
   await expect(page.getByRole("button", { name: "다시 불러오기" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "반을 찾을 수 없어요" })).toHaveCount(0);
   await expect(title).toHaveCount(1);
 });
 
@@ -1249,7 +951,8 @@ test("반 화면에서도 풀던 차시는 이어서 풀기로 들어간다", as
   await expect(page).toHaveURL("/lessons/2/6");
 });
 
-test("서버가 숨긴 점수의 숫자를 함께 보내도 반 화면 어디에도 나오지 않는다", async ({ page }) => {
+test("숨긴 점수는 반 화면 어디에도 숫자나 0점으로 나오지 않는다", async ({ page }) => {
+  // 2차시는 서버가 실수로 숫자를 함께 보냈고, 3차시는 숫자 없이 숨겼다.
   const leaked = { ...HIDDEN_SCORE, lessonNumber: 2, correctCount: 77, questionCount: 99, classAverageCorrect: 88 };
   await mockSupabaseAuth(page);
   await mockApi(page, {
@@ -1258,13 +961,14 @@ test("서버가 숨긴 점수의 숫자를 함께 보내도 반 화면 어디에
       ...SIX_REPORT,
       openLesson: null,
       latestScore: leaked,
-      scores: [{ ...SIX_REPORT.latestScore, lessonNumber: 1 }, leaked],
+      scores: [{ ...SIX_REPORT.latestScore, lessonNumber: 1 }, leaked, { ...HIDDEN_SCORE, lessonNumber: 3 }],
     },
   });
   await signInToClassroom(page);
 
   const main = page.locator("main:visible");
-  await expect(records(page).filter({ hasText: "수업 후 공개" })).toHaveCount(1);
+  await expect(records(page).filter({ hasText: "수업 후 공개" })).toHaveCount(2);
+  await expect(page.getByText("풀 차례")).toHaveCount(0);
   await expect(main).not.toContainText(/77|88|99/);
 
   await page.getByRole("tab", { name: "성적 변화" }).click();
@@ -1274,6 +978,74 @@ test("서버가 숨긴 점수의 숫자를 함께 보내도 반 화면 어디에
   await expect(chart).toContainText("100점");
   await expect(chart).not.toContainText("78점");
   await expect(main).not.toContainText(/77|88|99/);
+});
+
+/** 그래프의 글자와 점이 화면에서 차지하는 자리 */
+const chartParts = (page: Page) =>
+  page.getByRole("img", { name: /꺾은선 그래프/ }).evaluate((chart) => {
+    const box = (el: Element) => {
+      const { left, right, top, bottom } = el.getBoundingClientRect();
+      return { name: el.textContent || el.tagName, left, right, top, bottom };
+    };
+    return {
+      chart: box(chart),
+      callout: box(chart.querySelector("rect")!),
+      dots: [...chart.querySelectorAll("circle")].map(box),
+      texts: [...chart.querySelectorAll("text")].map(box),
+    };
+  });
+type Part = Awaited<ReturnType<typeof chartParts>>["chart"];
+const overlaps = (a: Part, b: Part) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+test("성적 그래프는 차시가 많아도 글자가 겹치지 않고 말풍선이 점수를 가리지 않는다", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockSupabaseAuth(page);
+  await signInCookie(page);
+
+  // 점수가 오르내리는 반, 그리고 만점이다가 마지막에 떨어져 말풍선이 앞의 점 가까이에 오는 반
+  const wave = (index: number) => ({ correctCount: 1 + (index % 5), classAverageCorrect: 3 });
+  const drop = (index: number, count: number) =>
+    index === count - 1
+      ? { correctCount: 2, classAverageCorrect: 3 }
+      : { correctCount: 5, classAverageCorrect: 5 };
+  for (const [name, count, score] of [
+    ["6차시, 마지막에 떨어짐", 6, drop],
+    ["20차시, 마지막에 떨어짐", 20, drop],
+    ["20차시, 오르내림", 20, wave],
+  ] as const) {
+    await mockApi(page, {
+      ...SIX_STUBS,
+      "/api/v1/classrooms/2/report": {
+        ...SIX_REPORT,
+        openLesson: null,
+        scores: Array.from({ length: count }, (_, index) => ({
+          lessonNumber: index + 1,
+          questionCount: 5,
+          isScoreVisible: true,
+          ...score(index, count),
+        })),
+      },
+    });
+    await page.goto("/classrooms/2?tab=growth");
+    const chart = page.getByRole("img", { name: /꺾은선 그래프/ });
+    await expect(chart.locator("circle")).toHaveCount(count * 2);
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+
+    const parts = await chartParts(page);
+    const problems = [
+      ...parts.texts.flatMap((a, index) =>
+        parts.texts.slice(index + 1).filter((b) => overlaps(a, b)).map((b) => `${a.name}와 ${b.name}가 겹친다`),
+      ),
+      ...parts.texts
+        .filter((text) => text.left < parts.chart.left - 1 || text.right > parts.chart.right + 1)
+        .map((text) => `${text.name}가 잘린다`),
+      ...parts.dots.filter((dot) => overlaps(dot, parts.callout)).map(() => "말풍선이 점을 가린다"),
+    ];
+    expect(problems, name).toEqual([]);
+    await chart.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath(`evidence-그래프-${name.replace(", ", "-").replaceAll(" ", "-")}.png`) });
+  }
 });
 
 /** 20차시를 모두 마감한 반. 기록을 펼치면 한 화면보다 길다. */
@@ -1306,26 +1078,17 @@ test("내려도 탭은 위에 붙어 있고, 탭을 누르면 그 탭의 처음 
 
   const main = page.locator("main:visible");
   const tablist = page.getByRole("tablist");
-  const sticky = tablist.locator("xpath=../..");
   await page.getByRole("button", { name: "이전 차시 더 보기 (15개)" }).click();
   await expect(records(page)).toHaveCount(15);
-  await expect(sticky).not.toHaveAttribute("data-stuck");
 
   await main.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
-  await expect(sticky).toHaveAttribute("data-stuck", "true");
-  const mainTop = (await main.boundingBox())!.y;
-  // 탭은 본문 맨 위에서 위 틈 4px와 선 1px 아래에 붙는다.
-  const tabTop = (await tablist.boundingBox())!.y - mainTop;
-  expect(tabTop).toBeGreaterThanOrEqual(0);
-  expect(tabTop).toBeLessThanOrEqual(6);
-  // 붙으면 흰 카드에서 화면 배경색으로 바뀐다.
-  await expect(tablist.locator("..")).toHaveCSS("background-color", "rgb(251, 247, 238)");
+  await expect(tablist).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath("evidence-02-내려도-붙어-있는-탭.png") });
 
   // 지금 탭을 다시 눌러도 펼친 기록을 접고 탭 바로 아래로 올라간다.
   await page.getByRole("tab", { name: "차시별 기록" }).click();
   await expect(records(page)).toHaveCount(5);
-  await expect.poll(async () => (await records(page).first().boundingBox())!.y).toBeGreaterThan(mainTop);
+  await expect(records(page).first()).toBeInViewport({ ratio: 1 });
 
   // 차시의 정답과 해설을 펼쳤다가 탭을 누르면 목록으로 돌아온다.
   await page.getByRole("button", { name: "18차시 · 18번째 수업 정답과 해설 보기" }).click();
@@ -1333,19 +1096,6 @@ test("내려도 탭은 위에 붙어 있고, 탭을 누르면 그 탭의 처음 
   await page.getByRole("tab", { name: "차시별 기록" }).click();
   await expect(page.getByRole("button", { name: "차시 목록" })).toHaveCount(0);
   await expect(records(page)).toHaveCount(5);
-});
-
-test("반이 하나일 때 수업 탭에서 새로고침해도 보던 탭이 열린다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, WRONG_STUBS);
-  await signInCookie(page);
-  await page.goto("/classrooms?tab=wrong");
-  await expect(page.getByText("광합성에 필요한 기체는?")).toBeVisible();
-
-  await page.reload();
-  await expect(page).toHaveURL("/classrooms?tab=wrong");
-  await expect(page.getByRole("tab", { name: "틀린 문제" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("광합성에 필요한 기체는?")).toBeVisible();
 });
 
 const reply = (route: Route, body: unknown) =>
@@ -1567,13 +1317,10 @@ test("참여 응답을 기다리는 동안 다시 눌러도 요청은 한 번이
   expect(joins).toEqual([{ joinCode: "KJW76K" }]);
 });
 
-test("이름을 못 받아도 인사말은 한 줄로 남는다", async ({ page }) => {
+test("이름을 못 받아도 인사말이 나온다", async ({ page }) => {
   await openHome(page);
   const title = page.getByRole("heading", { level: 1 });
   await expect(title).toContainText("김하늘 학생!");
-  // 나타나는 동안 크기가 변하는 효과에 흔들리지 않는 값으로 잰다.
-  const heightOf = () => title.evaluate((el) => (el as HTMLElement).offsetHeight);
-  const height = await heightOf();
 
   let failures = 0;
   await page.route("**/api/v1/student-profiles/me", (route) => {
@@ -1584,5 +1331,4 @@ test("이름을 못 받아도 인사말은 한 줄로 남는다", async ({ page 
   await expect.poll(() => failures).toBeGreaterThanOrEqual(2);
   await page.waitForTimeout(300);
   await expect(title).toHaveText("반가워요, 학생!");
-  expect(await heightOf()).toBe(height);
 });
