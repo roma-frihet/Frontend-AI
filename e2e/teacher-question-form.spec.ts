@@ -74,6 +74,26 @@ test("문제 추가에 실패하면 입력한 내용이 남고 다시 눌러 저
   expect(saves[1]).toEqual(saves[0]);
 });
 
+test("저장하는 동안에는 입력을 잠가 새로 적은 것이 사라지지 않게 한다", async ({ page }) => {
+  await openNewQuestion(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/v1/teacher/courses/2/lessons/2/questions", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await held;
+    return route.fulfill({ json: TEACHER_QUESTIONS[0] });
+  });
+  await fillThreeOptions(page);
+  await add(page).click();
+
+  const content = page.getByLabel("문제", { exact: true });
+  await expect(content).toBeDisabled();
+  await expect(page.getByLabel("문제 유형")).toBeDisabled();
+  release();
+  await expect(content).toBeEnabled();
+  await expect(content).toHaveValue("");
+});
+
 test("문제 수정에 실패해도 고친 내용이 남는다", async ({ page }) => {
   await mockSupabaseAuth(page, "teacher");
   await mockApi(page, teacherStubs());
