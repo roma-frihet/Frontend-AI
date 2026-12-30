@@ -36,6 +36,10 @@ export class ApiError extends Error {
   }
 }
 
+/** 다시 시도하면 풀릴 수 있는 실패(연결 끊김, 서버 오류, 요청 몰림). 서버가 이유를 들어 거절한 것과 구분한다. */
+export const isTemporaryError = (error: unknown) =>
+  !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+
 // 입력값 검증 실패는 서버가 "schoolId: 널이어서는 안됩니다"처럼 필드 이름을 붙여 보낸다.
 // 필드 이름은 사용자에게 의미가 없으므로 그런 문장은 일반 안내로 바꾼다.
 const FIELD_PREFIX = /^[A-Za-z][\w.[\]]*: /;

@@ -24,6 +24,7 @@ import { StudentButton } from "@/components/student/student-button";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ErrorText, LoadingState } from "@/components/states";
 import {
+  getFindMyAttemptQueryKey,
   getFindMyClassroomsQueryKey,
   getFindMyReportQueryKey,
   saveAttemptDraft,
@@ -31,7 +32,7 @@ import {
   submitAttemptAnswer,
   useFindMyAttempt,
 } from "@/api/generated";
-import { ApiError } from "@/lib/api-fetcher";
+import { ApiError, isTemporaryError } from "@/lib/api-fetcher";
 import { cn } from "cn";
 
 const DRAFT_DEBOUNCE_MS = 400;
@@ -106,19 +107,40 @@ export function SolveLesson({
     };
   }, []);
 
-  const run = async (task: () => Promise<unknown>) => {
+  // 시작과 제출의 응답은 응시 상태 읽기와 같은 모양이다. 다시 읽지 않고 그대로 써야, 서버에서는 시간이
+  // 흐르는데 읽기에 실패해 문제가 안 보이는 일이 없다.
+  const run = async (task: () => ReturnType<typeof startAttemptQuestion>) => {
+    const queryKey = getFindMyAttemptQueryKey(roomId, lesson);
     setBusy(true);
     setError(null);
     try {
-      await task();
-      // 요청이 끝나기 전에 나갔으면 돌아간 화면은 그 전 상태를 읽었다. 한 번 더 읽게 한다.
-      if (left.current) refreshScreens("active");
-      await attempt.refetch();
+      const result = await task();
+      if (left.current) {
+        // 요청이 끝나기 전에 나갔으면 돌아간 화면은 그 전 상태를 읽었다. 한 번 더 읽게 한다.
+        // 그사이 다른 학생이 로그인했을 수 있으므로 응답을 캐시에 넣지 않는다.
+        refreshScreens("active");
+        void queryClient.invalidateQueries({ queryKey, refetchType: "active" });
+        return;
+      }
+      // 먼저 보낸 읽기가 늦게 도착해 옛 상태로 덮지 않게 한다.
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData(queryKey, result);
     } catch (caught) {
+      // 앞 요청의 응답을 놓쳤거나 그사이 시간이 끝나면 화면이 서버보다 뒤처져 거절된다(LS013, LS016).
+      // 다시 읽어 넘어갔으면 알릴 것이 없다.
+      if (caught instanceof ApiError && caught.status === 409) {
+        const latest = await attempt.refetch();
+        if (latest.error && isTemporaryError(latest.error)) {
+          setError("다음 화면을 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.");
+          return;
+        }
+        const now = latest.data?.data;
+        if (now?.phase !== state?.phase || now?.nextIndex !== state?.nextIndex) return;
+      }
       setError(
         caught instanceof ApiError
           ? caught.message
-          : "제출하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+          : "보내지 못했어요. 연결을 확인하고 다시 눌러 주세요.",
       );
     } finally {
       setBusy(false);
@@ -143,9 +165,11 @@ export function SolveLesson({
   // 시간이 다 되면 서버가 임시 저장된 답으로 확정해 준다. 다시 읽어 결과를 받는다.
   // 확정될 때까지 되풀이해 불리므로, 앞 요청이 아직 안 끝났으면 취소하지 않고 기다린다.
   const { refetch } = attempt;
+  const [expiredIndex, setExpiredIndex] = useState<number | null>(null);
   const onExpire = useCallback(() => {
+    setExpiredIndex(questionIndex ?? null);
     void refetch({ cancelRefetch: false });
-  }, [refetch]);
+  }, [refetch, questionIndex]);
 
   const leave = () => router.replace(`/classrooms/${roomId}`);
 
@@ -157,7 +181,27 @@ export function SolveLesson({
     );
   }
 
-  if (attempt.isError || !state) {
+  // 처음부터 못 읽었고 다시 시도하면 될 때. 차시가 닫힌 것과 구분한다.
+  if (!state && isTemporaryError(attempt.error)) {
+    return (
+      <QuizSheet title={`${lesson}차시`} onClose={leave}>
+        <p role="alert" className="st-text-14 text-st-ink-muted">
+          문제를 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.
+        </p>
+        <StudentButton
+          size="submit"
+          className="mt-4"
+          disabled={attempt.isFetching}
+          onClick={() => void attempt.refetch()}
+        >
+          {attempt.isFetching ? "불러오고 있어요" : "다시 시도"}
+        </StudentButton>
+      </QuizSheet>
+    );
+  }
+
+  // 풀던 중에 다시 읽기가 잠깐 실패한 것은 넘긴다. 받아 둔 문제와 고른 답을 그대로 보여 준다.
+  if (!state || (attempt.isError && !isTemporaryError(attempt.error))) {
     return (
       <QuizSheet title={`${lesson}차시`} onClose={leave}>
         <p className="st-text-14 text-st-ink-muted">
@@ -174,6 +218,11 @@ export function SolveLesson({
     question?.type === "MULTIPLE_CHOICE" ? optionId != null : text.trim().length > 0;
 
   const solvingIndex = state.phase === "IN_QUESTION" ? (questionIndex ?? null) : null;
+  // 시간이 끝난 뒤 다시 읽지 못하는 동안. 타이머가 1초마다 다시 물으므로 학생이 할 일은 없다.
+  const reconnecting =
+    solvingIndex != null &&
+    expiredIndex === solvingIndex &&
+    (attempt.isRefetchError || attempt.isPaused);
   const label = `${lesson}차시 · ${Math.min((state.nextIndex ?? 0) + 1, state.total ?? 0)} / ${state.total}문제`;
   const title =
     state.phase === "READY"
@@ -291,7 +340,11 @@ export function SolveLesson({
       {state.phase === "IN_QUESTION" && question && current ? (
         <QuizActionBar>
           {/* 스크롤 위치와 상관없이 보이게 버튼과 함께 둔다. */}
-          {error ? (
+          {reconnecting ? (
+            <p role="status" className="st-text-14 mb-3 font-bold text-st-ink">
+              연결이 불안정해요. 다시 확인하고 있어요.
+            </p>
+          ) : error ? (
             <div className="mb-3">
               <ErrorText error={error} />
             </div>

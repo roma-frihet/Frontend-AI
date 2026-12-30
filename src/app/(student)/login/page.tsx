@@ -20,6 +20,7 @@ import { ApiError } from "@/lib/api-fetcher";
 import { afterStudentSignIn } from "@/lib/pending-join";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { loginIdToEmail } from "@/lib/student-login";
+import { signInErrorMessage } from "@/lib/supabase/sign-in-error";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 export default function StudentLoginPage() {
@@ -59,9 +60,10 @@ export default function StudentLoginPage() {
         // 관리자가 정지한 계정은 Supabase가 user_banned로 막는다. 정지 사유는 보여 주지 않는다.
         // 그 밖에는 계정 없음과 비밀번호 틀림을 구분해 주지 않는다. 학생에게도 그렇게 보여 준다.
         setError(
-          signInError.code === "user_banned"
-            ? "이용이 정지된 계정이에요. 선생님께 문의해 주세요."
-            : "아이디나 비밀번호가 맞지 않아요.",
+          signInErrorMessage(signInError, {
+            banned: "이용이 정지된 계정이에요. 선생님께 문의해 주세요.",
+            invalid: "아이디나 비밀번호가 맞지 않아요.",
+          }),
         );
         return;
       }
