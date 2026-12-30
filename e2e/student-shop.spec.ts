@@ -85,6 +85,28 @@ test("장신구를 누르면 쓰고 다시 누르면 벗는다", async ({ page }
   }
 });
 
+test("마스코트를 빠르게 여러 번 눌러도 화면이 넘치지 않고 1초 뒤 처음 모습으로 돌아온다", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openShop(page);
+  const mascot = page.getByTestId("mascot").filter({ visible: true });
+  const dots = mascot.locator('[data-part="dots"] > *');
+  await mascot.click();
+  const once = await dots.count();
+  expect(once).toBeGreaterThan(0);
+  for (let i = 0; i < 4; i += 1) await mascot.click();
+  // 점이 쌓이지 않고, 퍼지는 동안에도 가로로 밀리지 않는다.
+  expect(await dots.count()).toBe(once);
+  const main = await page.locator("main:visible").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(main).toBeLessThanOrEqual(0);
+  await expect(dots).toHaveCount(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mascot.click();
+  await option(page, "민트").click();
+  await expectBodyColor(page, MINT);
+  await expect(dots).toHaveCount(0);
+});
+
 test("색과 장신구가 제목이 있는 묶음으로 읽힌다", async ({ page }) => {
   await openShop(page);
   await expect(

@@ -2,9 +2,10 @@
 
 // 상점 — 마스코트의 색과 장신구를 바로 입혀 본다. 포인트는 쓰지 않고 저장도 하지 않는다.
 
-import { useId } from "react";
+import { useId, useRef } from "react";
 
 import { Mascot } from "@/components/student/mascot";
+import { hopMascot } from "@/components/student/mascot-hop";
 import {
   useMascot,
   type MascotAccessory,
@@ -32,6 +33,7 @@ export default function ShopPage() {
   const ready = useStudentReady();
   const showToast = useStudentToast();
   const mascot = useMascot();
+  const mascotRef = useRef<SVGSVGElement>(null);
   const colorTitleId = useId();
   const accessoryTitleId = useId();
 
@@ -50,7 +52,7 @@ export default function ShopPage() {
           </div>
         </div>
         <div className="my-1 flex h-32 w-36 items-center justify-center">
-          <Mascot className="size-32" />
+          <Mascot ref={mascotRef} hopOnTap className="size-32" />
         </div>
         <p className="st-text-12 text-st-ink-muted">색상이나 장신구를 눌러 바로 착용해 보세요!</p>
       </StudentCard>
@@ -67,6 +69,7 @@ export default function ShopPage() {
               className="flex-col gap-1 p-2"
               onClick={() => {
                 mascot.setColor(color.id);
+                hopMascot(mascotRef.current, color.id);
                 showToast("캐릭터 색상을 적용했어요!");
               }}
             >
@@ -95,6 +98,7 @@ export default function ShopPage() {
                   mascot[item.id] ? "장신구를 벗었어요." : "장신구를 미리 착용해 봤어요!",
                 );
                 mascot.toggle(item.id);
+                hopMascot(mascotRef.current);
               }}
             >
               <span className="flex items-center gap-1.5">
