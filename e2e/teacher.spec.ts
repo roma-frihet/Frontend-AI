@@ -298,6 +298,111 @@ test("수업 코드는 남은 시간과 함께 보인다", async ({ page }) => {
   await expect(page.getByRole("button", { name: "코드 닫기" })).toBeVisible();
 });
 
+test("수업 코드를 칠판용 큰 화면에 남은 시간과 함께 띄우고, 닫힌 코드는 사라진다", async ({
+  page,
+}, testInfo) => {
+  const live = {
+    ...TEACHER_CLASSROOMS[0],
+    joinCode: "KJW76K",
+    joinCodeExpiresAt: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+  };
+  let room: object = live;
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, teacherStubs());
+  await page.route("**/api/v1/teacher/classrooms", (route) => route.fulfill({ json: [room] }));
+  await page.route("**/api/v1/teacher/classrooms/2/join-code", (route) => {
+    room = { ...live, joinCode: "NEW123" };
+    return route.fulfill({ json: room });
+  });
+  await signInAsTeacher(page);
+  await page.goto("/teacher/classrooms/2?tab=students");
+  await page.getByRole("link", { name: "크게 보기" }).click();
+
+  await expect(page).toHaveURL("/teacher/classrooms/2/code");
+  await expect(page.getByRole("heading", { name: "3학년 5반 과학" })).toBeVisible();
+  const board = page.getByRole("region", { name: "수업 코드" });
+  await expect(board.getByText("KJW76K")).toBeVisible();
+  await expect(board.getByText(/^[45]:\d\d 남음$/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-코드-크게-보기.png") });
+
+  // 다른 기기에서 닫아도 칠판에서 저절로 사라진다.
+  room = { ...live, joinCode: null, joinCodeExpiresAt: null };
+  await expect(board.getByText("KJW76K")).toHaveCount(0);
+  await board.getByRole("button", { name: "새 코드 발급" }).click();
+  await expect(board.getByText("NEW123")).toBeVisible();
+
+  await page.getByRole("button", { name: "반으로 돌아가기" }).click();
+  await expect(page).toHaveURL("/teacher/classrooms/2?tab=students");
+});
+
+test("큰 화면의 수업 코드는 시간이 지나면 사라진다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(
+    page,
+    teacherStubs({
+      "/api/v1/teacher/classrooms": [
+        {
+          ...TEACHER_CLASSROOMS[0],
+          joinCode: "KJW76K",
+          joinCodeExpiresAt: new Date(Date.now() + 60_000).toISOString(),
+        },
+      ],
+    }),
+  );
+  await signInAsTeacher(page);
+  await page.clock.install();
+  await page.goto("/teacher/classrooms/2/code");
+  await expect(page.getByText("KJW76K")).toBeVisible();
+  await page.clock.fastForward(61_000);
+  await expect(page.getByText("KJW76K")).toHaveCount(0);
+  await expect(page.getByText("지금 쓸 수 있는 수업 코드가 없어요")).toBeVisible();
+});
+
+test("진행 중인 차시가 맨 위에 있고 상세에 들어가지 않고 수업 화면을 띄운다", async ({
+  page,
+}, testInfo) => {
+  const lesson = (lessonNumber: number, title: string, status: string) => ({
+    lessonNumber,
+    title,
+    questionCount: 1,
+    classrooms: [{ classroomId: 2, classNo: 5, status }],
+  });
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(
+    page,
+    teacherStubs({
+      "/api/v1/teacher/courses/2/lessons": [
+        lesson(1, "광합성", "FINISHED"),
+        lesson(2, "호흡", "CLOSED"),
+        lesson(3, "증산 작용", "OPEN"),
+        lesson(4, "소화", "PLANNED"),
+      ],
+    }),
+  );
+  await signInAsTeacher(page);
+  await page.goto("/teacher/classrooms/2");
+
+  const rows = page.getByRole("tabpanel").getByRole("listitem");
+  await expect(rows).toHaveCount(4);
+  for (const [index, number] of [3, 1, 2, 4].entries()) {
+    await expect(rows.nth(index)).toContainText(`${number}차시`);
+  }
+
+  // 마감은 닫기와 다른 줄, 반대쪽에 있다.
+  const close = (await rows.first().getByRole("button", { name: "잠시 닫기" }).boundingBox())!;
+  const finish = (await rows
+    .first()
+    .getByRole("button", { name: "마감", exact: true })
+    .boundingBox())!;
+  expect(finish.y).toBeGreaterThan(close.y + close.height);
+  expect(finish.x + finish.width).toBeLessThan(close.x);
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-진행-중인-차시.png") });
+
+  await expect(page.getByRole("link", { name: "수업 화면 띄우기" })).toHaveCount(1);
+  await rows.first().getByRole("link", { name: "수업 화면 띄우기" }).click();
+  await expect(page).toHaveURL("/teacher/classrooms/2/live?lesson=3");
+});
+
 test("만료된 코드는 다시 발급하라고 안내한다", async ({ page }) => {
   const expiredAt = new Date(Date.now() - 1000).toISOString();
 
@@ -317,9 +422,19 @@ test("만료된 코드는 다시 발급하라고 안내한다", async ({ page })
   await expect(page.getByRole("button", { name: "코드 발급" })).toBeVisible();
 });
 
-test("학생 탭에서 살펴볼 학생과 임시 비밀번호를 본다", async ({ page }) => {
+test("학생 탭에서 살펴볼 학생을 보고, 임시 비밀번호는 학생 상세에서 받는다", async ({ page }) => {
   await mockSupabaseAuth(page, "teacher");
-  await mockApi(page, teacherStubs());
+  await mockApi(page, teacherStubs({
+      "/api/v1/teacher/classrooms/2/students/1": {
+        membershipId: 1,
+        classroomId: 2,
+        classNo: 5,
+        studentName: "김하늘",
+        studentNumber: "30512",
+        scores: [],
+        latestAnswers: [],
+      },
+    }));
   await page.route("**/password-reset", (route) =>
     route.fulfill({
       status: 200,
@@ -339,7 +454,10 @@ test("학생 탭에서 살펴볼 학생과 임시 비밀번호를 본다", async
   page.on("request", (request) => {
     if (request.url().endsWith("/password-reset")) resets += 1;
   });
-  await row.getByRole("button", { name: "비밀번호 초기화" }).click();
+  // 표에는 자주 쓰지 않는 초기화 버튼을 두지 않는다.
+  await expect(page.getByRole("button", { name: "비밀번호 초기화" })).toHaveCount(0);
+  await row.getByRole("button", { name: "상세" }).click();
+  await page.getByRole("button", { name: "비밀번호 초기화" }).click();
   // 한 번에 바로 바뀌면 학생이 지금 비밀번호로 못 들어온다. 먼저 묻는다.
   const dialog = page.getByRole("dialog", { name: "김하늘 학생의 비밀번호를 초기화할까요?" });
   await expect(dialog).toBeVisible();
@@ -741,7 +859,7 @@ test("지금 진행 중 줄에 학년, 반, 과목이 나온다", async ({ page 
 
 test("열린 차시의 버튼은 잠시 닫기이고 마감 확인 창이 되돌릴 수 없음과 공개 범위를 알린다", async ({
   page,
-}) => {
+}, testInfo) => {
   await mockSupabaseAuth(page, "teacher");
   await mockApi(
     page,
@@ -756,7 +874,14 @@ test("열린 차시의 버튼은 잠시 닫기이고 마감 확인 창이 되돌
   await expect(page.getByRole("button", { name: "잠시 닫기" })).toBeVisible();
   await expect(page.getByRole("button", { name: "닫기", exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "마감", exact: true }).click();
+  const closeBox = (await page.getByRole("button", { name: "잠시 닫기" }).boundingBox())!;
+  const finishButton = page.getByRole("button", { name: "마감", exact: true });
+  const finishBox = (await finishButton.boundingBox())!;
+  expect(finishBox.y).toBeGreaterThan(closeBox.y + closeBox.height);
+  expect(finishBox.x + finishBox.width).toBeLessThan(closeBox.x);
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-차시-상세.png") });
+
+  await finishButton.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("채점 결과와 정답, 해설, 내 점수와 반 평균");
   await expect(dialog).toContainText("다시 열 수 없어요");

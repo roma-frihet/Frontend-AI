@@ -10,14 +10,13 @@
 // 학생 화면 미리보기는 대화상자라 닫아도 이 화면이 그대로다.
 
 import { useState } from "react";
-import Link from "next/link";
-import { MonitorPlay } from "lucide-react";
 
 import { BackLink } from "@/components/back-link";
 import { AppButton } from "@/components/app-button";
 import { ClassCompare } from "@/components/teacher/classroom/class-compare";
-import { FinishDialog } from "@/components/teacher/classroom/finish-dialog";
+import { FinishDialog, FinishRow } from "@/components/teacher/classroom/finish-dialog";
 import { LessonStudents } from "@/components/teacher/classroom/lesson-students";
+import { LiveLink } from "@/components/teacher/classroom/live-link";
 import { statusIn } from "@/components/teacher/classroom/lessons-tab";
 import { QuestionResults } from "@/components/teacher/classroom/question-results";
 import type { LessonView } from "@/components/teacher/classroom/use-classroom-query";
@@ -133,24 +132,8 @@ export function LessonDetail({
                 {status === "CLOSED" ? "다시 열기" : "이 반에 열기"}
               </AppButton>
             )}
-            {status === "OPEN" || status === "CLOSED" ? (
-              <AppButton
-                variant="outline"
-                className="text-destructive hover:bg-destructive-soft"
-                disabled={busy}
-                onClick={() => setFinishing(true)}
-              >
-                마감
-              </AppButton>
-            ) : null}
             {status === "OPEN" ? (
-              <Link
-                href={`/teacher/classrooms/${classroomId}/live?lesson=${number}`}
-                className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 font-bold text-primary-foreground transition-colors hover:bg-primary-deep"
-              >
-                <MonitorPlay className="size-4" aria-hidden />
-                수업 화면 띄우기
-              </Link>
+              <LiveLink classroomId={classroomId} lessonNumber={number} />
             ) : null}
             {hasQuestion ? (
               <AppButton variant="outline" onClick={() => setPreviewing(true)}>
@@ -165,6 +148,9 @@ export function LessonDetail({
             </TextLink>
           </div>
         </div>
+        {status === "OPEN" || status === "CLOSED" ? (
+          <FinishRow busy={busy} onFinish={() => setFinishing(true)} />
+        ) : null}
         <ErrorText error={error} />
       </Panel>
 
