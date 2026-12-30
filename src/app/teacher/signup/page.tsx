@@ -16,6 +16,7 @@ import { Callout } from "@/components/surface";
 import { TextLink } from "@/components/text-action";
 import { MIN_PASSWORD_LENGTH, isStudentLoginEmail } from "@/lib/student-login";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { authErrorReason } from "@/lib/supabase/sign-in-error";
 import { useSession } from "@/lib/use-session";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
@@ -75,7 +76,7 @@ export default function TeacherSignupPage() {
       if (signUpError) {
         if (!shown.current) return;
         setError(
-          /already|registered|exists/i.test(signUpError.message)
+          authErrorReason(signUpError) === "taken"
             ? "이미 가입한 이메일이에요. 로그인해 주세요."
             : "계정을 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.",
         );
