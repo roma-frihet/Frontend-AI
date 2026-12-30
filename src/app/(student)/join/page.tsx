@@ -10,7 +10,6 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { normalizeJoinCode, JOIN_CODE_LENGTH } from "@/components/student/join-classroom-card";
-import { useMascot } from "@/components/student/mascot-context";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
 import { useStudentToast } from "@/components/student/student-toast";
@@ -24,7 +23,7 @@ import {
 } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
 import { JOIN_PATH, clearPendingJoin, readPendingJoin, savePendingJoin } from "@/lib/pending-join";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { readSession } from "@/lib/supabase/client";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 /** 새 코드를 받아야 풀리는 오류. 새로 발급하면 앞 코드는 없는 코드가 된다. */
@@ -46,7 +45,6 @@ export default function JoinPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const showToast = useStudentToast();
-  const { reset: resetMascot } = useMascot();
   const { signOut, signingOut } = useSignOut("/login");
 
   const [view, setView] = useState<View>({ kind: "loading" });
@@ -75,14 +73,14 @@ export default function JoinPage() {
       }
       setView({ kind: "loading" });
 
-      const { data } = await getSupabaseClient().auth.getSession();
-      if (!shown.current) return;
-      if (!data.session) {
-        router.replace("/login");
-        return;
-      }
-
       try {
+        const session = await readSession();
+        if (!shown.current) return;
+        if (!session) {
+          router.replace("/login");
+          return;
+        }
+
         const { profile } = (await findMyStudentProfile()).data;
         if (!shown.current) return;
         if (!profile) router.replace("/signup/profile");
@@ -108,7 +106,6 @@ export default function JoinPage() {
   // 코드는 남겨 둔다. 다른 학생이 로그인하면 이 화면으로 돌아온다.
   const switchAccount = async () => {
     await signOut();
-    resetMascot();
   };
 
   const join = async (code: string) => {

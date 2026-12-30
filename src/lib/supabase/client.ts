@@ -6,7 +6,13 @@
 // (쿠키는 httpOnly가 아니다 — 브라우저가 토큰을 읽어 헤더에 붙여야 하기 때문이다.)
 
 import { createBrowserClient } from "@supabase/ssr";
-import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import {
+  isAuthRetryableFetchError,
+  type Session,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
+
+import { authErrorReason } from "@/lib/supabase/sign-in-error";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -25,11 +31,49 @@ export const getSupabaseClient = () => {
   return client;
 };
 
-/** 지금 로그인된 세션의 access_token. 로그인 전이면 null이다. */
-export const getAccessToken = async (): Promise<string | null> => {
-  const { data } = await getSupabaseClient().auth.getSession();
+/**
+ * 지금 로그인된 세션. 로그인 전이면 null이다.
+ * 토큰이 만료됐는데 연결이 끊겨 새로 받지 못한 것은 로그아웃이 아니다. Supabase는 이때도 세션이 없다고 하므로
+ * 예외로 던져 구분한다.
+ */
+export const readSession = async (): Promise<Session | null> => {
+  const { data, error } = await getSupabaseClient().auth.getSession();
+  if (error && isAuthRetryableFetchError(error)) throw error;
 
-  return data.session?.access_token ?? null;
+  return data.session;
+};
+
+// 기본값(global)은 요청이 실패하면 세션을 남긴다. local은 요청 전에 이 기기의 세션부터 지우므로
+// 서버 오류나 끊긴 연결에도 다음 사람에게 앞 사람의 화면이 열리지 않는다.
+export const signOut = async () => {
+  await getSupabaseClient().auth.signOut({ scope: "local" });
+};
+
+/** 서버가 거절한 토큰의 로그인을 끝낸다. 그사이 새로 로그인했으면 그 세션은 건드리지 않는다. */
+export const endSession = async (rejectedToken: string | null) => {
+  const now = await readSession();
+  if ((now?.access_token ?? null) === rejectedToken) await signOut();
+};
+
+/**
+ * 서버가 토큰을 거절했을 때(401) 다시 보낼 새 토큰. 받을 수 없으면 로그인을 끝내고 null을 돌려준다.
+ * 연결이 끊겨 받지 못한 것이면 로그인을 끝내지 않고 예외를 던진다.
+ */
+export const renewAccessToken = async (rejected: Session | null): Promise<string | null> => {
+  const now = await readSession();
+  // 그사이 다른 사람이 로그인했으면 앞 사람의 요청을 그 사람 이름으로 다시 보내지 않는다.
+  if (now?.user.id !== rejected?.user.id) return null;
+  // 함께 거절된 다른 요청이 먼저 받아 두었다.
+  if (now && now.access_token !== rejected?.access_token) return now.access_token;
+
+  if (now) {
+    const { data, error } = await getSupabaseClient().auth.refreshSession();
+    if (error && ["connection", "unavailable"].includes(authErrorReason(error))) throw error;
+    if (data.session?.user.id === now.user.id) return data.session.access_token;
+  }
+
+  await endSession(rejected?.access_token ?? null);
+  return null;
 };
 
 export type SessionRole = "admin" | "teacher" | null;

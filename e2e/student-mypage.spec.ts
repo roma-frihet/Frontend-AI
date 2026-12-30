@@ -40,9 +40,9 @@ const pickNumber = async (page: Page) => {
 };
 
 /** 아이디와 비밀번호를 채우고 로그인한다. */
-const submitLogin = async (page: Page) => {
+const submitLogin = async (page: Page, loginId = "kim_01") => {
   // 숨은 화면에 같은 이름의 칸이 남을 수 있어 보이는 칸만 찾는다.
-  await page.locator("#login-id:visible").fill("kim_01");
+  await page.locator("#login-id:visible").fill(loginId);
   // 숨은 마이페이지의 비밀번호 카드와 이름이 겹치지 않게 입력 칸만 찾는다.
   await page.getByRole("textbox", { name: "비밀번호" }).fill("test1234");
   await page.getByRole("button", { name: "로그인" }).click();
@@ -279,11 +279,11 @@ for (const how of ["로그인", "가입"] as const) {
     await expect(page).toHaveURL("/login");
 
     if (how === "로그인") {
-      await submitLogin(page);
+      await submitLogin(page, "lee_02");
     } else {
       await page.getByRole("link", { name: "회원가입" }).click();
       await expect(page).toHaveURL("/signup");
-      await fillSignupAccount(page);
+      await fillSignupAccount(page, "lee_02");
       await page.getByRole("button", { name: "다음" }).click();
       await pickSchool(page);
       await page.getByRole("button", { name: "다음" }).click();

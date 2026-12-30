@@ -21,6 +21,7 @@ import { LeaveQuizDialog } from "@/components/student/leave-quiz-dialog";
 import { QuestionTimer } from "@/components/student/question-timer";
 import { QuizActionBar, QuizSheet } from "@/components/student/quiz-sheet";
 import { StudentButton } from "@/components/student/student-button";
+import { useStudentReady } from "@/components/student/use-student-ready";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ErrorText, LoadingState } from "@/components/states";
 import {
@@ -49,7 +50,8 @@ export function SolveLesson({
   const roomId = Number(classroomId);
   const lesson = Number(lessonNumber);
 
-  const attempt = useFindMyAttempt(roomId, lesson);
+  const ready = useStudentReady();
+  const attempt = useFindMyAttempt(roomId, lesson, { query: { enabled: ready } });
   const state = attempt.data?.data;
   const refreshImage = useImageRefresh(attempt.refetch);
 
@@ -173,7 +175,7 @@ export function SolveLesson({
 
   const leave = () => router.replace(`/classrooms/${roomId}`);
 
-  if (attempt.isPending) {
+  if (!ready || attempt.isPending) {
     return (
       <QuizSheet title={`${lesson}차시`} onClose={leave}>
         <LoadingState className="st-text-14 text-st-ink-muted" />

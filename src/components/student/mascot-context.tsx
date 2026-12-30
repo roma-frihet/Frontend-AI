@@ -5,6 +5,8 @@
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 
+import { useOnAccountChange } from "@/lib/use-session";
+
 export type MascotColor = "basic" | "mint" | "peach" | "sky";
 export type MascotAccessory = "glasses" | "ribbon";
 
@@ -14,7 +16,6 @@ type MascotContextValue = MascotLook & {
   setColor: (color: MascotColor) => void;
   /** 쓰고 있으면 벗고, 벗고 있으면 쓴다. */
   toggle: (accessory: MascotAccessory) => void;
-  reset: () => void;
 };
 
 const INITIAL: MascotLook = { color: "basic", glasses: false, ribbon: false };
@@ -39,11 +40,12 @@ export function MascotProvider({ children }: { children: React.ReactNode }) {
       setLook((current) => ({ ...current, [accessory]: !current[accessory] })),
     [],
   );
-  const reset = useCallback(() => setLook(INITIAL), []);
+  // 학교 태블릿을 여러 학생이 쓴다. 다음 학생에게 꾸민 모습을 남기지 않는다.
+  useOnAccountChange(() => setLook(INITIAL));
 
   const value = useMemo(
-    () => ({ ...look, setColor, toggle, reset }),
-    [look, setColor, toggle, reset],
+    () => ({ ...look, setColor, toggle }),
+    [look, setColor, toggle],
   );
 
   return <MascotContext value={value}>{children}</MascotContext>;

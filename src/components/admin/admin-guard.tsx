@@ -14,7 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { refreshAdminData } from "@/components/admin/use-admin-run";
 import { AppButton } from "@/components/app-button";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { LoadingState } from "@/components/states";
+import { ErrorText, LoadingState } from "@/components/states";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { TextLink } from "@/components/text-action";
 import { homeForRole } from "@/lib/supabase/client";
@@ -60,7 +60,11 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
   if (session.status !== "signed-in") {
     return (
       <AuthShell badge="관리자" title="관리자">
-        <LoadingState />
+        {session.status === "offline" ? (
+          <ErrorText error="연결이 끊겼어요. 인터넷 연결을 확인해 주세요." />
+        ) : (
+          <LoadingState />
+        )}
       </AuthShell>
     );
   }

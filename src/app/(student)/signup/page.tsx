@@ -12,12 +12,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AuthError } from "@supabase/supabase-js";
-import { useQueryClient } from "@tanstack/react-query";
 
 import { AppField, AppInput } from "@/components/app-field";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { Stepper } from "@/components/auth/stepper";
-import { useMascot } from "@/components/student/mascot-context";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
 import { TextLink } from "@/components/text-action";
@@ -67,8 +65,6 @@ const EMPTY_PROFILE: StudentNumberValue = { grade: "", classNumber: "", seatNumb
 
 export default function StudentSignupPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { reset: resetMascot } = useMascot();
 
   const [step, setStep] = useState(1);
   const [loginId, setLoginId] = useState("");
@@ -121,12 +117,7 @@ export default function StudentSignupPage() {
       return;
     }
 
-    if (!accountCreated) {
-      // 가입하면 바로 로그인된다. 앞 학생의 자료와 꾸민 모습을 남기지 않는다.
-      queryClient.clear();
-      resetMascot();
-      setAccountCreated(true);
-    }
+    setAccountCreated(true);
 
     // 계정이 생겼으니 토큰이 붙는다. 이제 서버에 가입 정보를 저장한다.
     // 여기서 실패하면 계정만 남는다. 다시 누르면 저장만 다시 보내고, 화면을 떠나면 로그인 뒤
