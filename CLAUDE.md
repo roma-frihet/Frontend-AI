@@ -95,7 +95,8 @@ e2e는 **사용자가 무엇을 해서 어떤 결과를 얻는지**를 확인한
 | `npm run typecheck` | 타입 체크 |
 | `npm run lint` | ESLint |
 | `npm run check` | typecheck → lint → build |
-| `npm run e2e` | Playwright 테스트 |
+| `npm run e2e` | Playwright 테스트 (로컬은 개발 서버, CI는 배포용 빌드) |
+| `npm run e2e:build` | CI처럼 배포용 빌드를 만들어 Playwright 테스트 |
 | `npm run api:sync` | 백엔드에서 openapi.json 받기 |
 | `npm run api:gen` | orval로 타입/훅 생성 |
 | `npm run api:update` | api:sync → api:gen → typecheck |

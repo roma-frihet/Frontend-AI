@@ -2,15 +2,46 @@ name: CI
 
 on:
   pull_request:
+  # 병합된 뒤의 코드도 검사한다. PR마다 통과했어도 합쳐지면 깨질 수 있다.
   push:
-    branches: [main]
+    branches: [develop, production]
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # 병합 뒤의 검사는 다음 병합이 와도 끝까지 돌린다.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# 아래 두 job의 이름(check, e2e)은 브랜치 보호의 필수 검사로 쓴다. 바꾸면 보호 설정도 바꿔야 한다.
 jobs:
   check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run lint
+
+      - name: 생성된 API 코드가 스펙과 같은지 확인
+        run: |
+          npm run api:gen
+          if [ -n "$(git status --porcelain -- src/api/generated)" ]; then
+            git status --short -- src/api/generated
+            git diff --stat -- src/api/generated
+            echo "::error::src/api/generated가 api/openapi.json과 다릅니다. npm run api:gen을 돌리고 결과를 커밋하세요."
+            exit 1
+          fi
+
+  # playwright.config.ts가 배포할 때와 같은 빌드를 만들어 띄운다. 빌드가 깨지면 여기서 실패한다.
+  e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -23,20 +54,19 @@ jobs:
 
       - run: npm ci
 
-      - name: typecheck → lint → build
-        run: npm run check
-
       - name: Playwright 브라우저 설치
         run: npx playwright install --with-deps chromium
 
-      - name: Playwright 스모크 테스트
+      - name: 배포용 빌드에서 e2e
         run: npm run e2e
+
+      - name: 다시 돌려서 통과한 테스트 알리기
+        if: always()
+        run: node scripts/report-flaky.mjs
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
-          path: |
-            playwright-report/
-            test-results/
+          path: test-results/
           if-no-files-found: ignore
