@@ -152,6 +152,9 @@
   --animate-st-flutter: st-flutter 4.2s ease-in-out infinite;
   --animate-st-wave: st-wave 2.4s ease-in-out infinite;
   --animate-st-pop: st-pop 0.22s ease-out forwards;
+  --animate-st-letter: st-letter 0.18s ease-out;
+  --animate-st-shake: st-shake 0.32s ease-out;
+  --animate-st-bounce: st-bounce 0.3s ease-in-out both;
 }
 
 @keyframes st-float {
@@ -219,6 +222,48 @@
   100% {
     opacity: 1;
     transform: scale(1) translateY(0);
+  }
+}
+
+/* 수업 코드 칸에 글자가 들어올 때 */
+@keyframes st-letter {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* 받아 주지 않은 입력 */
+@keyframes st-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+/* 잘됐을 때 제자리에서 한 번 튀기 */
+@keyframes st-bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-7px);
   }
 }
 
@@ -306,20 +351,29 @@
   }
 }
 
-/* 누르면 내려앉는 초록 버튼 */
+/* 누르면 바로 바닥까지 내려앉고, 떼면 살짝 튀며 돌아오는 초록 버튼 */
 @utility st-btn {
   background-color: #4b8d21;
   box-shadow: 0 3px 0 #376a17;
   transition:
-    transform 0.1s ease,
+    transform 0.26s cubic-bezier(0.3, 2.4, 0.5, 1),
     background-color 0.15s ease,
-    box-shadow 0.1s ease;
+    box-shadow 0.26s cubic-bezier(0.3, 2.4, 0.5, 1);
   &:hover {
     background-color: #437e1d;
   }
   &:active {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #376a17;
+    transform: translateY(3px) scale(0.985, 0.97);
+    box-shadow: 0 0 0 #376a17;
+    transition-duration: 0.05s;
+    transition-timing-function: ease-out;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:active {
+      transform: none;
+      box-shadow: 0 3px 0 #376a17;
+    }
   }
   /* 아래 3px 그림자와 겹치지 않게 그만큼 띄운다. */
   &:focus-visible {

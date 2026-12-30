@@ -8,16 +8,22 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { AppInput } from "@/components/app-field";
+import { cn } from "cn";
+
 import { StudentButton } from "@/components/student/student-button";
 import { StudentCard, StudentCardTitle } from "@/components/student/student-card";
 import { useStudentToast } from "@/components/student/student-toast";
 import { ErrorText } from "@/components/states";
 import { getFindMyClassroomsQueryKey, joinClassroom } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
+import { prefersReducedMotion } from "@/lib/reduced-motion";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 export const JOIN_CODE_LENGTH = 6;
+
+/** 참여하면 칸이 하나씩 이만큼 늦게 튄다. 다 튈 때까지 창을 닫지 않는다. */
+const BOUNCE_STEP_MS = 40;
+const BOUNCE_ALL_MS = 500;
 
 /** 입력한 글자를 수업 코드 모양으로 맞춘다. 코드는 영문 대문자와 숫자뿐이라 한글 등 다른 글자는 받지 않는다. */
 export const normalizeJoinCode = (value: string) =>
@@ -28,36 +34,38 @@ export const normalizeJoinCode = (value: string) =>
 
 export const JOIN_CODE_HINT = "선생님이 알려 준 6자리 수업 코드를 입력해 주세요.";
 
-/** 수업 코드 입력 상태와 제출. 카드의 입력 칸과 홈의 코드 입력 창이 함께 쓴다. */
-export function useJoinClassroom(onJoined?: () => void) {
+/** 수업 코드 입력 상태와 제출. */
+function useJoinClassroom(onJoined?: () => void) {
   const queryClient = useQueryClient();
   const showToast = useStudentToast();
 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /** 참여한 뒤 칸이 튀는 동안 */
+  const [joined, setJoined] = useState(false);
 
   // 떠난 화면은 숨은 채 상태가 남는다. 적던 코드와 오류를 다음 학생에게 남기지 않게 숨을 때 지운다.
   const shown = useResetOnLeave(() => {
     setCode("");
     setError(null);
+    setJoined(false);
   });
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || code.length !== JOIN_CODE_LENGTH) return;
     setError(null);
-
-    const joinCode = code.trim();
-    if (joinCode.length !== JOIN_CODE_LENGTH) {
-      showToast(`수업 코드 ${JOIN_CODE_LENGTH}자리를 입력해 주세요.`);
-      return;
-    }
 
     setSubmitting(true);
     try {
-      await joinClassroom({ joinCode });
-      showToast(`'${joinCode}' 수업에 참여했어요!`);
+      await joinClassroom({ joinCode: code });
+      showToast(`'${code}' 수업에 참여했어요!`);
+      if (!prefersReducedMotion()) {
+        setJoined(true);
+        await new Promise((resolve) => setTimeout(resolve, BOUNCE_ALL_MS));
+        setJoined(false);
+      }
       setCode("");
       onJoined?.();
       // 목록이 늦게 와도 버튼이 잠겨 있지 않게 기다리지 않는다.
@@ -77,49 +85,94 @@ export function useJoinClassroom(onJoined?: () => void) {
     }
   };
 
-  return { code, setCode, error, submitting, onSubmit };
+  return { code, setCode, error, submitting, joined, onSubmit };
 }
 
-export function JoinClassroomForm({
+/**
+ * 한 칸에 한 글자씩 보이는 6자리 코드 입력. 실제 입력은 칸 위에 투명하게 덮인 입력 칸 하나가 받는다.
+ * 틀리면 칸이 흔들리고, 참여하면 칸이 차례로 튄다.
+ */
+export function JoinCodeForm({
   autoFocus = false,
   onJoined,
-  placeholder = "예: 7K3QPA",
-  className = "mt-2.5",
 }: {
   autoFocus?: boolean;
   onJoined?: () => void;
-  placeholder?: string;
-  className?: string;
 }) {
-  const { code, setCode, error, submitting, onSubmit } = useJoinClassroom(onJoined);
+  const { code, setCode, error, submitting, joined, onSubmit } = useJoinClassroom(onJoined);
+  const [focused, setFocused] = useState(autoFocus);
 
   return (
-    <>
-      <form className={`${className} flex items-center gap-2`} onSubmit={onSubmit} noValidate>
+    <form onSubmit={onSubmit} noValidate className="mt-4">
+      <div
+        className={cn(
+          "relative grid grid-cols-6 gap-2",
+          error && "animate-st-shake motion-reduce:animate-none",
+        )}
+      >
+        {Array.from({ length: JOIN_CODE_LENGTH }, (_, index) => {
+          const active = focused && index === Math.min(code.length, JOIN_CODE_LENGTH - 1);
+          return (
+            <div
+              key={index}
+              aria-hidden
+              className={cn(
+                "st-text-20 flex h-14 items-center justify-center rounded-st-field border-2 bg-white font-extrabold text-st-ink transition",
+                active
+                  ? "border-st-sprout"
+                  : code[index]
+                    ? "border-st-sprout-light"
+                    : "border-st-choice-line",
+                joined && "animate-st-bounce motion-reduce:animate-none",
+              )}
+              style={joined ? { animationDelay: `${index * BOUNCE_STEP_MS}ms` } : undefined}
+            >
+              {code[index] ? (
+                <span key={code[index]} className="animate-st-letter motion-reduce:animate-none">
+                  {code[index]}
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
         <label className="sr-only" htmlFor="join-code">
           수업 코드
         </label>
-        <AppInput
+        <input
           id="join-code"
-          className="min-w-0 flex-1 tracking-wider uppercase"
-          autoComplete="off"
-          maxLength={JOIN_CODE_LENGTH}
-          placeholder={placeholder}
           autoFocus={autoFocus}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
           value={code}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
           onChange={(event) => setCode(normalizeJoinCode(event.target.value))}
+          // 커서가 보이지 않으므로 늘 끝에 둔다. 가운데 칸을 눌러도 마지막 글자부터 지워진다.
+          onSelect={({ currentTarget: input }) => {
+            const end = input.value.length;
+            if (input.selectionStart === input.selectionEnd && input.selectionEnd !== end)
+              input.setSelectionRange(end, end);
+          }}
+          className="absolute inset-0 text-base text-transparent caret-transparent opacity-0"
         />
-        <StudentButton type="submit" className="shrink-0" disabled={submitting}>
-          참여하기
-        </StudentButton>
-      </form>
+      </div>
 
       {error ? (
-        <div className="mt-2">
+        <div className="mt-3">
           <ErrorText error={error} />
         </div>
       ) : null}
-    </>
+
+      <StudentButton
+        type="submit"
+        size="submit"
+        className="mt-5"
+        disabled={code.length !== JOIN_CODE_LENGTH || submitting}
+      >
+        {joined ? "참여했어요!" : submitting ? "참여하는 중…" : "참여하기"}
+      </StudentButton>
+    </form>
   );
 }
 
@@ -128,7 +181,7 @@ export function JoinClassroomCard() {
     <StudentCard>
       <StudentCardTitle icon="join">수업 참여하기</StudentCardTitle>
       <p className="st-text-12-5 mt-0.5 text-st-ink-muted">{JOIN_CODE_HINT}</p>
-      <JoinClassroomForm />
+      <JoinCodeForm />
     </StudentCard>
   );
 }

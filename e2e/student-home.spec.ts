@@ -72,8 +72,8 @@ test("아직 반이 없으면 홈에서 바로 수업 코드 6자리를 다 채�
   await expect(page.getByRole("heading", { name: "수업 참여하기" })).toBeVisible();
   const connect = page.getByRole("button", { name: "참여하기", exact: true });
   await page.getByLabel("수업 코드").fill("KJW76");
-  await connect.click();
-  await expectToast(page, "수업 코드 6자리를 입력해 주세요.");
+  await expect(connect).toBeDisabled();
+  await page.getByLabel("수업 코드").press("Enter");
   expect(joins).toEqual([]);
 
   await page.getByLabel("수업 코드").fill("KJW76K");
@@ -638,6 +638,29 @@ test("공개된 점수가 80% 이상이면 칭찬이 보이고 미만이면 없�
   await expect(resultCard(page)).not.toContainText("잘했어요");
 });
 
+test("점수가 차오르는 동안에도 화면 낭독기에는 정확한 점수만 읽히고, 다시 받아 와도 그대로다", async ({ page }) => {
+  // 값이 바뀔 때마다 화면 낭독기가 읽을 글을 모은다.
+  await page.addInitScript(() => {
+    const heard = new Set<string>();
+    (window as unknown as { heard: Set<string> }).heard = heard;
+    new MutationObserver(() => {
+      const card = document.querySelector('[data-testid="new-result-card"]')?.cloneNode(true) as Element | undefined;
+      card?.querySelectorAll("[aria-hidden]").forEach((el) => el.remove());
+      for (const [text] of card?.textContent?.matchAll(/\d+ \/ 5문제\s*\d+%/g) ?? []) heard.add(text.replace(/\s+/g, ""));
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+  await openHome(page);
+  await expect(resultCard(page).getByText("최근 차시 정답: 5 / 5문제", { exact: true })).toBeVisible();
+  await expect(resultCard(page).getByText("100%", { exact: true })).toBeVisible();
+
+  await studentNav(page).getByRole("link", { name: "마이", exact: true }).click();
+  await expect(page).toHaveURL("/mypage");
+  await studentNav(page).getByRole("link", { name: "홈", exact: true }).click();
+  await expect(resultCard(page).getByText("최근 차시 정답: 5 / 5문제", { exact: true })).toBeVisible();
+  const heard = await page.evaluate(() => [...(window as unknown as { heard: Set<string> }).heard]);
+  expect(heard).toEqual(["5/5문제100%"]);
+});
+
 test("공개 전 점수만 있으면 새 결과 카드가 뜨지 않는다", async ({ page }) => {
   // 서버가 실수로 숫자를 함께 보내도 공개된 결과로 치지 않는다.
   const leaked = { ...HIDDEN_SCORE, correctCount: 5, questionCount: 5, classAverageCorrect: 3.6 };
@@ -714,6 +737,14 @@ test("수업 코드는 영문과 숫자 6자리만 받고, 다 넣기 전에는 
   await expect(code).toHaveValue("KJW76K");
   await expect(submit).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath("evidence-02-코드-입력.png") });
+
+  // 커서가 보이지 않으니 앞 칸을 눌러도 마지막 글자부터 지워지고, 한꺼번에 지울 수도 있다.
+  await code.click({ position: { x: 5, y: 10 } });
+  await code.press("Backspace");
+  await expect(code).toHaveValue("KJW76");
+  await code.press("ControlOrMeta+a");
+  await code.press("Backspace");
+  await expect(code).toHaveValue("");
 
   await dialog.getByRole("button", { name: "닫기" }).click();
   await expect(joinDialog(page)).toHaveCount(0);
