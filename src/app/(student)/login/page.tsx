@@ -8,10 +8,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 
 import { AppField, AppInput } from "@/components/app-field";
-import { useMascot } from "@/components/student/mascot-context";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
 import { TextLink } from "@/components/text-action";
@@ -25,8 +23,6 @@ import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 export default function StudentLoginPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { reset: resetMascot } = useMascot();
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -67,11 +63,6 @@ export default function StudentLoginPage() {
         );
         return;
       }
-
-      // 세션이 끊겨 로그아웃 없이 온 경우에도 앞 학생의 자료와 꾸민 모습을 남기지 않는다.
-      // 새 학생의 자료를 받기 전에 비운다.
-      queryClient.clear();
-      resetMascot();
 
       // 가입이 2단계라, 계정만 있고 가입 정보가 없는 상태가 있을 수 있다.
       const { data: profile } = await findMyStudentProfile();

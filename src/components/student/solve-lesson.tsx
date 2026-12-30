@@ -21,6 +21,7 @@ import { LeaveQuizDialog } from "@/components/student/leave-quiz-dialog";
 import { QuestionTimer } from "@/components/student/question-timer";
 import { QuizActionBar, QuizSheet } from "@/components/student/quiz-sheet";
 import { StudentButton } from "@/components/student/student-button";
+import { useStudentReady } from "@/components/student/use-student-ready";
 import { QuestionImage, useImageRefresh } from "@/components/question-image";
 import { ErrorText, LoadingState } from "@/components/states";
 import {
@@ -33,6 +34,7 @@ import {
   useFindMyAttempt,
 } from "@/api/generated";
 import { ApiError, isTemporaryError } from "@/lib/api-fetcher";
+import { useOnAccountChange } from "@/lib/use-session";
 import { cn } from "cn";
 
 const DRAFT_DEBOUNCE_MS = 400;
@@ -49,7 +51,8 @@ export function SolveLesson({
   const roomId = Number(classroomId);
   const lesson = Number(lessonNumber);
 
-  const attempt = useFindMyAttempt(roomId, lesson);
+  const ready = useStudentReady();
+  const attempt = useFindMyAttempt(roomId, lesson, { query: { enabled: ready } });
   const state = attempt.data?.data;
   const refreshImage = useImageRefresh(attempt.refetch);
 
@@ -106,6 +109,10 @@ export function SolveLesson({
       left.current = true;
     };
   }, []);
+  // 보내는 동안 계정이 바뀌면 나간 것과 같다. 앞 학생의 응답을 다음 학생의 캐시에 넣지 않는다.
+  useOnAccountChange(() => {
+    left.current = true;
+  });
 
   // 시작과 제출의 응답은 응시 상태 읽기와 같은 모양이다. 다시 읽지 않고 그대로 써야, 서버에서는 시간이
   // 흐르는데 읽기에 실패해 문제가 안 보이는 일이 없다.
@@ -173,7 +180,7 @@ export function SolveLesson({
 
   const leave = () => router.replace(`/classrooms/${roomId}`);
 
-  if (attempt.isPending) {
+  if (!ready || attempt.isPending) {
     return (
       <QuizSheet title={`${lesson}차시`} onClose={leave}>
         <LoadingState className="st-text-14 text-st-ink-muted" />

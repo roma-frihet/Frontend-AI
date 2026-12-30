@@ -6,7 +6,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
@@ -24,7 +23,6 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function TeacherSignupPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const session = useSession();
   // 이 브라우저에 이미 로그인한 계정이 있으면, 새 계정을 만드는 순간 그 계정에서 빠진다.
   const current = session.status === "signed-in" ? (session.email ?? "다른 계정") : null;
@@ -88,8 +86,6 @@ export default function TeacherSignupPage() {
         return;
       }
 
-      // 로그인해 둔 계정이 있었다면 그 사람의 자료가 보이지 않게 한다.
-      queryClient.clear();
       router.replace("/teacher/apply");
     } finally {
       setSubmitting(false);

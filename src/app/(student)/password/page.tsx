@@ -9,10 +9,13 @@ import { useRouter } from "next/navigation";
 
 import { NewPasswordForm } from "@/components/student/new-password-form";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
+import { useStudentReady } from "@/components/student/use-student-ready";
 import { afterStudentSignIn } from "@/lib/pending-join";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
+  // 로그인이 끝났으면 바꿀 수 없으니 로그인으로 보낸다.
+  useStudentReady();
 
   return (
     <StudentAuthShell

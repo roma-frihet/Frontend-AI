@@ -17,14 +17,15 @@ import {
   isStudentNumberFilled,
   type StudentNumberValue,
 } from "@/components/auth/student-number-fields";
-import { LoadingState } from "@/components/states";
+import { LoadError, LoadingState } from "@/components/states";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
+import { useStudentReady } from "@/components/student/use-student-ready";
 import { Callout } from "@/components/surface";
 import { createStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
 import { afterStudentSignIn } from "@/lib/pending-join";
-import { getSupabaseClient } from "@/lib/supabase/client";
+import { readSession } from "@/lib/supabase/client";
 import { gradeMaxFor, loginIdFromEmail } from "@/lib/student-login";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
@@ -32,9 +33,14 @@ const EMPTY_PROFILE: StudentNumberValue = { grade: "", classNumber: "", seatNumb
 
 export default function StudentProfilePage() {
   const router = useRouter();
+  // 적는 동안 로그인이 끝나면 로그인으로 보낸다.
+  useStudentReady();
 
   const [loginId, setLoginId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
+  /** 올리면 세션을 다시 읽는다. */
+  const [round, setRound] = useState(0);
   const [school, setSchool] = useState<PickedSchool | null>(null);
   const [profile, setProfile] = useState(EMPTY_PROFILE);
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +50,7 @@ export default function StudentProfilePage() {
   const shown = useResetOnLeave(() => {
     setLoginId(null);
     setLoading(true);
+    setLoadError(null);
     setSchool(null);
     setProfile(EMPTY_PROFILE);
     setError(null);
@@ -51,10 +58,17 @@ export default function StudentProfilePage() {
 
   useEffect(() => {
     const load = async () => {
-      const { data } = await getSupabaseClient().auth.getSession();
+      let session;
+      try {
+        session = await readSession();
+      } catch (caught) {
+        // 연결이 끊겨 확인하지 못했다. 로그인으로 보내지 않고 다시 시도하게 한다.
+        if (shown.current) setLoadError(caught);
+        return;
+      }
       // 응답이 오기 전에 화면을 떠났으면 지워진 자리에 다시 적지 않고 이동도 하지 않는다.
       if (!shown.current) return;
-      const email = data.session?.user.email;
+      const email = session?.user.email;
       const id = email ? loginIdFromEmail(email) : null;
 
       if (!id) {
@@ -68,7 +82,7 @@ export default function StudentProfilePage() {
     };
 
     void load();
-  }, [router, shown]);
+  }, [router, shown, round]);
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -106,7 +120,15 @@ export default function StudentProfilePage() {
       title="가입 정보를 알려 주세요"
       description="학교와 학번, 이름을 선생님이 알아볼 수 있게 적어 주세요."
     >
-      {loading ? (
+      {loadError ? (
+        <LoadError
+          error={loadError}
+          onRetry={() => {
+            setLoadError(null);
+            setRound(round + 1);
+          }}
+        />
+      ) : loading ? (
         <LoadingState />
       ) : (
         <form className="grid gap-5" onSubmit={onSubmit} noValidate>

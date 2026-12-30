@@ -8,7 +8,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 
 import { AppButton } from "@/components/app-button";
 import { AppField, AppInput } from "@/components/app-field";
@@ -21,7 +20,6 @@ import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 export default function TeacherLoginPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -68,8 +66,6 @@ export default function TeacherLoginPage() {
 
       const role = sessionRole(data.session);
 
-      // 로그아웃 없이 다른 계정으로 들어와도 앞 사람의 자료가 보이지 않게 한다.
-      queryClient.clear();
       router.replace(homeForRole(role));
     } finally {
       setSubmitting(false);

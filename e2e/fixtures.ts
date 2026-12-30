@@ -13,6 +13,8 @@ const base64url = (value: object) =>
 /** supabase-js가 저장할 수 있는 모양의 가짜 토큰. 서명은 검증하지 않는다. */
 export type TestRole = "teacher" | "admin";
 
+let issued = 0;
+
 export const fakeAccessToken = (role?: TestRole) =>
   [
     base64url({ alg: "HS256", typ: "JWT" }),
@@ -22,7 +24,8 @@ export const fakeAccessToken = (role?: TestRole) =>
       exp: Math.floor(Date.now() / 1000) + 60 * 60,
       app_metadata: role ? { role } : {},
     }),
-    "test-signature",
+    // 새로 받은 토큰은 앞의 것과 다르다.
+    `test-signature-${(issued += 1)}`,
   ].join(".");
 
 const json = (route: Route, body: unknown, status = 200) =>
@@ -42,6 +45,8 @@ export const mockSupabaseAuth = async (
   roleOf?: TestRole | (() => TestRole | undefined),
 ) => {
   const requests: { url: string; body: unknown }[] = [];
+  // 토큰을 새로 받는 요청에는 이메일이 없다. 마지막에 로그인한 사람을 그대로 돌려준다.
+  let email: string | undefined;
 
   await page.route("**/auth/v1/**", async (route) => {
     const url = route.request().url();
@@ -51,6 +56,7 @@ export const mockSupabaseAuth = async (
 
       const role = typeof roleOf === "function" ? roleOf() : roleOf;
       const token = fakeAccessToken(role);
+      email = (route.request().postDataJSON() as { email?: string })?.email ?? email;
       return json(route, {
         access_token: token,
         refresh_token: "test-refresh-token",
@@ -58,9 +64,10 @@ export const mockSupabaseAuth = async (
         expires_in: 3600,
         expires_at: Math.floor(Date.now() / 1000) + 3600,
         user: {
-          id: "00000000-0000-0000-0000-000000000001",
+          // 사람마다 id가 다르다. 화면은 id로 계정이 바뀐 것을 안다.
+          id: email ?? "test-user",
           aud: "authenticated",
-          email: (route.request().postDataJSON() as { email?: string })?.email,
+          email,
           app_metadata: role ? { role } : {},
           user_metadata: {},
         },

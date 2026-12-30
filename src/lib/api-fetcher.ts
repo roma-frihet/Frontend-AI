@@ -1,11 +1,13 @@
 // orval(react-query) 생성 코드가 사용하는 fetch mutator.
 // Supabase 세션의 access_token을 붙이고, 응답을 { data, status, headers } 형태로 돌려준다.
+// 서버가 토큰을 거절하면(401) 새로 받아 한 번만 다시 보내고, 그래도 거절하면 로그인을 끝낸다.
+// 로그인 화면으로 보내는 일은 세션을 보고 있는 화면(useSession)이 한다.
 //
 // 기본값은 빈 문자열이라 /api/v1/... 을 같은 출처로 호출한다.
 // next.config.ts의 rewrites가 이를 백엔드로 넘기므로 CORS가 필요 없다.
 // 정적 호스팅처럼 프록시를 못 쓰는 환경에서는 NEXT_PUBLIC_API_BASE_URL로 백엔드를 직접 가리킨다.
 
-import { getAccessToken } from "@/lib/supabase/client";
+import { endSession, readSession, renewAccessToken } from "@/lib/supabase/client";
 
 const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/+$/, "");
 
@@ -61,12 +63,22 @@ export const apiFetcher = async <T>(
   url: string,
   options?: RequestInit,
 ): Promise<T> => {
-  const token = await getAccessToken();
-  const headers = new Headers(options?.headers);
+  const send = (token: string | undefined) => {
+    const headers = new Headers(options?.headers);
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(`${baseUrl}${url}`, { ...options, headers });
+  };
 
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const session = await readSession();
+  let response = await send(session?.access_token);
 
-  const response = await fetch(`${baseUrl}${url}`, { ...options, headers });
+  if (response.status === 401) {
+    const renewed = await renewAccessToken(session);
+    if (renewed) {
+      response = await send(renewed);
+      if (response.status === 401) await endSession(renewed);
+    }
+  }
 
   // 파일 응답(성적 CSV 등)은 스펙에서 binary라 생성된 훅이 Blob을 기대한다.
   // 글자로 풀면 BOM이 떨어지고 타입과도 어긋나므로 성공한 비 JSON 응답은 Blob 그대로 넘긴다.
