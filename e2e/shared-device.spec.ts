@@ -139,6 +139,28 @@ for (const [how, leave] of [
   });
 }
 
+for (const [how, fail] of [
+  ["서버 오류로 실패해도", (route: Route) => route.fulfill({ status: 500, json: {} })],
+  ["연결이 끊겨도", (route: Route) => route.abort()],
+] as const) {
+  test(`로그아웃 요청이 ${how} 이 기기에서는 로그아웃된다`, async ({ page }) => {
+    await openStudentApp(page);
+    await signInStudent(page);
+    let requests = 0;
+    await page.route("**/auth/v1/logout**", (route) => {
+      requests += 1;
+      return fail(route);
+    });
+
+    await signOutStudent(page);
+    expect(requests).toBeGreaterThan(0);
+
+    // 세션이 남았는지는 새로 열어야 드러난다.
+    await page.goto("/");
+    await expect(page).toHaveURL("/login");
+  });
+}
+
 test("로그인에 실패하면 적은 값이 그대로 남는다", async ({ page }) => {
   await openStudentApp(page);
   await page.route("**/auth/v1/token**", (route) =>
@@ -738,3 +760,93 @@ test("수업 코드를 적다 홈을 떠나면 코드와 오류가 남지 않는
   await expect(field(page, "join-code")).toHaveValue("");
   await expect(page.getByText(wrong)).toHaveCount(0);
 });
+
+const ATTEMPT = "/api/v1/classrooms/2/lessons/1/attempt";
+
+for (const [type, answer] of [
+  ["MULTIPLE_CHOICE", "객관식"],
+  ["SHORT_ANSWER", "주관식"],
+] as const) {
+  const attemptOf = () => ({
+    phase: "IN_QUESTION",
+    total: 1,
+    nextIndex: 0,
+    current: {
+      questionIndex: 0,
+      question: {
+        id: 102,
+        type,
+        content: "광합성이 일어나는 곳은?",
+        imageUrl: null,
+        timeLimitSec: 300,
+        options:
+          type === "MULTIPLE_CHOICE"
+            ? [
+                { id: 102, displayOrder: 0, content: "엽록체", imageUrl: null },
+                { id: 103, displayOrder: 1, content: "핵", imageUrl: null },
+              ]
+            : [],
+      },
+      remainingMillis: 300_000,
+      draftOptionId: null,
+      draftText: null,
+    },
+  });
+  const solving = {
+    "/api/v1/classroom-memberships": [{ ...MEMBERSHIPS[0], openLessonNumber: 1 }],
+    "/api/v1/classrooms/2/report": {
+      ...REPORT,
+      openLesson: { ...REPORT.openLesson, phase: "IN_QUESTION" },
+    },
+    "/api/v1/classrooms/2/lessons/1": {},
+    [ATTEMPT]: attemptOf(),
+  };
+  const enter = async (page: Page) => {
+    await main(page).getByRole("button", { name: "이어서 풀기" }).first().click();
+    await expect(page).toHaveURL("/lessons/2/1");
+    await expect(page.getByRole("heading", { name: "광합성이 일어나는 곳은?" })).toBeVisible();
+  };
+  const option = (page: Page) => page.getByRole("button", { name: /엽록체/ });
+  const input = (page: Page) => page.getByRole("textbox", { name: "답", exact: true });
+  const give = (page: Page) =>
+    type === "MULTIPLE_CHOICE" ? option(page).click() : input(page).fill("엽록체");
+  const expectAnswer = async (page: Page, given: boolean) => {
+    if (type === "MULTIPLE_CHOICE") {
+      await expect(option(page)).toHaveAttribute("aria-pressed", String(given));
+    } else {
+      await expect(input(page)).toHaveValue(given ? "엽록체" : "");
+    }
+    await expect(button(page, "제출")).toBeEnabled({ enabled: given });
+  };
+
+  test(`${answer}: 앞 학생이 고른 답이 다음 학생의 문제에 남지 않는다`, async ({ page }) => {
+    const stubs = await openStudentApp(page, solving);
+    await signInStudent(page);
+    await enter(page);
+    await give(page);
+    await expectAnswer(page, true);
+
+    // 새로고침 없이 세션만 끊겨 로그인으로 밀려난다. 화면을 더 거치면 숨은 풀이 화면이 버려져
+    // 문제가 가려지므로, 뒤로 가기로 바로 홈에 간다.
+    await page.context().clearCookies();
+    await page.goBack();
+    await expect(page).toHaveURL("/login");
+
+    stubs[ME] = profileOf("이서준");
+    await submitStudentLogin(page, "13번");
+    await expect(page.getByRole("heading", { level: 1, name: /이서준 학생!/ })).toBeVisible();
+    await enter(page);
+    await expectAnswer(page, false);
+  });
+
+  test(`${answer}: 같은 학생이 나갔다 돌아오면 고른 답이 그대로 있다`, async ({ page }) => {
+    await openStudentApp(page, solving);
+    await signInStudent(page);
+    await enter(page);
+    await give(page);
+    await page.getByRole("button", { name: /나가기/ }).click();
+    await expect(page).toHaveURL("/classrooms/2");
+    await enter(page);
+    await expectAnswer(page, true);
+  });
+}

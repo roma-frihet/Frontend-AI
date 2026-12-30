@@ -864,27 +864,27 @@ for (const size of [
 
     test("풀이: 객관식", async ({ page }, testInfo) => {
       await openQuiz(page, { phase: "IN_QUESTION" });
+      // 문제 풀이는 학생 열 전체를 덮는 화면이다.
       const sheet = page.locator("main:visible");
-      await expect(sheet).toHaveCSS("border-radius", "24px");
-      await expect(sheet).toHaveCSS("background-color", "rgb(251, 247, 238)");
-      await expect(sheet).toHaveCSS("border-top-color", "rgb(239, 230, 213)");
+      await expect(sheet).toHaveCSS("border-radius", "0px");
+      await expect(sheet.locator("..")).toHaveCSS("background-color", "rgb(251, 247, 238)");
       const box = (await sheet.boundingBox())!;
-      expect([box.x, box.width]).toEqual([8, size.width - 16]);
-      expect(box.y + box.height).toBeCloseTo(size.height - 8, 0);
+      expect([box.x, box.width]).toEqual([0, size.width]);
+      expect(box.y + box.height).toBeCloseTo(size.height, 0);
 
       const chip = sheet.getByText("6차시 · 1 / 5문제");
       await expect(chip).toHaveCSS("font-size", "11px");
       await expect(chip).toHaveCSS("color", "rgb(75, 141, 33)");
       await expect(chip).toHaveCSS("background-color", "rgb(234, 246, 225)");
       const title = sheet.getByRole("heading", { level: 1, name: "광합성이 일어나는 곳은?" });
-      await expect(title).toHaveCSS("font-size", "17px");
+      await expect(title).toHaveCSS("font-size", "19px");
       await expect(title).toHaveCSS("font-weight", "800");
       const close = sheet.getByRole("button", { name: "나가기" });
       const closeBox = (await close.boundingBox())!;
-      expect([closeBox.width, closeBox.height]).toEqual([32, 32]);
+      expect([closeBox.width, closeBox.height]).toEqual([36, 36]);
       await expect(close).toHaveCSS("border-top-color", "rgb(229, 220, 201)");
 
-      // 디자인 원본에서 잰 값. 보기 52px 안팎, 사이 8px, 마지막 보기와 제출 사이 16px.
+      // 보기 52px 안팎, 사이 8px. 제출은 엄지가 닿는 맨 아래(아래 여백 24px)에 붙는다.
       const options = sheet.getByRole("listitem").getByRole("button");
       await expect(options).toHaveCount(4);
       const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await options.nth(i).boundingBox())!));
@@ -904,7 +904,8 @@ for (const size of [
 
       const submit = sheet.getByRole("button", { name: "제출" });
       const submitBox = (await submit.boundingBox())!;
-      expect(submitBox.y - boxes[3].y - boxes[3].height).toBeCloseTo(16, 1);
+      expect(submitBox.y - boxes[3].y - boxes[3].height).toBeGreaterThanOrEqual(16);
+      expect(submitBox.y + submitBox.height).toBeCloseTo(size.height - 24, 0);
       await expectGreenButton(submit, 48, "14px");
       await expect(submit).toHaveCSS("font-size", "15.5px");
       await shoot(page, testInfo, "quiz");
@@ -941,8 +942,8 @@ for (const size of [
       );
       await expect(page.getByRole("img", { name: "문제 사진" })).toHaveCSS("opacity", "1");
       const box = (await page.locator("main:visible").boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(8);
-      expect(box.y + box.height).toBeCloseTo(size.height - 8, 0);
+      expect(box.y).toBe(0);
+      expect(box.y + box.height).toBeCloseTo(size.height, 0);
       await shoot(page, testInfo, "quiz-photo");
     });
 
@@ -950,7 +951,7 @@ for (const size of [
       test(`풀이: ${name}`, async ({ page }, testInfo) => {
         await openQuiz(page, { current: null, ...attempt });
         await expect(page.locator("main:visible")).toContainText(text);
-        await expect(page.locator("main:visible")).toHaveCSS("border-radius", "24px");
+        await expect(page.locator("main:visible")).toHaveCSS("border-radius", "0px");
         await shoot(page, testInfo, scene);
       });
     }
