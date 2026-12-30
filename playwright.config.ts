@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 3000;
 // CI는 배포할 때와 같은 빌드를 띄워 검사한다. 로컬은 고치면서 바로 돌리게 개발 서버를 쓴다.
-// 로컬에서 빌드로 돌리려면 npm run e2e:build.
+// 로컬에서 빌드로 돌리려면 npm run e2e:build. 끝나면 .next에 가짜 주소로 만든 빌드가 남으므로,
+// npm run start로 직접 띄워 보려면 npm run build부터 다시 한다.
 const useBuild = !!process.env.CI || process.env.E2E_SERVER === "build";
 
 export default defineConfig({
@@ -30,6 +31,8 @@ export default defineConfig({
     env: {
       // 가로채지 못한 요청이 .env.local의 백엔드로 나가지 않게, 아무것도 없는 주소로 막는다.
       API_ORIGIN: "http://127.0.0.1:9",
+      // 이 값이 있으면 브라우저가 위 주소를 거치지 않고 백엔드를 바로 부른다.
+      NEXT_PUBLIC_API_BASE_URL: "",
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
       NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-publishable-key",
       NEXT_PUBLIC_STUDENT_LOGIN_EMAIL_DOMAIN: "students.roma-frihet.app",
