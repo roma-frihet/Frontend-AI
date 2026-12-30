@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 
 import { NewPasswordForm } from "@/components/student/new-password-form";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
+import { afterStudentSignIn } from "@/lib/pending-join";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -18,7 +19,7 @@ export default function ChangePasswordPage() {
       title="새 비밀번호를 정해 주세요"
       description="안전을 위해 새 비밀번호를 정해 주세요."
     >
-      <NewPasswordForm submitLabel="비밀번호 바꾸고 시작하기" onDone={() => router.replace("/")} />
+      <NewPasswordForm submitLabel="비밀번호 바꾸고 시작하기" onDone={() => router.replace(afterStudentSignIn())} />
     </StudentAuthShell>
   );
 }
