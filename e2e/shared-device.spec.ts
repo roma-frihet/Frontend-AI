@@ -139,6 +139,28 @@ for (const [how, leave] of [
   });
 }
 
+for (const [how, fail] of [
+  ["서버 오류로 실패해도", (route: Route) => route.fulfill({ status: 500, json: {} })],
+  ["연결이 끊겨도", (route: Route) => route.abort()],
+] as const) {
+  test(`로그아웃 요청이 ${how} 이 기기에서는 로그아웃된다`, async ({ page }) => {
+    await openStudentApp(page);
+    await signInStudent(page);
+    let requests = 0;
+    await page.route("**/auth/v1/logout**", (route) => {
+      requests += 1;
+      return fail(route);
+    });
+
+    await signOutStudent(page);
+    expect(requests).toBeGreaterThan(0);
+
+    // 세션이 남았는지는 새로 열어야 드러난다.
+    await page.goto("/");
+    await expect(page).toHaveURL("/login");
+  });
+}
+
 test("로그인에 실패하면 적은 값이 그대로 남는다", async ({ page }) => {
   await openStudentApp(page);
   await page.route("**/auth/v1/token**", (route) =>
