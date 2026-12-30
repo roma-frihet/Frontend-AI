@@ -139,7 +139,7 @@ export function StudentPanel({
                 ? `${data?.studentName ?? ""} 학생을 반에서 내보낼까요?`
                 : `${data?.studentName ?? ""} 학생의 비밀번호를 초기화할까요?`
             }
-            losses={[]}
+            losses={confirming === "remove" ? ["이 반에서 푼 기록"] : []}
             note={
               confirming === "remove"
                 ? "다시 들어오려면 수업 코드를 새로 받아야 해요."
