@@ -127,8 +127,8 @@ const HOME_SCENES: [string, string, string | RegExp, Record<string, unknown>][] 
   ],
 ];
 
-/** 디자인 원본에서 잰 마이 카드 높이 — 내 정보, 참여한 수업(두 줄) */
-const MY_CARD_HEIGHTS = [247.25, 158];
+/** 마이 카드 높이 — 내 정보, 참여한 수업(두 줄). 내 정보는 디자인 원본(247.25)에 아이디 줄과 학번 고치기 버튼이 더해진 값이다. */
+const MY_CARD_HEIGHTS = [351.5, 158];
 
 /** 디자인 원본에서 잰 상점 카드 높이 — 미리보기, 색상, 장신구 */
 const SHOP_CARD_HEIGHTS = [220.75, 135, 118.5];
@@ -505,37 +505,43 @@ for (const size of [
       await shoot(page, testInfo, "login");
     });
 
-    test("로그인: 카드, 입력 칸, 선택 칸, 초록 버튼", async ({ page }, testInfo) => {
+    test("로그인: 카드, 입력 칸, 초록 버튼", async ({ page }, testInfo) => {
       await open(page, "/login");
       await expectCard(page);
-      for (const id of ["grade", "class", "seat", "password"]) {
+      for (const id of ["login-id", "password"]) {
         await expectField(page.locator(`#${id}`));
       }
-      await expectField(page.getByRole("searchbox", { name: "학교 검색" }));
 
-      await pickSchool(page);
-      await pickNumber(page);
+      await page.getByLabel("아이디").fill("kim_01");
       await page.getByLabel("비밀번호").fill("test1234");
       const submit = page.getByRole("button", { name: "로그인" });
       await expect(submit).toBeEnabled();
       await expectGreenButton(submit, 48, "14px");
       await expect(submit).toHaveCSS("font-size", "15.5px");
       await shoot(page, testInfo, "login-filled");
-
-      await page.locator("#grade").click();
-      await expect(page.getByRole("option", { name: "3학년", exact: true })).toBeVisible();
-      await shoot(page, testInfo, "login-select");
     });
 
     test("가입 1~3단계", async ({ page }, testInfo) => {
       await open(page, "/signup");
       await expectCard(page);
-      await pickSchool(page);
+      await page.locator("#login-id:visible").fill("kim_01");
+      await page.getByLabel("비밀번호", { exact: true }).fill("test1234");
+      await page.getByLabel("비밀번호 확인").fill("test1234");
       const next = page.getByRole("button", { name: "다음" });
+      for (const id of ["login-id", "password", "password-again"]) {
+        await expectField(page.locator(`#${id}:visible`));
+      }
       await expect(next).toBeEnabled();
+      // "다음"을 누른 자리에 마우스가 남아 있으면 hover 색으로 보인다.
+      await page.mouse.move(0, 0);
       await expectGreenButton(next, 44, "12px");
       await expect(next).toHaveCSS("font-size", "14.5px");
       await shoot(page, testInfo, "signup-1");
+
+      await next.click();
+      await pickSchool(page);
+      await expect(next).toBeEnabled();
+      await shoot(page, testInfo, "signup-2");
 
       await next.click();
       await pickNumber(page);
@@ -544,13 +550,6 @@ for (const size of [
         await expectField(page.locator(`#${id}`));
       }
       await expectPlainButton(page.getByRole("button", { name: "이전" }));
-      await shoot(page, testInfo, "signup-2");
-
-      await next.click();
-      await page.getByLabel("비밀번호", { exact: true }).fill("test1234");
-      await page.getByLabel("비밀번호 확인").fill("test1234");
-      await expectField(page.locator("#password"));
-      // "다음"을 누른 자리에 마우스가 남아 있으면 hover 색으로 보인다.
       await page.mouse.move(0, 0);
       await expectGreenButton(page.getByRole("button", { name: "가입하기" }), 44, "12px");
       await shoot(page, testInfo, "signup-3");
@@ -558,6 +557,8 @@ for (const size of [
 
     test("가입 정보", async ({ page }, testInfo) => {
       await open(page, "/signup/profile");
+      await pickSchool(page);
+      await pickNumber(page);
       await page.getByLabel("이름").fill("김하늘");
       await expectCard(page);
       await expectField(page.locator("#name"));

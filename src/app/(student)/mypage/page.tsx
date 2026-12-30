@@ -2,12 +2,13 @@
 
 // 학생 마이페이지 — 내 정보, 참여한 수업, 비밀번호 바꾸기, 로그아웃.
 //
-// 학교·학번·이름은 학생이 고칠 수 없다(학번은 로그인 계정 자체다). 잘못됐으면 선생님께 말하게 한다.
+// 학년·반·번호는 학생이 직접 고친다(해마다 바뀐다). 학교와 이름은 고칠 수 없어 잘못됐으면 선생님께 말하게 한다.
 
 import { useId, useState } from "react";
 
 import { EmptyState, LoadError, LoadingState } from "@/components/states";
 import { useMascot } from "@/components/student/mascot-context";
+import { ProfileNumberForm } from "@/components/student/profile-number-form";
 import { NewPasswordForm } from "@/components/student/new-password-form";
 import { StudentButton } from "@/components/student/student-button";
 import { StudentCard, StudentCardTitle } from "@/components/student/student-card";
@@ -29,6 +30,8 @@ export default function StudentMyPage() {
 
   const [changing, setChanging] = useState(false);
   const [changed, setChanged] = useState(false);
+  const [editingNumber, setEditingNumber] = useState(false);
+  const [numberChanged, setNumberChanged] = useState(false);
   const { signOut, signingOut } = useSignOut("/login");
   const mascot = useMascot();
   const profileTitleId = useId();
@@ -39,6 +42,8 @@ export default function StudentMyPage() {
   useResetOnLeave(() => {
     setChanging(false);
     setChanged(false);
+    setEditingNumber(false);
+    setNumberChanged(false);
   });
 
   if (!ready) return null;
@@ -58,6 +63,7 @@ export default function StudentMyPage() {
         ) : (
           <>
             <dl className="st-text-14 space-y-2.5">
+              <Row label="아이디" value={profile?.loginId} />
               <Row label="학교" value={profile?.schoolName} />
               <Row
                 label="학번"
@@ -69,8 +75,36 @@ export default function StudentMyPage() {
               />
               <Row label="이름" value={profile?.name} />
             </dl>
+            {profile && editingNumber ? (
+              <ProfileNumberForm
+                current={profile}
+                onCancel={() => setEditingNumber(false)}
+                onDone={() => {
+                  setEditingNumber(false);
+                  setNumberChanged(true);
+                }}
+              />
+            ) : profile ? (
+              <div className="mt-3 grid gap-2.5">
+                {numberChanged ? (
+                  <Callout tone="success" role="status" className="st-text-14">
+                    <p>학번을 고쳤어요.</p>
+                  </Callout>
+                ) : null}
+                <StudentButton
+                  tone="plain"
+                  className="w-fit"
+                  onClick={() => {
+                    setNumberChanged(false);
+                    setEditingNumber(true);
+                  }}
+                >
+                  학번 고치기
+                </StudentButton>
+              </div>
+            ) : null}
             <p className="st-text-12 mt-3 border-t border-st-divider pt-2.5 text-st-ink-muted">
-              학교나 학번, 이름이 잘못됐으면 선생님께 말씀해 주세요.
+              학교나 이름이 잘못됐으면 선생님께 말씀해 주세요.
             </p>
           </>
         )}

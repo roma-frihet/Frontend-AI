@@ -14,7 +14,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { ErrorText } from "@/components/states";
 import { Callout } from "@/components/surface";
 import { TextLink } from "@/components/text-action";
-import { MIN_PASSWORD_LENGTH, parseStudentLoginEmail } from "@/lib/student-login";
+import { MIN_PASSWORD_LENGTH, isStudentLoginEmail } from "@/lib/student-login";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { useSession } from "@/lib/use-session";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
@@ -60,7 +60,7 @@ export default function TeacherSignupPage() {
       setError(problem);
       return;
     }
-    if (parseStudentLoginEmail(trimmed)) {
+    if (isStudentLoginEmail(trimmed)) {
       setError("학생 계정으로는 교사 신청을 할 수 없어요.");
       return;
     }

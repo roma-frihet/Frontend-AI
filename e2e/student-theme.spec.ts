@@ -8,8 +8,10 @@ import {
   MULTI_YEAR_MEMBERSHIPS,
   REPORT,
   SCHOOL_STUBS,
+  fillSignupAccount,
   mockApi,
   mockSupabaseAuth,
+  pickSchool,
   signInAsTeacher,
   signInCookie,
   teacherStubs,
@@ -72,7 +74,7 @@ test("기기가 다크여도 학생 화면은 라이트이고 테마 버튼이 �
 
   await expect(page.locator("html")).not.toHaveClass(/dark/);
   await expect(column(page)).toHaveCSS("background-color", "rgb(251, 247, 238)");
-  await expect(page.getByRole("searchbox", { name: "학교 검색" })).toHaveCSS(
+  await expect(page.getByLabel("아이디")).toHaveCSS(
     "background-color",
     "rgb(255, 253, 249)",
   );
@@ -140,8 +142,12 @@ test("학생 선택 목록은 학생 모양이고 교사 선택 목록은 그대
   await signInAsTeacher(page);
 
   // 학생 화면을 거친 뒤에도 교사 선택 목록이 그대로인지 본다.
-  await page.goto("/login");
+  await page.goto("/signup");
   await expect(column(page)).toBeVisible();
+  await fillSignupAccount(page);
+  await page.getByRole("button", { name: "다음" }).click();
+  await pickSchool(page);
+  await page.getByRole("button", { name: "다음" }).click();
 
   const popup = page.locator("[data-slot=select-content]:visible");
   await page.locator("#grade").click();
@@ -270,6 +276,12 @@ test("하단 탭이 없는 화면에서는 배경 언덕이 바닥에 닿는다"
   for (const path of ["/login", "/signup", "/signup/profile", "/password", "/lessons/2/1"]) {
     await page.goto(path);
     await expect(page.locator("main:visible")).toBeVisible();
+    // signInCookie 상태에서도 로그인으로 튕기지 않고 그 화면이 열려야 한다.
+    await expect(page).toHaveURL(path);
+    // 가입 정보 화면은 세션을 읽은 뒤에야 아이디가 보인다. 그 전엔 로그인으로 튕길 수 있다.
+    if (path === "/signup/profile") {
+      await expect(page.getByText("kim_01", { exact: true }).first()).toBeVisible();
+    }
     expect(await groundGaps(page), path).toEqual(GROUND_WITHOUT_NAV);
   }
 

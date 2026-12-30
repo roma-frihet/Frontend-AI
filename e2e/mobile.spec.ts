@@ -105,6 +105,12 @@ for (const [name, path] of [
     await signInCookie(page);
 
     await page.goto(path);
+    // 로그인 화면으로 튕겨 다른 화면을 검사하지 않게 가입 정보 화면이 보이는지 본다.
+    if (path === "/signup/profile") {
+      await expect(page.getByRole("heading", { name: "가입 정보를 알려 주세요" })).toBeVisible();
+      // 세션을 읽은 뒤에만 보인다. 로그인으로 튕기기 전의 껍데기와 구분한다.
+      await expect(page.getByText("kim_01", { exact: true }).first()).toBeVisible();
+    }
     await page.waitForTimeout(1200);
 
     await expectStudentNoOverflow(page, `학생 ${name}`);
