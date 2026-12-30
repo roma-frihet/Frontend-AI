@@ -507,3 +507,17 @@ export const mockBannedSignIn = async (page: Page) => {
     }),
   );
 };
+
+/** 다른 탭의 마이페이지에서 로그아웃한다. 켜 둔 화면은 그 자리에서 로그인으로 밀려난다. */
+export const signOutInOtherTab = async (page: Page) => {
+  const other = await page.context().newPage();
+  await mockSupabaseAuth(other);
+  await mockApi(other, {
+    "/api/v1/student-profiles/me": STUDENT_PROFILE,
+    "/api/v1/classroom-memberships": MEMBERSHIPS,
+  });
+  await other.goto("/mypage");
+  await other.getByRole("button", { name: "로그아웃" }).click();
+  await other.waitForURL("/login");
+  await other.close();
+};

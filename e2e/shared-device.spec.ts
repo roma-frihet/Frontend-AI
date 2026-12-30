@@ -5,7 +5,15 @@
 
 import { expect, test, type Page, type Route } from "@playwright/test";
 
-import { MEMBERSHIPS, REPORT, SCHOOL_STUBS, mockApi, mockSupabaseAuth, pickSchool } from "./fixtures";
+import {
+  MEMBERSHIPS,
+  REPORT,
+  SCHOOL_STUBS,
+  mockApi,
+  mockSupabaseAuth,
+  pickSchool,
+  signOutInOtherTab,
+} from "./fixtures";
 
 const profileOf = (name: string, extra: object = {}) => ({
   profile: {
@@ -861,10 +869,8 @@ for (const [type, answer] of [
     await give(page);
     await expectAnswer(page, true);
 
-    // 새로고침 없이 세션만 끊겨 로그인으로 밀려난다. 화면을 더 거치면 숨은 풀이 화면이 버려져
-    // 문제가 가려지므로, 뒤로 가기로 바로 홈에 간다.
-    await page.context().clearCookies();
-    await page.goBack();
+    // 새로고침 없이 로그인으로 밀려난다. 화면을 더 거치면 숨은 풀이 화면이 버려져 문제가 가려진다.
+    await signOutInOtherTab(page);
     await expect(page).toHaveURL("/login");
 
     stubs[ME] = profileOf("이서준");
