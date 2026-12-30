@@ -103,7 +103,7 @@ test("포인트와 가격은 준비 중이라고만 보이고 장신구는 바�
   await expect(page.locator("main:visible").getByText(/\d+P/)).toHaveCount(0);
   await expect(page.getByText("준비 중", { exact: true })).toHaveCount(2);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: testInfo.outputPath("evidence-1-준비-중.png") });
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-준비-중.png"), animations: "disabled" });
 
   await option(page, "둥근 안경").click();
   await option(page, "새싹 스카프").click();
