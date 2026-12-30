@@ -785,6 +785,7 @@ test("풀다가 나가거나 뒤로 가면 이어서 풀기로 바뀐다", async
   await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
 
   await page.getByRole("button", { name: "이어서 풀기" }).click();
+  await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
   await page.getByRole("button", { name: "나가기" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "나가기" }).click();
   await expect(page).toHaveURL("/classrooms/2");
@@ -794,6 +795,8 @@ test("풀다가 나가거나 뒤로 가면 이어서 풀기로 바뀐다", async
 test("나갈지 묻는 창을 띄운 채 뒤로 갔다가 돌아오면 창이 닫혀 있다", async ({ page }) => {
   await openLessonApp(page);
   await page.getByRole("button", { name: "시작" }).click();
+  // 문제가 뜨기 전의 나가기는 묻지 않고 바로 나간다.
+  await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
   await page.getByRole("button", { name: "나가기" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();

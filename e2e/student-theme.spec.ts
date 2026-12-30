@@ -200,6 +200,8 @@ test("넓은 화면에서도 수업 목록과 반 화면의 카드가 겹치거�
 test("키보드로 옮기면 지금 어느 버튼에 있는지 테두리로 보인다", async ({ page }, testInfo) => {
   await openAsStudent(page, "/");
   const join = page.getByRole("button", { name: "참여하기" });
+  // 카드가 나오기 전에 Tab을 누르면 다른 곳으로 간다.
+  await expect(join).toBeVisible();
   // 반이 있으면 홈 맨 위 카드의 참여하기가 머리글 바로 다음 초점이다.
   await page.getByRole("link", { name: /마이페이지/ }).focus();
   await page.keyboard.press("Tab");
