@@ -7,7 +7,6 @@
 import { useId, useState } from "react";
 
 import { EmptyState, LoadError, LoadingState } from "@/components/states";
-import { useMascot } from "@/components/student/mascot-context";
 import { ProfileNumberForm } from "@/components/student/profile-number-form";
 import { NewPasswordForm } from "@/components/student/new-password-form";
 import { StudentButton } from "@/components/student/student-button";
@@ -17,6 +16,7 @@ import { useStudentReady } from "@/components/student/use-student-ready";
 import { Callout } from "@/components/surface";
 import { useSignOut } from "@/components/teacher/use-sign-out";
 import { useFindMyClassrooms, useFindMyStudentProfile } from "@/api/generated";
+import { clearPendingJoin } from "@/lib/pending-join";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 import { cn } from "cn";
 
@@ -33,7 +33,6 @@ export default function StudentMyPage() {
   const [editingNumber, setEditingNumber] = useState(false);
   const [numberChanged, setNumberChanged] = useState(false);
   const { signOut, signingOut } = useSignOut("/login");
-  const mascot = useMascot();
   const profileTitleId = useId();
   const classroomsTitleId = useId();
   const passwordTitleId = useId();
@@ -192,8 +191,8 @@ export default function StudentMyPage() {
           className="block w-full"
           disabled={signingOut}
           onClick={() => {
-            // 학교 태블릿을 여러 학생이 쓴다. 다음 학생에게 꾸민 모습을 남기지 않는다.
-            mascot.reset();
+            // 학교 태블릿을 여러 학생이 쓴다. 다음 학생에게 QR로 읽은 코드를 남기지 않는다.
+            clearPendingJoin();
             void signOut();
           }}
         >

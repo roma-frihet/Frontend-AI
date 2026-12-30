@@ -10,14 +10,13 @@
 // 학생 화면 미리보기는 대화상자라 닫아도 이 화면이 그대로다.
 
 import { useState } from "react";
-import Link from "next/link";
-import { MonitorPlay } from "lucide-react";
 
 import { BackLink } from "@/components/back-link";
 import { AppButton } from "@/components/app-button";
 import { ClassCompare } from "@/components/teacher/classroom/class-compare";
-import { FinishDialog } from "@/components/teacher/classroom/finish-dialog";
+import { FinishDialog, FinishRow } from "@/components/teacher/classroom/finish-dialog";
 import { LessonStudents } from "@/components/teacher/classroom/lesson-students";
+import { LiveLink } from "@/components/teacher/classroom/live-link";
 import { statusIn } from "@/components/teacher/classroom/lessons-tab";
 import { QuestionResults } from "@/components/teacher/classroom/question-results";
 import type { LessonView } from "@/components/teacher/classroom/use-classroom-query";
@@ -30,7 +29,7 @@ import {
 } from "@/components/teacher/lesson-status";
 import { StudentPreview } from "@/components/teacher/student-preview";
 import { useRun } from "@/components/teacher/use-run";
-import { ErrorText, LoadingState } from "@/components/states";
+import { ErrorText, LoadError, LoadingState } from "@/components/states";
 import { Chip, Panel } from "@/components/surface";
 import { TextLink, ToggleChip } from "@/components/text-action";
 import { LessonName } from "@/components/lesson-name";
@@ -133,24 +132,8 @@ export function LessonDetail({
                 {status === "CLOSED" ? "다시 열기" : "이 반에 열기"}
               </AppButton>
             )}
-            {status === "OPEN" || status === "CLOSED" ? (
-              <AppButton
-                variant="outline"
-                className="text-destructive hover:bg-destructive-soft"
-                disabled={busy}
-                onClick={() => setFinishing(true)}
-              >
-                마감
-              </AppButton>
-            ) : null}
             {status === "OPEN" ? (
-              <Link
-                href={`/teacher/classrooms/${classroomId}/live?lesson=${number}`}
-                className="inline-flex h-11 items-center gap-2 rounded-md bg-primary px-5 font-bold text-primary-foreground transition-colors hover:bg-primary-deep"
-              >
-                <MonitorPlay className="size-4" aria-hidden />
-                수업 화면 띄우기
-              </Link>
+              <LiveLink classroomId={classroomId} lessonNumber={number} />
             ) : null}
             {hasQuestion ? (
               <AppButton variant="outline" onClick={() => setPreviewing(true)}>
@@ -165,11 +148,18 @@ export function LessonDetail({
             </TextLink>
           </div>
         </div>
+        {status === "OPEN" || status === "CLOSED" ? (
+          <FinishRow busy={busy} onFinish={() => setFinishing(true)} />
+        ) : null}
         <ErrorText error={error} />
       </Panel>
 
       {!opened ? (
         <NotOpened courseId={courseId} lessonNumber={number} />
+      ) : stats.isLoadingError ? (
+        <Panel>
+          <LoadError error={stats.error} onRetry={() => void stats.refetch()} />
+        </Panel>
       ) : stats.isPending ? (
         <LoadingState />
       ) : (
@@ -277,7 +267,9 @@ function NotOpened({ courseId, lessonNumber }: { courseId: number; lessonNumber:
       <p className="text-muted-foreground">
         아직 열지 않은 차시예요. 열면 제출 현황과 정답률을 여기에서 볼 수 있어요.
       </p>
-      {questions.isPending ? (
+      {questions.isLoadingError ? (
+        <LoadError error={questions.error} onRetry={() => void questions.refetch()} />
+      ) : questions.isPending ? (
         <LoadingState />
       ) : list.length === 0 ? (
         <p>

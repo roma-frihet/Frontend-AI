@@ -62,6 +62,15 @@ DESIGN.md               # 디자인 판단 기준
 - 화면을 변경했다면 Playwright MCP로 직접 띄워서(`npm run dev`) 확인한다.
 - 주요 동작을 추가했다면 `e2e/`에 테스트를 추가하고 `npm run e2e`로 확인한다.
 
+## e2e 규칙
+
+e2e는 **사용자가 무엇을 해서 어떤 결과를 얻는지**를 확인한다. 디자인을 바꿔도 깨지지 않아야 한다.
+
+- 넣는다: 로그인·풀이·제출·차시 열기 같은 시나리오, 실패했을 때의 안내와 다시 시도, 다음 사람에게 앞 사람의 정보가 보이지 않음, 공개 전 점수와 정답이 드러나지 않음, 실제로 났던 버그의 재발 확인.
+- 넣지 않는다: 카드 높이, 여백, 색, 글꼴, 애니메이션처럼 모양만 확인하는 테스트. 모양은 PR의 스크린샷으로 본다.
+- 모양은 사용자가 일을 못 하게 될 때만 시나리오 안에서 확인한다. (제출 버튼이 가려짐, 좁은 화면에서 잘림, 글자가 겹쳐 읽을 수 없음) 이때도 정한 숫자나 색과 견주지 않고 "겹치지 않는다", "화면 안에 있다"로 적는다.
+- 새 테스트를 만들기 전에 같은 화면의 테스트를 찾아, 이어서 확인할 수 있으면 거기에 더한다.
+
 ## 작업 흐름
 
 - 작업 흐름은 Superpowers 플러그인을 쓴다. 코드를 바꾸는 요청은 `.claude/skills/feature-workflow`를 따라 `explorer` → `planner` → 이슈 → `implementer` → `reviewer` → 화면 증거 → PR 순서로 진행한다.
@@ -86,7 +95,8 @@ DESIGN.md               # 디자인 판단 기준
 | `npm run typecheck` | 타입 체크 |
 | `npm run lint` | ESLint |
 | `npm run check` | typecheck → lint → build |
-| `npm run e2e` | Playwright 테스트 |
+| `npm run e2e` | Playwright 테스트 (로컬은 개발 서버, CI는 배포용 빌드) |
+| `npm run e2e:build` | CI처럼 배포용 빌드를 만들어 Playwright 테스트 |
 | `npm run api:sync` | 백엔드에서 openapi.json 받기 |
 | `npm run api:gen` | orval로 타입/훅 생성 |
 | `npm run api:update` | api:sync → api:gen → typecheck |

@@ -11,12 +11,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import type { AuthError } from "@supabase/supabase-js";
 
 import { AppField, AppInput } from "@/components/app-field";
 import { SchoolPicker, type PickedSchool } from "@/components/auth/school-picker";
 import { Stepper } from "@/components/auth/stepper";
-import { useMascot } from "@/components/student/mascot-context";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
 import { TextLink } from "@/components/text-action";
@@ -27,7 +26,9 @@ import {
 } from "@/components/auth/student-number-fields";
 import { createStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
+import { afterStudentSignIn } from "@/lib/pending-join";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { authErrorReason } from "@/lib/supabase/sign-in-error";
 import {
   MIN_PASSWORD_LENGTH,
   gradeMaxFor,
@@ -36,6 +37,7 @@ import {
   normalizeLoginId,
 } from "@/lib/student-login";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
+import { useOnAccountChange } from "@/lib/use-session";
 
 const STEPS = ["아이디와 비밀번호", "학교", "학번과 이름"] as const;
 
@@ -43,16 +45,17 @@ const LOGIN_ID_TAKEN = "이미 사용 중인 아이디예요. 다른 아이디�
 
 // Supabase가 가입을 거절하는 이유는 여러 가지인데, 전부 "이미 사용 중인 아이디"로 뭉치면
 // 학생도 선생님도 엉뚱한 곳을 고치게 된다. 실제로 설정 때문에 막힌 적이 있다.
-const signUpMessage = (code?: string): string => {
-  switch (code) {
-    case "user_already_exists":
-    case "email_exists":
+const signUpMessage = (error: AuthError): string => {
+  if (error.code === "weak_password") {
+    return `비밀번호가 너무 짧아요. ${MIN_PASSWORD_LENGTH}자 이상으로 다시 만들어 주세요.`;
+  }
+  switch (authErrorReason(error)) {
+    case "taken":
       return LOGIN_ID_TAKEN;
-    case "weak_password":
-      return `비밀번호가 너무 짧아요. ${MIN_PASSWORD_LENGTH}자 이상으로 다시 만들어 주세요.`;
-    case "over_email_send_rate_limit":
-    case "over_request_rate_limit":
-      return "지금은 가입이 밀려 있어요. 잠시 뒤에 다시 눌러 주세요.";
+    case "connection":
+      return "인터넷 연결을 확인하고 다시 시도해 주세요.";
+    case "unavailable":
+      return "지금은 가입할 수 없어요. 잠시 뒤 다시 시도해 주세요.";
     default:
       // 아이디·비밀번호를 고쳐도 풀리지 않는 종류다. 학생이 혼자 해결할 수 없으니 그렇게 말한다.
       return "지금은 가입할 수 없어요. 선생님께 말씀해 주세요.";
@@ -63,8 +66,6 @@ const EMPTY_PROFILE: StudentNumberValue = { grade: "", classNumber: "", seatNumb
 
 export default function StudentSignupPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { reset: resetMascot } = useMascot();
 
   const [step, setStep] = useState(1);
   const [loginId, setLoginId] = useState("");
@@ -88,6 +89,11 @@ export default function StudentSignupPage() {
     setAccountCreated(false);
   });
 
+  // 가입 정보를 저장하기 전에 로그인이 끝나거나 다른 사람으로 바뀌면, 적은 값을 그 계정에 저장하지 않게 떠난다.
+  useOnAccountChange((signedIn) => {
+    if (accountCreated) router.replace(signedIn ? "/" : "/login");
+  });
+
   const canGoNext =
     step === 1
       ? isValidLoginId(normalizeLoginId(loginId)) &&
@@ -109,20 +115,15 @@ export default function StudentSignupPage() {
       // 원인 코드는 화면에 쓰지 않지만, 남겨 두지 않으면 설정 문제를 추적할 길이 없다.
       console.error("signUp 실패", signUpError.code, signUpError.message);
       if (!shown.current) return;
-      setError(signUpMessage(signUpError.code));
+      setError(signUpMessage(signUpError));
       // 아이디가 겹치면 아이디를 고쳐야 하니 1단계로 돌려보낸다.
-      if (signUpError.code === "user_already_exists" || signUpError.code === "email_exists") {
+      if (authErrorReason(signUpError) === "taken") {
         setStep(1);
       }
       return;
     }
 
-    if (!accountCreated) {
-      // 가입하면 바로 로그인된다. 앞 학생의 자료와 꾸민 모습을 남기지 않는다.
-      queryClient.clear();
-      resetMascot();
-      setAccountCreated(true);
-    }
+    setAccountCreated(true);
 
     // 계정이 생겼으니 토큰이 붙는다. 이제 서버에 가입 정보를 저장한다.
     // 여기서 실패하면 계정만 남는다. 다시 누르면 저장만 다시 보내고, 화면을 떠나면 로그인 뒤
@@ -145,7 +146,7 @@ export default function StudentSignupPage() {
       return;
     }
 
-    router.replace("/");
+    router.replace(afterStudentSignIn());
   };
 
   const onSubmit = async (event: React.FormEvent) => {

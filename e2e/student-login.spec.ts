@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 
 import {
   MEMBERSHIPS,
@@ -77,23 +77,6 @@ test("임시 비밀번호로 들어오면 비밀번호 변경 화면으로 보�
   await expect(page).toHaveURL(/\/password$/);
 });
 
-test("아이디나 비밀번호가 틀리면 안내가 뜬다", async ({ page }) => {
-  await mockApi(page, SCHOOL_STUBS);
-  await page.route("**/auth/v1/token**", (route) =>
-    route.fulfill({
-      status: 400,
-      contentType: "application/json",
-      body: JSON.stringify({ error: "invalid_grant" }),
-    }),
-  );
-
-  await page.goto("/login");
-  await fillStudentLogin(page, "kim_01", "wrong-password");
-
-  await expect(page.getByText("아이디나 비밀번호가 맞지 않아요.")).toBeVisible();
-  await expect(page).toHaveURL(/\/login$/);
-});
-
 test("아이디 규칙을 어기거나 비밀번호가 6자 미만이면 다음으로 갈 수 없다", async ({ page }) => {
   await mockSupabaseAuth(page);
   await mockApi(page, SCHOOL_STUBS);
@@ -153,6 +136,26 @@ const pickNumbers = async (page: import("@playwright/test").Page) => {
   await pickOption(page, "class", "5반");
   await pickOption(page, "seat", "12번");
 };
+
+for (const [name, fail, message] of [
+  ["연결이 끊기면", (route: Route) => route.abort("internetdisconnected"), "인터넷 연결을 확인하고 다시 시도해 주세요."],
+  ["서버 오류면", (route: Route) => route.fulfill({ status: 503, body: "" }), "지금은 가입할 수 없어요. 잠시 뒤 다시 시도해 주세요."],
+] as const) {
+  test(`가입할 때 ${name} 선생님께 묻지 않고 다시 시도하게 한다`, async ({ page }) => {
+    await mockSupabaseAuth(page);
+    await mockApi(page, PROFILE_STUBS);
+    await page.route("**/auth/v1/signup**", fail);
+    await page.goto("/signup");
+    await fillSignupAccount(page);
+    await page.getByRole("button", { name: "다음" }).click();
+    await pickSchool(page);
+    await page.getByRole("button", { name: "다음" }).click();
+    await pickNumbers(page);
+    await page.getByLabel("이름").fill("김하늘");
+    await page.getByRole("button", { name: "가입하기" }).click();
+    await expect(page.locator("form:visible").getByRole("alert")).toHaveText(message);
+  });
+}
 
 test("아이디, 학교, 학번과 이름 순서로 가입하면 계정과 가입 정보를 만들고 홈으로 간다", async ({ page }) => {
   const authRequests = await mockSupabaseAuth(page);

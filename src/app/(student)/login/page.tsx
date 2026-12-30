@@ -8,23 +8,21 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 
 import { AppField, AppInput } from "@/components/app-field";
-import { useMascot } from "@/components/student/mascot-context";
 import { StudentAuthShell } from "@/components/student/student-auth-shell";
 import { StudentButton } from "@/components/student/student-button";
 import { TextLink } from "@/components/text-action";
 import { findMyStudentProfile } from "@/api/generated";
 import { ApiError } from "@/lib/api-fetcher";
+import { afterStudentSignIn } from "@/lib/pending-join";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { loginIdToEmail } from "@/lib/student-login";
+import { signInErrorMessage } from "@/lib/supabase/sign-in-error";
 import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 
 export default function StudentLoginPage() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { reset: resetMascot } = useMascot();
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -58,17 +56,13 @@ export default function StudentLoginPage() {
         // 관리자가 정지한 계정은 Supabase가 user_banned로 막는다. 정지 사유는 보여 주지 않는다.
         // 그 밖에는 계정 없음과 비밀번호 틀림을 구분해 주지 않는다. 학생에게도 그렇게 보여 준다.
         setError(
-          signInError.code === "user_banned"
-            ? "이용이 정지된 계정이에요. 선생님께 문의해 주세요."
-            : "아이디나 비밀번호가 맞지 않아요.",
+          signInErrorMessage(signInError, {
+            banned: "이용이 정지된 계정이에요. 선생님께 문의해 주세요.",
+            invalid: "아이디나 비밀번호가 맞지 않아요.",
+          }),
         );
         return;
       }
-
-      // 세션이 끊겨 로그아웃 없이 온 경우에도 앞 학생의 자료와 꾸민 모습을 남기지 않는다.
-      // 새 학생의 자료를 받기 전에 비운다.
-      queryClient.clear();
-      resetMascot();
 
       // 가입이 2단계라, 계정만 있고 가입 정보가 없는 상태가 있을 수 있다.
       const { data: profile } = await findMyStudentProfile();
@@ -82,7 +76,7 @@ export default function StudentLoginPage() {
         return;
       }
 
-      router.replace("/");
+      router.replace(afterStudentSignIn());
     } catch (caught) {
       if (!shown.current) return;
       setError(

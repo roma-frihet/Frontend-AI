@@ -2,16 +2,16 @@
 
 // 상점 — 마스코트의 색과 장신구를 바로 입혀 본다. 포인트는 쓰지 않고 저장도 하지 않는다.
 
-import { useId } from "react";
+import { useId, useRef } from "react";
 
 import { Mascot } from "@/components/student/mascot";
+import { hopMascot } from "@/components/student/mascot-hop";
 import {
   useMascot,
   type MascotAccessory,
   type MascotColor,
 } from "@/components/student/mascot-context";
 import { StudentCard, StudentCardTitle } from "@/components/student/student-card";
-import { STUDENT_POINTS } from "@/components/student/student-points";
 import { StudentScreen } from "@/components/student/student-screen";
 import { useStudentToast } from "@/components/student/student-toast";
 import { useStudentReady } from "@/components/student/use-student-ready";
@@ -24,15 +24,16 @@ const COLORS: { id: MascotColor; label: string; swatch: string }[] = [
   { id: "sky", label: "하늘", swatch: "bg-st-body-sky" },
 ];
 
-const ACCESSORIES: { id: MascotAccessory; label: string; icon: string; price: number }[] = [
-  { id: "glasses", label: "둥근 안경", icon: "👓", price: 50 },
-  { id: "ribbon", label: "새싹 스카프", icon: "🎀", price: 40 },
+const ACCESSORIES: { id: MascotAccessory; label: string; icon: string }[] = [
+  { id: "glasses", label: "둥근 안경", icon: "👓" },
+  { id: "ribbon", label: "새싹 스카프", icon: "🎀" },
 ];
 
 export default function ShopPage() {
   const ready = useStudentReady();
   const showToast = useStudentToast();
   const mascot = useMascot();
+  const mascotRef = useRef<SVGSVGElement>(null);
   const colorTitleId = useId();
   const accessoryTitleId = useId();
 
@@ -47,11 +48,11 @@ export default function ShopPage() {
             <span className="st-text-12" aria-hidden>
               🌱
             </span>
-            <span className="st-text-12-5 font-extrabold text-st-point">{STUDENT_POINTS}P</span>
+            <span className="st-text-12-5 font-extrabold text-st-point">포인트 준비 중</span>
           </div>
         </div>
         <div className="my-1 flex h-32 w-36 items-center justify-center">
-          <Mascot className="size-32" />
+          <Mascot ref={mascotRef} hopOnTap className="size-32" />
         </div>
         <p className="st-text-12 text-st-ink-muted">색상이나 장신구를 눌러 바로 착용해 보세요!</p>
       </StudentCard>
@@ -68,6 +69,7 @@ export default function ShopPage() {
               className="flex-col gap-1 p-2"
               onClick={() => {
                 mascot.setColor(color.id);
+                hopMascot(mascotRef.current, color.id);
                 showToast("캐릭터 색상을 적용했어요!");
               }}
             >
@@ -90,22 +92,23 @@ export default function ShopPage() {
             <OptionButton
               key={item.id}
               selected={mascot[item.id]}
-              className="justify-between p-3"
+              className="justify-between gap-1 px-2 py-3"
               onClick={() => {
                 showToast(
                   mascot[item.id] ? "장신구를 벗었어요." : "장신구를 미리 착용해 봤어요!",
                 );
                 mascot.toggle(item.id);
+                hopMascot(mascotRef.current);
               }}
             >
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-1.5">
                 <span className="text-xl" aria-hidden>
                   {item.icon}
                 </span>
-                <span className="st-text-13 font-bold">{item.label}</span>
+                <span className="st-text-13 font-bold break-keep">{item.label}</span>
               </span>
-              <span className="st-text-11 rounded-full bg-st-butter px-2 py-0.5 font-extrabold text-st-point">
-                {item.price}P
+              <span className="st-text-11 shrink-0 whitespace-nowrap rounded-full bg-st-butter px-1.5 py-0.5 font-extrabold text-st-point">
+                준비 중
               </span>
             </OptionButton>
           ))}

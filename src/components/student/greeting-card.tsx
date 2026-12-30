@@ -1,10 +1,9 @@
 "use client";
 
-// 홈 맨 위의 인사말. 상점에서 꾸민 마스코트가 손을 흔든다.
+// 홈 맨 위의 인사말. 상점에서 꾸민 마스코트가 손을 흔들고, 누르면 폴짝 뛴다.
 
 import { Mascot } from "@/components/student/mascot";
 import { StudentCard } from "@/components/student/student-card";
-import { STUDENT_POINTS } from "@/components/student/student-points";
 import { useFindMyStudentProfile } from "@/api/generated";
 
 export function GreetingCard() {
@@ -29,12 +28,12 @@ export function GreetingCard() {
           반가워요, {name ? `${name} ` : ""}학생!
         </h1>
         <div className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-st-butter-line bg-st-butter px-2.5 py-1">
-          <span className="st-text-13 font-extrabold text-st-point">{STUDENT_POINTS}P</span>
+          <span className="st-text-13 font-extrabold text-st-point">포인트 준비 중</span>
         </div>
       </div>
 
       <div className="relative -mr-1 -mb-2 flex h-16 w-18 shrink-0 items-end justify-center">
-        <Mascot wave className="size-full" />
+        <Mascot wave hopOnTap className="size-full" />
       </div>
     </StudentCard>
   );

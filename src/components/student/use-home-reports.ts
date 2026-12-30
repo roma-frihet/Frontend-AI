@@ -32,7 +32,9 @@ export function useHomeReports(
 
   const results = useQueries({
     queries: targets.map((item) =>
-      getFindMyReportQueryOptions(item.classroomId!, { query: { enabled: ready } }),
+      getFindMyReportQueryOptions(item.classroomId!, {
+        query: { enabled: ready, refetchOnWindowFocus: "always" },
+      }),
     ),
   });
   const reports = targets.map((membership, index) => {
@@ -44,7 +46,7 @@ export function useHomeReports(
       data != null &&
       result.dataUpdatedAt < membershipsUpdatedAt &&
       (membership.openLessonNumber ?? null) !== (data.openLesson?.lessonNumber ?? null);
-    // 이 목록을 받은 뒤 이미 한 번 실패했으면 저절로 다시 읽지 않는다. 되풀이하지 않고 학생이 고르게 한다.
+    // 이 목록을 받은 뒤 이미 한 번 실패했으면 다음 목록을 받을 때까지 저절로 다시 읽지 않는다.
     const refetchFailed = outdated && result.errorUpdatedAt >= membershipsUpdatedAt;
     return { membership, result, data: outdated ? undefined : data, outdated, refetchFailed };
   });
@@ -63,7 +65,8 @@ export function useHomeReports(
 
   const problemOf = (items: typeof reports): ReportsProblem => {
     const failed = items.filter(
-      ({ result, refetchFailed }) => result.isLoadingError || (refetchFailed && !result.isFetching),
+      // 목록을 받을 때마다 다시 읽는 동안에도 안내가 깜빡이지 않게 성공할 때까지 오류로 둔다.
+      ({ result, outdated }) => result.isLoadingError || (outdated && result.isRefetchError),
     );
     if (failed.length > 0) {
       return {

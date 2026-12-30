@@ -1,3 +1,5 @@
+"use client";
+
 // "최근 정답 확인" 카드 — 최근 차시의 내 점수와 반 평균.
 //
 // 수업이 끝나기 전에는 점수와 반 평균을 숨긴다. 그때는 %와 막대도 채우지 않는다.
@@ -11,6 +13,7 @@ import {
   isScoreHidden,
 } from "@/components/student/score-label";
 import { StudentCard, StudentCardTitle } from "@/components/student/student-card";
+import { useCountUp } from "@/components/student/use-count-up";
 import type {
   StudentReportResponseOpenLesson,
   StudentReportResponseScore,
@@ -59,6 +62,10 @@ export function ScoreSummary({
   const percent =
     opened != null && questionCount ? Math.round((opened / questionCount) * 100) : null;
 
+  // 공개된 점수는 화면에 들어올 때 0부터 차오른다. 오르는 동안의 숫자는 눈으로만 보인다.
+  const { ref, progress } = useCountUp<HTMLDivElement>(percent != null);
+  const rising = percent != null && progress < 1;
+
   const mine = pending
     ? "풀 차례"
     : hidden
@@ -77,18 +84,33 @@ export function ScoreSummary({
   return (
     <>
       <div className="st-text-14 mt-2 flex items-center justify-between font-bold">
-        <span className="text-st-ink">{`최근 차시 정답: ${mine}`}</span>
-        {percent != null ? (
-          <span className="font-extrabold text-st-sprout">{`${percent}%`}</span>
-        ) : null}
+        {rising ? (
+          <>
+            <span className="sr-only">{`최근 차시 정답: ${mine} ${percent}%`}</span>
+            <span aria-hidden className="text-st-ink tabular-nums">
+              {`최근 차시 정답: ${Math.round((opened ?? 0) * progress)} / ${questionCount}문제`}
+            </span>
+            <span aria-hidden className="font-extrabold text-st-sprout tabular-nums">
+              {`${Math.round(percent * progress)}%`}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="text-st-ink tabular-nums">{`최근 차시 정답: ${mine}`}</span>
+            {percent != null ? (
+              <span className="font-extrabold text-st-sprout tabular-nums">{`${percent}%`}</span>
+            ) : null}
+          </>
+        )}
       </div>
       <div
+        ref={ref}
         data-testid="recent-score-bar"
         className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-st-track"
       >
         <div
-          className="h-full rounded-full bg-st-sprout transition-all duration-700"
-          style={{ width: `${percent ?? 0}%` }}
+          className="h-full rounded-full bg-st-sprout"
+          style={{ width: `${(percent ?? 0) * progress}%` }}
         />
       </div>
       <p className="st-text-14 mt-2.5 font-bold text-st-ink">{`반 평균: ${average}`}</p>

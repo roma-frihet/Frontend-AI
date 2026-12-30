@@ -8,7 +8,7 @@
 // 어느 탭을 보고 있는지는 주소(`?tab=`)에 둔다. 새로고침해도 같은 탭이 열린다.
 // 내 반이 아니거나 없는 반이면 서버가 오류를 돌려주므로 그것을 "반을 찾을 수 없어요"로 보여 준다.
 
-import { use, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { LessonRecordsCard } from "@/components/student/lesson-records-card";
@@ -96,14 +96,29 @@ export function ClassroomView({ classroomId }: { classroomId: number | null }) {
 
   // id는 음수·0일 수도 있어 양수로 거르지 않는다. 숫자로 읽히지 않을 때만 요청하지 않는다.
   const report = useFindMyReport(classroomId ?? 0, {
-    query: { enabled: classroomId != null, retry: false },
+    query: { enabled: classroomId != null, retry: false, refetchOnWindowFocus: "always" },
   });
   const lessons = useFindMyLessons(classroomId ?? 0, {
-    query: { enabled: classroomId != null },
+    query: { enabled: classroomId != null, refetchOnWindowFocus: "always" },
   });
   const data = report.data?.data;
   const lessonList = lessons.data?.data;
   const openLesson = data?.openLesson;
+
+  // 저절로 다시 받는 것은 반 목록뿐이다(StudentScreen). 그사이 차시가 열리거나 닫혔으면 이 반의 내용도 받는다.
+  const listedAt = classrooms.dataUpdatedAt;
+  const lessonChanged =
+    data != null &&
+    membership != null &&
+    report.dataUpdatedAt < listedAt &&
+    (membership.openLessonNumber ?? null) !== (openLesson?.lessonNumber ?? null);
+  const { refetch: refetchReport } = report;
+  const { refetch: refetchLessons } = lessons;
+  useEffect(() => {
+    if (!lessonChanged) return;
+    void refetchReport({ cancelRefetch: false });
+    void refetchLessons({ cancelRefetch: false });
+  }, [lessonChanged, listedAt, refetchReport, refetchLessons]);
 
   if (classroomId == null || (report.isError && isMissingClassroom(report.error))) {
     return (

@@ -64,7 +64,7 @@ export function AnswerTable({
   const { run, busy, error } = useRun();
 
   if (query.isPending) return <LoadingState />;
-  if (query.isError) return <ErrorText error={errorMessage(query.error)} />;
+  if (query.isLoadingError) return <ErrorText error={errorMessage(query.error)} />;
 
   const started = answers.some((answer) => answer.result !== "NOT_STARTED");
 

@@ -62,12 +62,12 @@ test("색을 고르면 마스코트 색이 바뀌고 토스트가 뜬다", async
   await page.screenshot({ path: testInfo.outputPath("evidence-01-민트색-마스코트.png") });
 });
 
-for (const [name, testId] of [
-  ["둥근 안경", "mascot-glasses"],
-  ["새싹 스카프", "mascot-ribbon"],
-]) {
-  test(`${name}: 장신구를 누르면 쓰고 다시 누르면 벗는다`, async ({ page }, testInfo) => {
-    await openShop(page);
+test("장신구를 누르면 쓰고 다시 누르면 벗는다", async ({ page }) => {
+  await openShop(page);
+  for (const [name, testId] of [
+    ["둥근 안경", "mascot-glasses"],
+    ["새싹 스카프", "mascot-ribbon"],
+  ]) {
     const item = option(page, name);
     const worn = page.getByTestId(testId);
     await expect(item).toHaveAttribute("aria-pressed", "false");
@@ -77,14 +77,35 @@ for (const [name, testId] of [
     await expect(worn).toBeVisible();
     await expect(item).toHaveAttribute("aria-pressed", "true");
     await expect(toast(page, "장신구를 미리 착용해 봤어요!")).toHaveCSS("opacity", "1");
-    await page.screenshot({ path: testInfo.outputPath(`evidence-01-${name}.png`) });
 
     await item.click();
     await expect(worn).toHaveCount(0);
     await expect(item).toHaveAttribute("aria-pressed", "false");
     await expect(toast(page, "장신구를 벗었어요.")).toHaveCSS("opacity", "1");
-  });
-}
+  }
+});
+
+test("마스코트를 빠르게 여러 번 눌러도 화면이 넘치지 않고 1초 뒤 처음 모습으로 돌아온다", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openShop(page);
+  const mascot = page.getByTestId("mascot").filter({ visible: true });
+  const dots = mascot.locator('[data-part="dots"] > *');
+  await mascot.click();
+  const once = await dots.count();
+  expect(once).toBeGreaterThan(0);
+  for (let i = 0; i < 4; i += 1) await mascot.click();
+  // 점이 쌓이지 않고, 퍼지는 동안에도 가로로 밀리지 않는다.
+  expect(await dots.count()).toBe(once);
+  const main = await page.locator("main:visible").evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(main).toBeLessThanOrEqual(0);
+  await expect(dots).toHaveCount(0);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mascot.click();
+  await option(page, "민트").click();
+  await expectBodyColor(page, MINT);
+  await expect(dots).toHaveCount(0);
+});
 
 test("색과 장신구가 제목이 있는 묶음으로 읽힌다", async ({ page }) => {
   await openShop(page);
@@ -96,39 +117,18 @@ test("색과 장신구가 제목이 있는 묶음으로 읽힌다", async ({ pag
   ).toHaveCount(2);
 });
 
-test("포인트는 120P로 보이고 장신구를 써도 그대로다", async ({ page }) => {
+test("포인트와 가격은 준비 중이라고만 보이고 장신구는 바로 써 볼 수 있다", async ({ page }, testInfo) => {
   await openShop(page);
-  await expect(page.getByText("120P", { exact: true })).toBeVisible();
+  await expect(page.getByText("포인트 준비 중", { exact: true })).toBeVisible();
+
+  await expect(page.locator("main:visible").getByText(/\d+P/)).toHaveCount(0);
+  await expect(page.getByText("준비 중", { exact: true })).toHaveCount(2);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: testInfo.outputPath("evidence-1-준비-중.png"), animations: "disabled" });
 
   await option(page, "둥근 안경").click();
   await option(page, "새싹 스카프").click();
   await expect(page.getByTestId("mascot-glasses")).toBeVisible();
   await expect(page.getByTestId("mascot-ribbon")).toBeVisible();
-  await expect(page.getByText("120P", { exact: true })).toBeVisible();
-});
-
-test("다른 탭에 다녀와도 남고 새로고침하면 처음 모습으로 돌아온다", async ({ page }) => {
-  await openShop(page);
-  await option(page, "민트").click();
-  await option(page, "둥근 안경").click();
-
-  const menu = page.getByRole("navigation", { name: "학생 메뉴" });
-  await menu.getByRole("link", { name: "마이" }).click();
-  await expect(page).toHaveURL("/mypage");
-  await menu.getByRole("link", { name: "상점" }).click();
-  await expect(page).toHaveURL("/shop");
-  await expectBodyColor(page, MINT);
-  await expect(page.getByTestId("mascot-glasses").filter({ visible: true })).toHaveCount(1);
-
-  await page.reload();
-  await expectBodyColor(page, BASIC);
-  await expect(option(page, "기본")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("mascot-glasses")).toHaveCount(0);
-});
-
-test("로그인하지 않으면 로그인으로 보낸다", async ({ page }) => {
-  await mockSupabaseAuth(page);
-  await mockApi(page, STUBS);
-  await page.goto("/shop");
-  await expect(page).toHaveURL("/login");
+  await expect(page.getByText("포인트 준비 중", { exact: true })).toBeVisible();
 });

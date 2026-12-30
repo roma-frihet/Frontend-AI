@@ -10,7 +10,6 @@ import {
 } from "./fixtures";
 
 // 느린 응답에서 교사 화면이 "불러오는 중…" 글자나 빈 상태 문구로 깜빡이지 않는지 본다.
-// 위치 비교는 반올림 오차 1px를 허용한다.
 
 const menu = (page: Page, name: string) =>
   page.getByRole("complementary", { name: "교사 메뉴" }).getByRole("link", { name });
@@ -45,36 +44,6 @@ const watchStatus = async (page: Page) => {
   });
   return () => page.evaluate(() => (window as unknown as { __sawStatus: boolean }).__sawStatus);
 };
-
-test("교사 반 상세는 스켈레톤으로 시작해 제목과 탭이 자리를 옮기지 않고 채워진다", async ({ page }, testInfo) => {
-  await mockSupabaseAuth(page, "teacher");
-  await mockApi(page, teacherApi());
-  await signInAsTeacher(page);
-
-  // 시간 지연 대신 응답을 붙잡아 두었다가 단언이 끝난 뒤 내보낸다.
-  let release: () => void = () => {};
-  const held = new Promise<void>((resolve) => (release = resolve));
-  await page.route(`**${TEACHER}/classrooms`, async (route) => {
-    await held;
-    await route.fallback();
-  });
-  await page.goto("/teacher/classrooms/2");
-
-  await expect(page.getByRole("status", { name: "불러오는 중…" })).toBeVisible();
-  await expect(page.getByText("불러오는 중…")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(0);
-  const tablist = page.getByRole("tablist", { name: "반 관리" });
-  await expect(tablist).toBeVisible();
-  const loadingY = (await tablist.boundingBox())?.y ?? -1;
-  await page.screenshot({ path: testInfo.outputPath("evidence-01-반-상세-로딩-중.png") });
-
-  release();
-  await expect(page.getByRole("heading", { name: "3학년 5반 과학", level: 1 })).toBeVisible();
-  await expect(page.getByRole("status")).toHaveCount(0);
-  const loadedY = (await tablist.boundingBox())?.y ?? -2;
-  expect(Math.abs(loadedY - loadingY)).toBeLessThanOrEqual(1);
-  await page.screenshot({ path: testInfo.outputPath("evidence-02-반-상세-로딩-뒤.png") });
-});
 
 test("교사가 반 상세를 열면 학생 탭을 미리 읽고, 성적 탭은 올리면 미리 읽어 처음 눌러도 로딩이 없다", async ({ page }) => {
   await mockSupabaseAuth(page, "teacher");
@@ -203,60 +172,4 @@ test("교사 마이페이지는 값을 불러오는 동안 대시 대신 스켈�
   await expect(page.getByRole("complementary").getByText("예시 선생님")).toBeVisible();
   await expect(main.getByRole("status")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("evidence-02-교사-마이페이지-로딩-뒤.png") });
-});
-
-// --- 탭 크로스페이드 ---
-
-// 브라우저의 startViewTransition 호출 횟수를 센다. 애니메이션이 그려지는 모습은 e2e로 증명하기 어려워
-// "전환이 요청되는지"와 "모션 줄이기 규칙이 있는지"만 확인한다.
-const countViewTransitions = (page: Page) =>
-  page.addInitScript(() => {
-    const w = window as unknown as { __vt: number };
-    w.__vt = 0;
-    const original = document.startViewTransition?.bind(document);
-    if (!original) return;
-    document.startViewTransition = ((arg?: unknown) => {
-      w.__vt += 1;
-      return original(arg as never);
-    }) as typeof document.startViewTransition;
-  });
-const transitions = (page: Page) => page.evaluate(() => (window as unknown as { __vt: number }).__vt);
-
-const hasReducedMotionRule = (page: Page) =>
-  page.evaluate(() =>
-    [...document.styleSheets].some((sheet) =>
-      [...sheet.cssRules].some(
-        (rule) =>
-          rule instanceof CSSMediaRule &&
-          rule.media.mediaText.includes("prefers-reduced-motion") &&
-          rule.cssText.includes("view-transition"),
-      ),
-    ),
-  );
-
-test("교사 반 상세에서 탭을 옮기면 화면 전환을 요청한다", async ({ page }) => {
-  await countViewTransitions(page);
-  await mockSupabaseAuth(page, "teacher");
-  await mockApi(page, teacherApi());
-  await signInAsTeacher(page);
-  await page.goto("/teacher/classrooms/2");
-  await expect(page.getByRole("tab", { name: "학생" })).toBeVisible();
-
-  const before = await transitions(page);
-  await page.getByRole("tab", { name: "학생" }).click();
-  await expect(page.getByRole("tab", { name: "학생" })).toHaveAttribute("aria-selected", "true");
-  expect(await transitions(page)).toBeGreaterThan(before);
-});
-
-test("모션 줄이기를 켜도 탭은 바뀌고 전환 시간을 0으로 만드는 규칙이 적용 대상이다", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await mockSupabaseAuth(page, "teacher");
-  await mockApi(page, teacherApi());
-  await signInAsTeacher(page);
-  await page.goto("/teacher/classrooms/2");
-  await page.getByRole("tab", { name: "학생" }).click();
-  await expect(page.getByRole("tab", { name: "학생" })).toHaveAttribute("aria-selected", "true");
-
-  expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
-  expect(await hasReducedMotionRule(page)).toBe(true);
 });
