@@ -337,7 +337,7 @@ test("나갈지 묻는 동안 시간이 끝나면 창이 닫히고 다음 단계
   await page.goto("/lessons/2/1");
   // 문제가 뜨기 전의 나가기는 묻지 않고 바로 나간다. 문제가 보인 뒤에 누른다.
   await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
-  await page.getByRole("button", { name: "나가기" }).click();
+  await page.goBack();
   await expect(page.getByRole("dialog")).toBeVisible();
   state.current = {
     phase: "READY",
@@ -774,36 +774,81 @@ test("다 풀고 돌아오면 반 화면과 홈에 문제 풀기가 남지 않�
   expect(reads).toEqual(once);
 });
 
-test("풀다가 나가거나 뒤로 가면 이어서 풀기로 바뀐다", async ({ page }) => {
+const leaveDialog = (page: Page) => page.getByRole("dialog", { name: "문제를 풀다가 나갈까요?" });
+
+test("푸는 중에 뒤로 가면 머물러 묻고, 나가면 이어서 풀기로 바뀐다", async ({ page }, testInfo) => {
   await openLessonApp(page);
   await page.getByRole("button", { name: "시작" }).click();
-  await expect(page.getByRole("button", { name: "제출" })).toBeVisible();
+  const option = page.getByRole("button", { name: "엽록체" });
+  await option.click();
 
-  // 브라우저의 뒤로 가기
   await page.goBack();
-  await expect(page).toHaveURL("/");
-  await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
+  await expect(leaveDialog(page)).toBeVisible();
+  await expect(page).toHaveURL("/lessons/2/6");
+  await page.screenshot({
+    path: testInfo.outputPath("evidence-1-뒤로-가기-확인.png"),
+    animations: "disabled",
+  });
+  await leaveDialog(page).getByRole("button", { name: "계속 풀기" }).click();
+  await expect(leaveDialog(page)).toHaveCount(0);
+  await expect(option).toHaveAttribute("aria-pressed", "true");
 
-  await page.getByRole("button", { name: "이어서 풀기" }).click();
-  await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
-  await page.getByRole("button", { name: "나가기" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "나가기" }).click();
+  // 창이 떠 있을 때 뒤로 가면 창만 닫힌다. 몇 번을 해도 나가지 않는다.
+  for (const asking of [true, false, true]) {
+    await page.goBack();
+    await expect(leaveDialog(page)).toHaveCount(asking ? 1 : 0);
+    await expect(page).toHaveURL("/lessons/2/6");
+  }
+
+  await leaveDialog(page).getByRole("button", { name: "나가기" }).click();
   await expect(page).toHaveURL("/classrooms/2");
   await expect(page.getByRole("button", { name: "이어서 풀기" })).toBeVisible();
-});
-
-test("나갈지 묻는 창을 띄운 채 뒤로 갔다가 돌아오면 창이 닫혀 있다", async ({ page }) => {
-  await openLessonApp(page);
-  await page.getByRole("button", { name: "시작" }).click();
-  // 문제가 뜨기 전의 나가기는 묻지 않고 바로 나간다.
-  await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
-  await page.getByRole("button", { name: "나가기" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  // 나간 뒤의 뒤로 가기는 풀이 화면으로 돌아오지 않는다.
   await page.goBack();
   await expect(page).toHaveURL("/");
 
+  // 돌아오면 창은 닫혀 있고, 다시 뒤로 가도 묻는다.
   await page.getByRole("button", { name: "이어서 풀기" }).click();
   await expect(page.getByRole("button", { name: "제출" })).toBeVisible();
+  await expect(leaveDialog(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(leaveDialog(page)).toBeVisible();
+});
+
+test("새로고침한 뒤에도 뒤로 가면 묻고, 나가면 한 번에 나간다", async ({ page }) => {
+  await openLessonApp(page);
+  await page.getByRole("button", { name: "시작" }).click();
+  await expect(page.getByRole("button", { name: "제출" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "제출" })).toBeVisible();
+
+  await page.goBack();
+  await expect(leaveDialog(page)).toBeVisible();
+  // 빠르게 두 번 눌러도 반 화면을 지나쳐 더 뒤로 가지 않는다.
+  await leaveDialog(page)
+    .getByRole("button", { name: "나가기" })
+    .evaluate((button: HTMLElement) => {
+      button.click();
+      button.click();
+    });
+  await expect(page).toHaveURL("/classrooms/2");
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+});
+
+test("시작하기 전과 다 푼 뒤에는 뒤로 가기 한 번으로 묻지 않고 나간다", async ({ page }) => {
+  await openLessonApp(page);
+  await expect(page.getByRole("button", { name: "시작" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+
+  await page.getByRole("button", { name: "문제 풀기" }).click();
+  await page.getByRole("button", { name: "시작" }).click();
+  await page.getByRole("button", { name: "엽록체" }).click();
+  await page.getByRole("button", { name: "제출" }).click();
+  await expect(page.getByRole("heading", { name: "이 차시를 다 풀었어요" })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL("/");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 

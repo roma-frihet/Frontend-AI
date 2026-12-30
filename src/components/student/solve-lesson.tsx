@@ -34,6 +34,7 @@ import {
   useFindMyAttempt,
 } from "@/api/generated";
 import { ApiError, isTemporaryError } from "@/lib/api-fetcher";
+import { useBackGuard } from "@/lib/use-back-guard";
 import { useOnAccountChange } from "@/lib/use-session";
 import { cn } from "cn";
 
@@ -62,7 +63,7 @@ export function SolveLesson({
   const [error, setError] = useState<string | null>(null);
   // 나갈지 묻고 있는 문제. 묻는 동안 시간이 끝나 문제가 넘어가면 창도 함께 닫힌다.
   const [leavingFrom, setLeavingFrom] = useState<number | null>(null);
-  // 창을 띄운 채 뒤로 가면 이 화면은 숨은 채 상태가 남는다. 다시 들어왔을 때 창이 떠 있지 않게 닫아 둔다.
+  // 창을 띄운 채 떠나면 이 화면은 숨은 채 상태가 남는다. 다시 들어왔을 때 창이 떠 있지 않게 닫아 둔다.
   useLayoutEffect(() => () => setLeavingFrom(null), []);
 
   const current = state?.current;
@@ -178,7 +179,16 @@ export function SolveLesson({
     void refetch({ cancelRefetch: false });
   }, [refetch, questionIndex]);
 
-  const leave = () => router.replace(`/classrooms/${roomId}`);
+  // 처음부터 못 읽었거나, 푸는 중에 차시가 닫힌 것처럼 다시 시도해도 안 될 때는 풀 수 없다.
+  const unavailable = !state || (attempt.isError && !isTemporaryError(attempt.error));
+  const solvingIndex =
+    ready && !unavailable && state.phase === "IN_QUESTION" ? (questionIndex ?? null) : null;
+
+  // 푸는 중에는 뒤로 가기도 ✕처럼 한 번 묻는다. 묻는 창이 떠 있을 때 뒤로 가면 창만 닫는다.
+  const leaveScreen = useBackGuard(solvingIndex != null, () =>
+    setLeavingFrom((asking) => (asking == null ? solvingIndex : null)),
+  );
+  const leave = () => leaveScreen(() => router.replace(`/classrooms/${roomId}`));
 
   if (!ready || attempt.isPending) {
     return (
@@ -208,7 +218,7 @@ export function SolveLesson({
   }
 
   // 풀던 중에 다시 읽기가 잠깐 실패한 것은 넘긴다. 받아 둔 문제와 고른 답을 그대로 보여 준다.
-  if (!state || (attempt.isError && !isTemporaryError(attempt.error))) {
+  if (unavailable) {
     return (
       <QuizSheet title={`${lesson}차시`} onClose={leave}>
         <p className="st-text-14 text-st-ink-muted">
@@ -224,7 +234,6 @@ export function SolveLesson({
   const answered =
     question?.type === "MULTIPLE_CHOICE" ? optionId != null : text.trim().length > 0;
 
-  const solvingIndex = state.phase === "IN_QUESTION" ? (questionIndex ?? null) : null;
   // 시간이 끝난 뒤 다시 읽지 못하는 동안. 타이머가 1초마다 다시 물으므로 학생이 할 일은 없다.
   const reconnecting =
     solvingIndex != null &&

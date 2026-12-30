@@ -13,6 +13,7 @@ import {
   mockApi,
   mockSupabaseAuth,
   signInCookie,
+  signOutInOtherTab,
   type TestRole,
 } from "./fixtures";
 
@@ -103,13 +104,8 @@ test("다른 탭에서 로그아웃하면 켜 둔 홈과 문제 풀이 화면도
   await solving.goto("/lessons/2/1");
   await expect(solving.getByRole("button", { name: /엽록체/ })).toBeVisible();
 
-  const third = await context.newPage();
-  await mockSupabaseAuth(third);
-  await mockApi(third, STUDENT);
-  await third.goto("/mypage");
-  await third.getByRole("button", { name: "로그아웃" }).click();
-
-  for (const tab of [third, page, solving]) await expect(tab).toHaveURL("/login");
+  await signOutInOtherTab(page);
+  for (const tab of [page, solving]) await expect(tab).toHaveURL("/login");
 });
 
 test("다른 탭에서 다른 학생이 로그인하면 켜 둔 화면도 그 학생으로 바뀐다", async ({ page, context }) => {
@@ -183,11 +179,7 @@ test("가입 정보를 적는 동안 로그인이 끝나면 로그인으로 간�
   await page.goto("/signup/profile");
   await expect(page.getByText("kim_01")).toBeVisible();
 
-  const other = await page.context().newPage();
-  await mockSupabaseAuth(other);
-  await mockApi(other, STUDENT);
-  await other.goto("/mypage");
-  await other.getByRole("button", { name: "로그아웃" }).click();
+  await signOutInOtherTab(page);
   await expect(page).toHaveURL("/login");
 });
 
@@ -263,8 +255,7 @@ test("앞 학생의 제출이 거절된 사이 다른 학생이 로그인하면 
   await page.getByRole("button", { name: "제출", exact: true }).click();
   await expect.poll(() => tokens.length).toBe(1);
 
-  await page.context().clearCookies();
-  await page.goBack();
+  await signOutInOtherTab(page);
   await expect(page).toHaveURL("/login");
   await signIn(page, "lee_02");
   await expect(greeting(page)).toBeVisible();
