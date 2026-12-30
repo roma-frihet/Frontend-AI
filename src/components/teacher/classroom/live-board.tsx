@@ -30,6 +30,16 @@ import { cn } from "cn";
 const REFRESH_MS = 3000;
 const PAGE_SIZE = 100;
 
+/**
+ * 한 번도 받지 못했을 때의 오류. 3초마다 다시 읽기 시작하면 react-query가 오류를 지우므로,
+ * 받을 때까지 마지막 오류를 붙잡아 안내가 깜빡이지 않게 한다.
+ */
+function useFirstLoadError(query: { data: unknown; error: unknown }) {
+  const [last, setLast] = useState<unknown>(null);
+  if (query.error && query.error !== last) setLast(query.error);
+  return query.data === undefined ? (query.error ?? last) : null;
+}
+
 export function LiveBoard({ params }: { params: Promise<{ classroomId: string }> }) {
   const { classroomId: raw } = use(params);
   const classroomId = Number(raw);
@@ -71,8 +81,14 @@ export function LiveBoard({ params }: { params: Promise<{ classroomId: string }>
     (student) => !submitted.has(student.membershipId),
   );
 
-  const failed = [classrooms, stats].filter((query) => query.isLoadingError);
-  const namesFailed = [students, scores].filter((query) => query.isLoadingError);
+  const classroomsError = useFirstLoadError(classrooms);
+  const statsError = useFirstLoadError(stats);
+  const studentsError = useFirstLoadError(students);
+  const scoresError = useFirstLoadError(scores);
+  const failed = classroomsError ?? statsError;
+  const namesFailed = studentsError ?? scoresError;
+  // 받기 전의 0명을 "모두 응답했어요"나 전원 미제출로 보여 주지 않는다.
+  const loading = !classrooms.data || (hasCourse && lessonNumber > 0 && !stats.data);
 
   const close = () => {
     if (window.history.length > 1) router.back();
@@ -89,9 +105,11 @@ export function LiveBoard({ params }: { params: Promise<{ classroomId: string }>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="grid gap-1.5">
           <div className="flex items-center gap-2.5">
-            <Chip tone={status === "OPEN" ? "bg-success-soft text-success" : "bg-secondary text-muted-foreground"}>
-              {STATUS_LABEL[status]}
-            </Chip>
+            {loading ? null : (
+              <Chip tone={status === "OPEN" ? "bg-success-soft text-success" : "bg-secondary text-muted-foreground"}>
+                {STATUS_LABEL[status]}
+              </Chip>
+            )}
             <span className="text-sm text-muted-foreground">
               {classroom ? `${classroom.grade}학년 ${classroom.classNo}반` : "수업 중"}, 3초마다 갱신
             </span>
@@ -111,20 +129,22 @@ export function LiveBoard({ params }: { params: Promise<{ classroomId: string }>
         </div>
       </header>
 
-      {failed.length > 0 ? (
+      {failed ? (
         <Panel>
           <LoadError
-            error={failed[0].error}
-            onRetry={() => failed.forEach((query) => void query.refetch())}
+            error={failed}
+            onRetry={() => void (classroomsError ? classrooms : stats).refetch()}
           />
         </Panel>
+      ) : loading ? (
+        <LoadingState />
       ) : stats.isError ? (
         <p role="alert" className="font-medium text-destructive">
           {errorMessage(stats.error)}
         </p>
       ) : null}
 
-      {failed.length > 0 ? null : (
+      {failed || loading ? null : (
         <>
           <Panel as="section" aria-label="제출 현황" className="gap-3.5">
             <div className="flex flex-wrap items-baseline justify-between gap-3">
@@ -214,10 +234,13 @@ export function LiveBoard({ params }: { params: Promise<{ classroomId: string }>
         >
           <strong className="mr-2 text-lg">아직 답하지 않은 학생</strong>
           {/* 점수를 모르면 이미 답한 학생까지 나온다. 둘 다 받은 뒤에만 이름을 적는다. */}
-          {namesFailed.length > 0 ? (
+          {namesFailed ? (
             <LoadError
-              error={namesFailed[0].error}
-              onRetry={() => namesFailed.forEach((query) => void query.refetch())}
+              error={namesFailed}
+              onRetry={() => {
+                if (studentsError) void students.refetch();
+                if (scoresError) void scores.refetch();
+              }}
             />
           ) : !students.data || !scores.data ? (
             <LoadingState />
@@ -233,6 +256,11 @@ export function LiveBoard({ params }: { params: Promise<{ classroomId: string }>
               </span>
             ))
           )}
+          {students.isRefetchError || scores.isRefetchError ? (
+            <span role="status" className="w-full text-sm text-muted-foreground">
+              새로 받지 못하고 있어요. 그사이 답한 학생이 남아 있을 수 있어요.
+            </span>
+          ) : null}
         </Callout>
       ) : (
         <p className="text-sm text-muted-foreground">

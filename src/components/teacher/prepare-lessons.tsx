@@ -227,7 +227,7 @@ export function PrepareLessons() {
           </form>
         </Panel>
 
-        {lessons.isLoadingError ? null : lessonNumber == null || !lesson ? (
+        {!lessons.data ? null : lessonNumber == null || !lesson ? (
           <Panel>
             <p className="text-muted-foreground">
               차시를 추가하면 문제를 만들 수 있어요.
