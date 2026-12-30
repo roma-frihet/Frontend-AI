@@ -13,6 +13,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import { useRefreshOnChange, useRefreshOnFocus } from "@/components/teacher/use-refresh";
 import { TeacherCourseProvider } from "@/components/teacher/use-teacher-course";
+import { useTeacherPrefetch } from "@/components/teacher/use-teacher-prefetch";
 import { useFindMyPage } from "@/api/generated";
 import { homeForRole } from "@/lib/supabase/client";
 import { useSession } from "@/lib/use-session";
@@ -40,6 +41,9 @@ export function TeacherGuard({ children }: { children: React.ReactNode }) {
   const signedInTeacher = session.status === "signed-in" && session.isTeacher;
   const mypage = useFindMyPage({ query: { enabled: signedInTeacher && !isLoginPage } });
   const needsProfile = mypage.isSuccess && !mypage.data.data.profile;
+
+  // 프로필까지 갖춘 교사에게만 켠다. 그전에는 교사 API가 막히거나 첫 진입 화면으로 보내진다.
+  useTeacherPrefetch(mypage.isSuccess && !needsProfile);
 
   useEffect(() => {
     if (isLoginPage) return;

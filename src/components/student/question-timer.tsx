@@ -7,11 +7,12 @@
 //
 // 문제가 바뀌면 부모가 key로 다시 붙인다. 그래야 마감 시각이 새로 잡힌다.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { cn } from "cn";
 
 const TICK_MS = 200;
+const EXPIRE_RETRY_MS = 1000;
 const HURRY_SEC = 10;
 
 export function QuestionTimer({
@@ -21,7 +22,10 @@ export function QuestionTimer({
 }: {
   remainingMillis: number;
   totalSec: number;
-  /** 0이 되면 한 번만 부른다. 서버가 임시 저장된 답으로 확정해 준다. */
+  /**
+   * 0이 되면 부르고, 이 막대가 사라질 때까지 1초마다 다시 부른다.
+   * 서버는 늦게 도착하는 제출을 받으려고 마감 뒤 몇 초를 더 기다렸다가 확정한다.
+   */
   onExpire: () => void;
 }) {
   const [deadline] = useState(() => Date.now() + remainingMillis);
@@ -34,37 +38,38 @@ export function QuestionTimer({
 
   const left = Math.max(deadline - now, 0);
 
-  const expired = useRef(false);
+  const expired = left === 0;
   useEffect(() => {
-    if (left === 0 && !expired.current) {
-      expired.current = true;
-      onExpire();
-    }
-  }, [left, onExpire]);
+    if (!expired) return;
+
+    onExpire();
+    const retry = setInterval(onExpire, EXPIRE_RETRY_MS);
+    return () => clearInterval(retry);
+  }, [expired, onExpire]);
 
   const seconds = Math.ceil(left / 1000);
   const ratio = totalSec > 0 ? left / (totalSec * 1000) : 0;
   const hurry = seconds <= HURRY_SEC;
 
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between">
-        <span className="text-sm font-bold text-muted-foreground">남은 시간</span>
+        <span className="st-text-12-5 font-bold text-st-ink-muted">남은 시간</span>
         <span
           aria-live="polite"
           className={cn(
-            "text-xl font-extrabold tabular-nums",
-            hurry ? "text-destructive" : "text-foreground",
+            "st-text-15 font-extrabold tabular-nums",
+            hurry ? "text-destructive" : "text-st-ink",
           )}
         >
           {seconds}초
         </span>
       </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-secondary">
+      <div className="h-2.5 overflow-hidden rounded-full bg-st-track">
         <span
           className={cn(
             "block h-full rounded-full transition-[width] duration-200 ease-linear",
-            hurry ? "bg-destructive" : "bg-primary",
+            hurry ? "bg-destructive" : "bg-st-sprout",
           )}
           style={{ width: `${Math.min(Math.max(ratio, 0), 1) * 100}%` }}
         />

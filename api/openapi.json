@@ -6,7 +6,7 @@
   },
   "servers": [
     {
-      "url": "http://localhost:8080",
+      "url": "http://localhost",
       "description": "Generated server url"
     }
   ],
@@ -1080,7 +1080,7 @@
           "학생 - 가입 정보"
         ],
         "summary": "학생 가입 정보 저장",
-        "description": "Supabase 가입 직후 학교, 학번, 이름을 저장합니다. 가입에 쓴 계정이 학번 규칙과 맞아야 합니다.",
+        "description": "Supabase 가입 직후 학교, 학번, 이름을 저장합니다. 가입에 쓴 계정이 학생 아이디 형식이어야 합니다.",
         "operationId": "createStudentProfile",
         "requestBody": {
           "content": {
@@ -1691,6 +1691,57 @@
         }
       }
     },
+    "/api/v1/student-profiles/me": {
+      "get": {
+        "tags": [
+          "학생 - 가입 정보"
+        ],
+        "summary": "내 가입 정보",
+        "operationId": "findMyStudentProfile",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentProfileResponseMine"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "학생 - 가입 정보"
+        ],
+        "summary": "내 학년 반 번호 수정",
+        "description": "새 학년도에 학년·반·번호가 바뀌면 고칩니다. 이미 합류한 반의 번호는 바뀌지 않습니다.",
+        "operationId": "updateMyStudentProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentProfileRequestUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentProfileResponseResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/teacher/subjects": {
       "get": {
         "tags": [
@@ -2144,27 +2195,6 @@
                   "items": {
                     "$ref": "#/components/schemas/ReportResponseClassroomSummary"
                   }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/student-profiles/me": {
-      "get": {
-        "tags": [
-          "학생 - 가입 정보"
-        ],
-        "summary": "내 가입 정보",
-        "operationId": "findMyStudentProfile",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StudentProfileResponseMine"
                 }
               }
             }
@@ -3785,6 +3815,9 @@
           "name": {
             "type": "string"
           },
+          "loginId": {
+            "type": "string"
+          },
           "mustChangePassword": {
             "type": "boolean"
           }
@@ -4015,6 +4048,43 @@
         },
         "required": [
           "schoolYear"
+        ]
+      },
+      "StudentProfileRequestUpdate": {
+        "type": "object",
+        "properties": {
+          "grade": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 6,
+            "minimum": 1
+          },
+          "classNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 99,
+            "minimum": 1
+          },
+          "seatNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "maximum": 99,
+            "minimum": 1
+          }
+        },
+        "required": [
+          "classNumber",
+          "grade",
+          "seatNumber"
         ]
       },
       "SubjectResponseResult": {

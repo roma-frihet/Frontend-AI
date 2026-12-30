@@ -73,6 +73,25 @@ export const mockSupabaseAuth = async (
   return requests;
 };
 
+/** 로그인 화면을 거치지 않고 학생 세션 쿠키를 심는다. */
+export const signInCookie = (page: Page) =>
+  page.addInitScript((token) => {
+    const session = {
+      access_token: token,
+      refresh_token: "test-refresh-token",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      user: {
+        id: "test-user",
+        aud: "authenticated",
+        email: "kim_01@students.roma-frihet.app",
+        app_metadata: {},
+      },
+    };
+    document.cookie = `sb-127-auth-token=base64-${btoa(JSON.stringify(session))}; path=/`;
+  }, fakeAccessToken());
+
 type ApiStubs = Record<string, unknown>;
 
 /**
@@ -83,9 +102,25 @@ type ApiStubs = Record<string, unknown>;
  *
  * 맞는 것이 없으면 404로 떨어뜨려 테스트가 조용히 통과하지 않게 한다.
  */
-export const mockApi = async (page: Page, stubs: ApiStubs) => {
+export const mockApi = async (
+  page: Page,
+  stubs: ApiStubs,
+  /** 느린 응답에서 로딩 모습을 보는 테스트용. 숫자는 모든 응답, 객체는 경로 접두어별 지연(ms).
+   * 키는 `path.startsWith(key)`로 맞추므로 `/classrooms/2`는 `/classrooms/20/...`에도 걸린다. 가장 긴 키가 이긴다. */
+  options: { delayMs?: number | Record<string, number> } = {},
+) => {
+  const { delayMs } = options;
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    const wait =
+      typeof delayMs === "number"
+        ? delayMs
+        : delayMs
+          ? (Object.entries(delayMs)
+              .filter(([key]) => path.startsWith(key))
+              .sort(([a], [b]) => b.length - a.length)[0]?.[1] ?? 0)
+          : 0;
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     // "POST /api/v1/schools"처럼 메서드를 붙인 키가 있으면 그 메서드에만 먼저 맞춘다.
     const method = route.request().method();
     const exact = `${method} ${path}`;
@@ -135,6 +170,40 @@ export const SCHOOL_STUBS = {
 export const pickSchool = async (page: Page, name = "다원") => {
   await page.getByRole("searchbox", { name: "학교 검색" }).fill(name);
   await page.getByRole("button", { name: /다원중학교/ }).click();
+};
+
+/** 가입을 마친 학생의 내 가입 정보 응답. */
+export const STUDENT_PROFILE = {
+  profile: {
+    schoolId: 1,
+    schoolName: "다원중학교",
+    loginId: "kim_01",
+    grade: 3,
+    classNumber: 5,
+    seatNumber: 12,
+    studentNumber: "30512",
+    name: "김하늘",
+    mustChangePassword: false,
+  },
+};
+
+/** 학생 로그인 화면에 아이디와 비밀번호를 적고 로그인을 누른다. */
+export const fillStudentLogin = async (page: Page, loginId = "kim_01", password = "test1234") => {
+  await page.getByLabel("아이디").fill(loginId);
+  await page.getByLabel("비밀번호").fill(password);
+  await page.getByRole("button", { name: "로그인" }).click();
+};
+
+/** 학생 가입 1단계에 아이디와 비밀번호를 적는다. 숨은 로그인 화면에도 같은 id의 칸이 있어 보이는 칸만 고른다. */
+export const fillSignupAccount = async (
+  page: Page,
+  loginId = "kim_01",
+  password = "test1234",
+  passwordAgain = password,
+) => {
+  await page.locator("#login-id:visible").fill(loginId);
+  await page.locator("#password:visible").fill(password);
+  await page.locator("#password-again:visible").fill(passwordAgain);
 };
 
 export const MEMBERSHIPS = [

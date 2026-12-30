@@ -25,6 +25,7 @@ export function AppSelect({
   placeholder,
   disabled,
   className,
+  contentClassName,
 }: {
   id?: string;
   items: readonly AppSelectItem[];
@@ -33,6 +34,8 @@ export function AppSelect({
   placeholder: string;
   disabled?: boolean;
   className?: string;
+  /** 펼친 목록에 붙일 클래스. 목록은 body 끝에 그려져 화면의 테마를 물려받지 못한다. */
+  contentClassName?: string;
 }) {
   return (
     <Select
@@ -48,7 +51,7 @@ export function AppSelect({
           }
         </SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent className={contentClassName}>
         {items.map((item) => (
           <SelectItem key={item.value} value={item.value}>
             {item.label}

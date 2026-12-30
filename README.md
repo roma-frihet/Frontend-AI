@@ -77,7 +77,7 @@ Vercel 빌드에서는 값이 없으면 빌드를 멈춘다.
 
 ### 운영 Supabase 설정
 
-학생은 학번을 `s1-0101@students.roma-frihet.app` 꼴로 바꿔 가입한다. 받을 수 없는
+학생은 아이디를 `kim_01@students.roma-frihet.app` 꼴로 바꿔 가입한다. 받을 수 없는
 주소이므로 **Confirm email을 꺼 두어야 한다.** 켜면 Supabase가 주소로 메일을 보낼 수
 있는지 먼저 검사해서, 이 도메인이 실재하지 않으므로 `email_address_invalid`로
 **모든 학생 가입이 막힌다.** 로컬 Supabase에는 이 검사가 없어 로컬에서는 드러나지 않는다.

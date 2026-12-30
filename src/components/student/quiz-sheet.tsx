@@ -1,0 +1,42 @@
+// 문제 풀이 화면. 헤더와 하단 탭 없이 학생 열 전체를 덮는다.
+//
+// 아래에 붙는 시트는 문제가 화면 아래쪽에 몰려 위가 비었다. 전체 화면으로 문제를 위에서부터 놓고,
+// 시작·제출 같은 버튼은 엄지가 닿는 맨 아래에 둔다. children의 첫 요소가 남는 높이를 채워 버튼을 아래로 민다.
+
+import { StudentChip } from "@/components/student/student-chip";
+
+export function QuizSheet({
+  label,
+  title,
+  onClose,
+  children,
+}: {
+  /** 제목 위의 작은 칩. 응시 상태를 모르면 비운다. */
+  label?: string;
+  title: React.ReactNode;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div data-student-no-nav className="absolute inset-0 z-40 flex flex-col bg-st-cream">
+      <main className="st-scroll flex min-h-0 flex-1 flex-col px-4 pb-6">
+        {/* 길어서 내려도 나가기는 늘 보이게 위에 붙인다. */}
+        <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between bg-st-cream px-4 pt-3 pb-2">
+          {label ? <StudentChip>{label}</StudentChip> : <span />}
+          <button
+            type="button"
+            aria-label="나가기"
+            onClick={onClose}
+            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-st-close-line bg-white font-bold text-st-ink-muted"
+          >
+            ✕
+          </button>
+        </div>
+        <h1 className="st-text-19 mt-1 mb-4 font-extrabold wrap-break-word whitespace-pre-wrap text-st-ink">
+          {title}
+        </h1>
+        <div className="flex flex-1 flex-col *:first:flex-1">{children}</div>
+      </main>
+    </div>
+  );
+}

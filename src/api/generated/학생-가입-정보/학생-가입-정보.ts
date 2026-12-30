@@ -26,6 +26,7 @@ import type {
 import type {
   StudentPasswordRequestChange,
   StudentProfileRequestCreate,
+  StudentProfileRequestUpdate,
   StudentProfileResponseMine,
   StudentProfileResponseResult
 } from '../model';
@@ -173,7 +174,7 @@ export const getCreateStudentProfileUrl = () => {
 }
 
 /**
- * Supabase 가입 직후 학교, 학번, 이름을 저장합니다. 가입에 쓴 계정이 학번 규칙과 맞아야 합니다.
+ * Supabase 가입 직후 학교, 학번, 이름을 저장합니다. 가입에 쓴 계정이 학생 아이디 형식이어야 합니다.
  * @summary 학생 가입 정보 저장
  */
 export const createStudentProfile = async (studentProfileRequestCreate: StudentProfileRequestCreate, options?: Parameters<typeof apiFetcher>[1]): Promise<createStudentProfileResponse> => {
@@ -364,3 +365,103 @@ export function useFindMyStudentProfile<TData = Awaited<ReturnType<typeof findMy
 
 
 
+export type updateMyStudentProfileResponse200 = {
+  data: StudentProfileResponseResult
+  status: 200
+}
+
+export type updateMyStudentProfileResponseSuccess = (updateMyStudentProfileResponse200) & {
+  headers: Headers;
+};
+;
+
+export type updateMyStudentProfileResponse = (updateMyStudentProfileResponseSuccess)
+
+export const getUpdateMyStudentProfileUrl = () => {
+
+
+
+
+  return `/api/v1/student-profiles/me`
+}
+
+/**
+ * 새 학년도에 학년·반·번호가 바뀌면 고칩니다. 이미 합류한 반의 번호는 바뀌지 않습니다.
+ * @summary 내 학년 반 번호 수정
+ */
+export const updateMyStudentProfile = async (studentProfileRequestUpdate: StudentProfileRequestUpdate, options?: Parameters<typeof apiFetcher>[1]): Promise<updateMyStudentProfileResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetcher<updateMyStudentProfileResponse>(getUpdateMyStudentProfileUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(studentProfileRequestUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateMyStudentProfileMutationKey = () => ['updateMyStudentProfile'] as const;
+
+export const getUpdateMyStudentProfileMutationOptions = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyStudentProfile>>, TError,UpdateMyStudentProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetcher>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMyStudentProfile>>, TError,UpdateMyStudentProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateMyStudentProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMyStudentProfile>>, UpdateMyStudentProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMyStudentProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMyStudentProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateMyStudentProfile>>>
+    export type UpdateMyStudentProfileMutationBody = StudentProfileRequestUpdate
+    export type UpdateMyStudentProfileMutationError = unknown
+    export type UpdateMyStudentProfileMutationVariables = {data: StudentProfileRequestUpdate}
+
+    /**
+ * @summary 내 학년 반 번호 수정
+ */
+export const useUpdateMyStudentProfile = <TError = unknown,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMyStudentProfile>>, TError,UpdateMyStudentProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetcher>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMyStudentProfile>>,
+        TError,
+        UpdateMyStudentProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateMyStudentProfileMutationOptions(options), queryClient);
+    }

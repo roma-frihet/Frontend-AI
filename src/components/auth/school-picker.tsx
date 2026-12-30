@@ -4,9 +4,9 @@
 //
 // 같은 이름의 학교가 지역마다 있으니 학교급과 주소를 함께 보여 준다.
 // 고르는 순간 POST /api/v1/schools로 우리 학교 id를 받는다. 처음 고르는 학교는 그때 저장된다.
-// 그 id로 학번 이메일을 만들고 가입 정보·교사 신청·수업 만들기에 넘긴다.
+// 그 id를 가입 정보·교사 신청·수업 만들기에 넘긴다.
 //
-// includeClosed면 폐교한 학교도 찾고 "(폐교)"를 붙인다. 폐교한 학교 학생도 로그인은 해야 해서 학생 로그인에서만 켠다.
+// includeClosed면 폐교한 학교도 찾고 "(폐교)"를 붙인다. 지금은 켜는 곳이 없다(학생 가입도 켜지 않는다).
 // 동기화 뒤에는 목록에 없는 코드를 고르면 404다. 그때는 다시 검색하라고 안내한다.
 //
 // register=false면 저장하지 않고 이미 저장된 학교(id가 있는 결과)만 고른다(관리자 필터처럼 찾기만 할 때).
@@ -20,6 +20,7 @@ import { TextButton } from "@/components/text-action";
 import { registerSchool, useFindSchools } from "@/api/generated";
 import type { SchoolResponseSearchResult } from "@/api/generated/model";
 import { ApiError } from "@/lib/api-fetcher";
+import { useResetOnLeave } from "@/lib/use-reset-on-leave";
 import { cn } from "cn";
 
 const MIN_KEYWORD = 2;
@@ -62,6 +63,9 @@ export function SchoolPicker({
   // 고른 학교가 있으면 그것을 보여 준다. 다른 학교를 찾겠다고 눌렀을 때만 검색을 다시 연다.
   // (기억해 둔 학교처럼 value가 나중에 채워져도 카드로 보이게 상태로 들고 있지 않는다.)
   const [searching, setSearching] = useState(false);
+
+  // 다른 학교를 찾다 떠나면 고른 학교가 보이는 처음 모습으로 되돌린다.
+  useResetOnLeave(() => setSearching(false));
 
   if (value && !searching) {
     return (
@@ -115,6 +119,12 @@ function SchoolSearch({
   const [picking, setPicking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // 떠난 화면은 숨은 채 상태가 남는다. 적다 만 검색어를 다음 사람에게 남기지 않게 숨을 때 지운다.
+  const shown = useResetOnLeave(() => {
+    setTyped("");
+    setError(null);
+  });
+
   const pick = async (school: SchoolResponseSearchResult) => {
     const key = keyOf(school);
     setError(null);
@@ -130,8 +140,10 @@ function SchoolSearch({
         officeCode: school.officeCode ?? "",
         schoolCode: school.schoolCode ?? "",
       });
-      onPick(toPicked({ ...school, ...data }, data.id!));
+      // 떠났거나 찾기를 취소한 뒤에 온 응답은 학교를 바꾸지 않는다.
+      if (shown.current) onPick(toPicked({ ...school, ...data }, data.id!));
     } catch (caught) {
+      if (!shown.current) return;
       setError(
         caught instanceof ApiError
           ? caught.status === 404

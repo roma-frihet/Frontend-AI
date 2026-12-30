@@ -13,5 +13,6 @@ export interface StudentProfileResponseResult {
   seatNumber?: number;
   studentNumber?: string;
   name?: string;
+  loginId?: string;
   mustChangePassword?: boolean;
 }
