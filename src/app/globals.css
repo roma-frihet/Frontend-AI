@@ -160,6 +160,9 @@
   --animate-st-letter: st-letter 0.18s ease-out;
   --animate-st-shake: st-shake 0.32s ease-out;
   --animate-st-bounce: st-bounce 0.3s ease-in-out both;
+  --animate-st-arrive: st-arrive 0.48s ease-out;
+  --animate-st-ring: st-ring 0.9s ease-out 0.1s;
+  --animate-st-unfold: st-unfold 0.32s cubic-bezier(0.3, 0.9, 0.4, 1);
 }
 
 @keyframes st-float {
@@ -269,6 +272,38 @@
   }
   40% {
     transform: translateY(-7px);
+  }
+}
+
+/* 새 문제가 도착한 카드. 살짝 커졌다 돌아오고, 테두리가 번지고, 새 줄이 위에서부터 펼쳐진다. */
+@keyframes st-arrive {
+  0%, 100% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.025);
+  }
+  70% {
+    transform: scale(0.995);
+  }
+}
+@keyframes st-ring {
+  from {
+    box-shadow: 0 0 0 0 rgb(99 179 46 / 0.53);
+  }
+  to {
+    box-shadow: 0 0 0 12px rgb(99 179 46 / 0);
+  }
+}
+/* 아래로 4px 더 보여 버튼 그림자가 잘리지 않는다. */
+@keyframes st-unfold {
+  from {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+  }
+  to {
+    clip-path: inset(0 0 -4px 0);
+    opacity: 1;
   }
 }
 
@@ -384,6 +419,21 @@
   &:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 3px;
+  }
+}
+
+/* 탭 밑줄 하나. 가는 쪽 끝이 먼저 움직여 살짝 늘어났다가 도착하면 돌아온다. */
+@utility st-tab-ink {
+  left: var(--active-tab-left);
+  right: var(--active-tab-right);
+  transition:
+    left 0.28s ease-in,
+    right 0.28s ease-out;
+  &[data-activation-direction="left"] {
+    transition-timing-function: ease-out, ease-in;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }
 

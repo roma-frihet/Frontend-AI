@@ -1,10 +1,12 @@
 "use client";
 
 // 반 화면의 탭. 같은 너비의 칸으로 나누고, 지금 탭은 초록 글자와 밑줄로 알린다(인스타그램 프로필 탭처럼).
+// 밑줄은 하나이고, 탭을 옮기면 그 탭으로 미끄러진다.
 // 평소에는 흰 카드이고, 내려서 위에 붙으면 카드 너비 그대로 화면 배경색이 되어 머리글에 이어진다.
 // 내용을 아래로 내려도 탭은 화면 위에 붙어 있어 언제든 다른 탭으로 옮길 수 있다.
 
 import { useEffect, useRef, useState } from "react";
+import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
@@ -56,9 +58,10 @@ export function StudentTabsList({ children }: { children: React.ReactNode }) {
         <TabsList
           variant="line"
           // ui/tabs의 높이(32px)가 group-data 조건으로 걸려 있어 같은 조건으로 덮는다.
-          className="grid w-full auto-cols-fr grid-flow-col gap-0 p-0 group-data-horizontal/tabs:h-auto"
+          className="relative grid w-full auto-cols-fr grid-flow-col gap-0 p-0 group-data-horizontal/tabs:h-auto"
         >
           {children}
+          <TabsPrimitive.Indicator className="st-tab-ink absolute bottom-0 h-0.75 bg-st-sprout" />
         </TabsList>
       </div>
     </div>
@@ -74,8 +77,8 @@ export function StudentTabsTrigger({
       className={cn(
         "st-text-14! h-11 rounded-none px-0 font-semibold text-st-nav-off",
         "data-active:font-extrabold data-active:text-st-sprout-deep data-active:hover:text-st-sprout-deep",
-        // 밑줄은 경계선 위에 겹쳐 그린다.
-        "after:bg-st-sprout group-data-horizontal/tabs:after:-bottom-px group-data-horizontal/tabs:after:h-0.75",
+        // 탭마다 있는 밑줄 대신 목록에 있는 하나를 쓴다.
+        "after:hidden",
         className,
       )}
       {...props}

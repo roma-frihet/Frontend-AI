@@ -46,6 +46,9 @@ const setVisible = (page: Page, visible: boolean) =>
     document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
   }, visible ? "visible" : "hidden");
 
+/** 화면 낭독기에 한 번 읽히는 새 문제 알림 */
+const alertOfNew = (page: Page) => page.getByRole("status").filter({ hasText: "새 문제가 열렸어요" });
+
 const solve = (page: Page) => page.getByRole("button", { name: "문제 풀기" });
 
 for (const { name, path } of [
@@ -67,6 +70,30 @@ for (const { name, path } of [
     await expect(solve(page)).toHaveCount(0);
   });
 }
+
+test("홈을 켜 둔 동안 열린 문제만 새 문제로 알리고, 들어올 때 열려 있던 문제는 알리지 않는다", async ({
+  page,
+}) => {
+  const { lesson, reads } = await openApp(page, "/");
+  await expect(alertOfNew(page)).toHaveCount(0);
+  lesson.open = true;
+  await page.clock.runFor(10_000);
+  await expect(alertOfNew(page)).toHaveText("새 문제가 열렸어요. 6차시 · 식물의 호흡");
+
+  // 다른 화면에 다녀오면 이미 본 문제다.
+  await page.getByRole("link", { name: "상점" }).click();
+  await expect(page.getByRole("heading", { name: "캐릭터 꾸미기" })).toBeVisible();
+  await page.getByRole("link", { name: "홈" }).click();
+  await expect(solve(page)).toBeVisible();
+  const before = reads.list;
+  await page.clock.runFor(10_000);
+  await expect.poll(() => reads.list).toBeGreaterThan(before);
+  await expect(alertOfNew(page)).toHaveCount(0);
+
+  await page.reload();
+  await expect(solve(page)).toBeVisible();
+  await expect(alertOfNew(page)).toHaveCount(0);
+});
 
 test("바뀐 것이 없으면 반 목록만 받고 리포트는 다시 받지 않는다", async ({ page }) => {
   const { reads } = await openApp(page, "/");
@@ -99,6 +126,7 @@ test("수업 코드를 적는 중에 다시 받아도 적던 글자가 남는다
   lesson.open = true;
   await page.clock.runFor(10_000);
   await expect.poll(() => reads.list).toBeGreaterThan(before);
+  await expect(page.locator("button", { hasText: "문제 풀기" })).toBeVisible();
   await expect(code).toHaveValue("7K3");
   await expect(code).toBeFocused();
 });
