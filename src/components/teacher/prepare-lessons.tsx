@@ -85,7 +85,8 @@ export function PrepareLessons() {
   const everOpened = (lesson?.classrooms ?? []).some(
     (room) => room.status && room.status !== "PLANNED",
   );
-  // 지금 풀고 있는 학생이 있으면 서버가 지우기를 막는다(LS024). 닫거나 마감하면 지울 수 있다.
+  // 열려 있으면 서버가 지우기를 막는다(LS024). 닫으면 차시는 지울 수 있지만, 푼 학생이 있는 차시의 문제는
+  // 마감해야 지울 수 있다(LS025). 푼 학생 수는 모든 반 합계라 여기서 미리 막지 않고 서버의 안내를 보여 준다.
   const openNow = (lesson?.classrooms ?? []).some((room) => room.status === "OPEN");
   const attempted = lesson?.attemptedStudentCount ?? 0;
 
@@ -296,7 +297,8 @@ export function PrepareLessons() {
 
               {openNow ? (
                 <Callout tone="warning" className="text-sm">
-                  지금 진행 중인 반이 있어요. 닫거나 마감한 뒤에 차시와 문제를 지울 수 있어요.
+                  지금 진행 중인 반이 있어요. 닫은 뒤에 차시와 문제를 지울 수 있고, 푼 학생이 있는 차시의
+                  문제는 마감해야 지울 수 있어요.
                 </Callout>
               ) : null}
 

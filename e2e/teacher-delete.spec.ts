@@ -131,7 +131,9 @@ test("지금 열려 있는 차시는 차시와 문제를 지울 수 없다", asy
   await signInAsTeacher(page);
   await page.goto("/teacher/prepare");
 
-  await expect(page.getByText(/진행 중인 반이 있어요/)).toBeVisible();
+  await expect(page.getByText(/진행 중인 반이 있어요/)).toContainText(
+    "푼 학생이 있는 차시의 문제는 마감해야 지울 수 있어요",
+  );
   await expect(page.getByRole("button", { name: "삭제", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "1번 문제 삭제" })).toBeDisabled();
 });
@@ -161,4 +163,24 @@ test("학생이 푼 차시를 지우면 풀이 기록과 점수가 바뀐다고 
   await expect(page.getByRole("dialog")).toContainText(
     "문제 1개, 학생 풀이 기록 3명분이 함께 사라져요.",
   );
+});
+
+test("마감하지 않은 반에 푼 학생이 있어 서버가 거절하면 이유를 보여 준다", async ({ page }) => {
+  const detail = "푼 학생이 있는 차시입니다. 마감한 뒤에 지워 주세요.";
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(page, stubs);
+  await page.route("**/api/v1/teacher/questions/102", (route) =>
+    route.fulfill({
+      status: 409,
+      contentType: "application/problem+json",
+      body: JSON.stringify({ status: 409, title: "LESSON_NOT_FINISHED", detail, code: "LS025" }),
+    }),
+  );
+  await signInAsTeacher(page);
+  await page.goto("/teacher/prepare");
+
+  await page.getByRole("button", { name: "1번 문제 삭제" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "삭제" }).click();
+
+  await expect(page.getByText(detail)).toBeVisible();
 });
