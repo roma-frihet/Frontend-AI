@@ -8,6 +8,7 @@ import {
   TEACHER_CLASSROOMS,
   TEACHER_LESSONS,
   TEACHER_MYPAGE,
+  TEACHER_SUMMARIES,
   mockApi,
   mockSupabaseAuth,
   signInAsTeacher,
@@ -716,4 +717,46 @@ test("같은 학년도·학년·과목 수업이 이미 있으면 서버가 준 
   await dialog.getByRole("button", { name: "저장" }).click();
 
   await expect(dialog.getByText("2027학년도에 같은 학년과 과목의 수업이 이미 있어요.")).toBeVisible();
+});
+
+test("지금 진행 중 줄에 학년, 반, 과목이 나온다", async ({ page }) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(
+    page,
+    teacherStubs({
+      "/api/v1/teacher/classrooms/summaries": [
+        {
+          ...TEACHER_SUMMARIES[0],
+          openLesson: { lessonNumber: 1, title: "광합성", responseCount: 0 },
+        },
+      ],
+    }),
+  );
+  await signInAsTeacher(page);
+
+  const live = page.getByRole("region", { name: "지금 진행 중" });
+  await expect(live.getByRole("link")).toContainText("3학년 5반 과학");
+});
+
+test("열린 차시의 버튼은 잠시 닫기이고 마감 확인 창이 되돌릴 수 없음과 공개 범위를 알린다", async ({
+  page,
+}) => {
+  await mockSupabaseAuth(page, "teacher");
+  await mockApi(
+    page,
+    teacherStubs({
+      "/api/v1/teacher/courses/2/lessons": OPEN_LESSONS,
+      "/api/v1/teacher/courses/2/lessons/1/question-stats": OPEN_STATS,
+    }),
+  );
+  await signInAsTeacher(page);
+  await page.goto("/teacher/classrooms/2?lesson=1");
+
+  await expect(page.getByRole("button", { name: "잠시 닫기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "닫기", exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "마감", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("채점 결과와 정답, 해설, 내 점수와 반 평균");
+  await expect(dialog).toContainText("다시 열 수 없어요");
 });
