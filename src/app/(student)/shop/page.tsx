@@ -89,7 +89,7 @@ export default function ShopPage() {
             <OptionButton
               key={item.id}
               selected={mascot[item.id]}
-              className="justify-between p-3"
+              className="justify-between gap-1 px-2 py-3"
               onClick={() => {
                 showToast(
                   mascot[item.id] ? "장신구를 벗었어요." : "장신구를 미리 착용해 봤어요!",
@@ -97,13 +97,13 @@ export default function ShopPage() {
                 mascot.toggle(item.id);
               }}
             >
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-1.5">
                 <span className="text-xl" aria-hidden>
                   {item.icon}
                 </span>
-                <span className="st-text-13 font-bold">{item.label}</span>
+                <span className="st-text-13 font-bold break-keep">{item.label}</span>
               </span>
-              <span className="st-text-11 shrink-0 whitespace-nowrap rounded-full bg-st-butter px-2 py-0.5 font-extrabold text-st-point">
+              <span className="st-text-11 shrink-0 whitespace-nowrap rounded-full bg-st-butter px-1.5 py-0.5 font-extrabold text-st-point">
                 준비 중
               </span>
             </OptionButton>

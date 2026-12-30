@@ -334,6 +334,8 @@ test("나갈지 묻는 동안 시간이 끝나면 창이 닫히고 다음 단계
     current: { ...inQuestion().current, remainingMillis: 1500 },
   });
   await page.goto("/lessons/2/1");
+  // 문제가 뜨기 전의 나가기는 묻지 않고 바로 나간다. 문제가 보인 뒤에 누른다.
+  await expect(page.getByRole("button", { name: "엽록체" })).toBeVisible();
   await page.getByRole("button", { name: "나가기" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   state.current = {
